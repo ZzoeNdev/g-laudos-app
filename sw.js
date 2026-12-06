@@ -1,5 +1,5 @@
 /* G Laudos — service worker */
-const CACHE = "glaudos-v10";
+const CACHE = "glaudos-v11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -60,15 +60,14 @@ self.addEventListener("fetch", (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
+    fetch(request)
+      .then((response) => {
         if (response && response.status === 200 && response.type === "basic") {
           const copy = response.clone();
           caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
         }
         return response;
-      });
-    })
+      })
+      .catch(() => caches.match(request))
   );
 });
