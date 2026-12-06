@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Laudo Técnico | G Serviço e Caça Vazamentos</title>
   <meta name="description" content="Gere laudos técnicos da G Serviço e Caça Vazamentos direto do celular. Preencha os dados, anexe fotos e baixe o PDF." />
-  <meta name="theme-color" content="#05070f" />
+  <meta name="theme-color" content="#eef6fb" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="G Laudos" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -145,8 +145,8 @@
               <textarea id="clientCompany" data-bind="clientCompany" rows="2" maxlength="120" placeholder="PROVINCIA BRASILEIRA DA CONGREGACAO DAS IRMAS..." autocomplete="organization"></textarea>
             </div>
             <div class="field">
-              <label for="clientCnpj">CNPJ</label>
-              <input id="clientCnpj" data-bind="clientCnpj" type="text" inputmode="numeric" maxlength="22" placeholder="00.000.000/0000-00" />
+              <label for="clientCnpj">CPF ou CNPJ</label>
+              <input id="clientCnpj" data-bind="clientCnpj" type="text" inputmode="numeric" maxlength="22" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
             </div>
             <div class="field">
               <label for="clientCep">CEP</label>
@@ -265,36 +265,42 @@
             <p class="field-hint">Toque para enviar uma foto. A data do laudo aparece abaixo de cada imagem.</p>
             <div class="photo-grid-form">
               <div class="photo-card" data-photo-index="0">
-                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Antes">
-                  <img alt="" data-photo-img hidden />
-                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
-                </button>
-                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-thumb-wrap">
+                  <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Antes">
+                    <img alt="" data-photo-img hidden />
+                    <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                    <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                  </button>
+                  <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Antes" />
+                </div>
                 <div class="photo-caption-row">
                   <input class="caption-input" data-photo-label type="text" maxlength="28" value="Antes" aria-label="Legenda da foto 1" />
                   <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
                 </div>
               </div>
               <div class="photo-card" data-photo-index="1">
-                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Depois">
-                  <img alt="" data-photo-img hidden />
-                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
-                </button>
-                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-thumb-wrap">
+                  <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Depois">
+                    <img alt="" data-photo-img hidden />
+                    <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                    <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                  </button>
+                  <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Depois" />
+                </div>
                 <div class="photo-caption-row">
                   <input class="caption-input" data-photo-label type="text" maxlength="28" value="Depois" aria-label="Legenda da foto 2" />
                   <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
                 </div>
               </div>
               <div class="photo-card" data-photo-index="2">
-                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Local do reparo">
-                  <img alt="" data-photo-img hidden />
-                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
-                </button>
-                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-thumb-wrap">
+                  <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Local do reparo">
+                    <img alt="" data-photo-img hidden />
+                    <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                    <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                  </button>
+                  <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Local do reparo" />
+                </div>
                 <div class="photo-caption-row">
                   <input class="caption-input" data-photo-label type="text" maxlength="28" value="Local do reparo" aria-label="Legenda da foto 3" />
                   <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -364,7 +370,7 @@
               <div class="client-grid">
                 <div class="client-left">
                   <div class="client-org" id="rowClientCompany">PROVINCIA BRASILEIRA DA CONGREGACAO DAS IRMAS<br />FRANCISCANAS DA IMACULADA CONCEICAO</div>
-                  <div class="client-line with-gap" id="rowClientCnpj">CNPJ: <span id="paperClientCnpj">49.624.478/0001-81</span></div>
+                  <div class="client-line with-gap" id="rowClientCnpj">CPF/CNPJ: <span id="paperClientCnpj">49.624.478/0001-81</span></div>
                   <div class="client-line" id="rowClientAddress"><span id="paperClientAddress">Avenida Prudente de Moraes, 659, CASA 659</span></div>
                   <div class="client-line" id="rowClientLocation"><span id="paperClientNeighborhood">Centro</span>, <span id="paperClientCity">Araraquara-SP</span></div>
                   <div class="client-line" id="rowClientCep">CEP <span id="paperClientCep">14801-170</span></div>

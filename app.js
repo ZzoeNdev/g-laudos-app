@@ -209,6 +209,22 @@
     return `${digits.slice(0, 5)}-${digits.slice(5)}`;
   }
 
+  function formatCpfCnpj(value) {
+    const d = String(value || "").replace(/\D/g, "").slice(0, 14);
+    if (!d) return "";
+    if (d.length <= 11) {
+      return d
+        .replace(/^(\d{3})(\d)/, "$1.$2")
+        .replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3")
+        .replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2");
+    }
+    return d
+      .replace(/^(\d{2})(\d)/, "$1.$2")
+      .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
+      .replace(/\.(\d{3})(\d)/, ".$1/$2")
+      .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+  }
+
   function readCepCache(cep) {
     try {
       const map = JSON.parse(safeStorageGet(CEP_CACHE_KEY) || "{}");
@@ -774,6 +790,7 @@
   function wirePhotoCards() {
     els.photoCards.forEach((card, index) => {
       const thumb = $(".photo-thumb", card);
+      const wrap = $(".photo-thumb-wrap", card) || thumb;
       const input = $("[data-photo-input]", card);
       const removeBtn = $('[data-action="remove"]', card);
       const labelInput = $("[data-photo-label]", card);
@@ -805,18 +822,18 @@
       });
 
       ["dragenter", "dragover"].forEach((evt) => {
-        thumb.addEventListener(evt, (e) => {
+        wrap.addEventListener(evt, (e) => {
           e.preventDefault();
           thumb.classList.add("dragover");
         });
       });
       ["dragleave", "drop"].forEach((evt) => {
-        thumb.addEventListener(evt, (e) => {
+        wrap.addEventListener(evt, (e) => {
           e.preventDefault();
           thumb.classList.remove("dragover");
         });
       });
-      thumb.addEventListener("drop", (e) => {
+      wrap.addEventListener("drop", (e) => {
         const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
         if (file) handlePhotoFile(index, file);
       });
@@ -851,6 +868,15 @@
 
     els.form.addEventListener("change", (e) => {
       const el = e.target;
+      if (el.matches('[data-bind="clientCnpj"]')) {
+        const formatted = formatCpfCnpj(el.value);
+        el.value = formatted;
+        state.clientCnpj = formatted;
+        clearExample();
+        renderPaper();
+        scheduleSave();
+        return;
+      }
       if (el.matches('input[name="paymentMode"]')) {
         state.paymentMode = el.value;
         updatePaymentUI(el.value === "Outro");
@@ -908,12 +934,34 @@
   function waitForImages(root) {
     const images = $$("img", root);
     return Promise.all(images.map((img) => {
-      if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+      // Images without src, or already loaded/failed, must not block the export.
+      if (!img.getAttribute("src")) return Promise.resolve();
+      if (img.complete) return Promise.resolve();
       return new Promise((resolve) => {
-        img.addEventListener("load", resolve, { once: true });
-        img.addEventListener("error", resolve, { once: true });
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          img.removeEventListener("load", finish);
+          img.removeEventListener("error", finish);
+          resolve();
+        };
+        img.addEventListener("load", finish);
+        img.addEventListener("error", finish);
+        // Safety net: a stuck image must never freeze the PDF generation.
+        setTimeout(finish, 8000);
       });
     }));
+  }
+
+  function withTimeout(promise, ms, message) {
+    let timer;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message || "timeout")), ms);
+      })
+    ]).finally(() => clearTimeout(timer));
   }
 
   function nextFrame() {
@@ -938,7 +986,7 @@
 
     let holder = null;
     try {
-      await document.fonts.ready;
+      await withTimeout(document.fonts.ready, 4000, "font-timeout");
       await waitForImages(els.paper);
 
       const clone = els.paper.cloneNode(true);
@@ -966,7 +1014,7 @@
 
       await nextFrame();
 
-      const canvas = await window.html2canvas(clone, {
+      const canvas = await withTimeout(window.html2canvas(clone, {
         scale: 3,
         backgroundColor: "#ffffff",
         width: PAPER_W,
@@ -977,7 +1025,7 @@
         allowTaint: false,
         logging: false,
         imageTimeout: 15000
-      });
+      }), 90000, "canvas-timeout");
 
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({

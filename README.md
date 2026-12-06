@@ -13,7 +13,7 @@ O app abre com um laudo de exemplo já preenchido. Use **“Começar do zero”*
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
 - Três fotos: **Antes**, **Depois** e **Local do reparo**.
 - PDF gerado no próprio navegador, sem servidor.
-- Layout escuro premium, responsivo e pensado para uso em campo.
+- Layout claro premium, responsivo e pensado para uso em campo.
 - Instalável na tela inicial do Android e do iPhone.
 - Rascunho salvo automaticamente neste dispositivo:
   - textos em `localStorage`;
@@ -78,7 +78,7 @@ No computador, use o ícone de instalação na barra de endereço do Chrome ou E
 ```text
 laudo-gservicos/
 ├─ index.html              # interface + folha do laudo
-├─ styles.css              # tema escuro da interface + estilos do PDF
+├─ styles.css              # tema claro da interface + estilos do PDF
 ├─ app.js                  # formulário, fotos, persistência e geração do PDF
 ├─ manifest.webmanifest    # configuração do PWA
 ├─ sw.js                   # cache offline
@@ -116,12 +116,12 @@ Mantenha os mesmos nomes ou ajuste a lista `DEMO_PHOTOS` em `app.js`.
 
 ### Cores do app
 
-O tema escuro fica no final de `styles.css`, no bloco **DARK PREMIUM THEME**. As variáveis principais são:
+O tema claro fica no final de `styles.css`, no bloco **LIGHT PREMIUM THEME**. As variáveis principais são:
 
 ```css
---bg: #05070f;
---electric: #4d8dff;
---text: #eef3ff;
+--bg: #eef6fb;
+--electric: #087da5;
+--text: #0d2d3a;
 ```
 
 A folha do PDF é independente do tema e continua branca, com as cores originais do laudo.
