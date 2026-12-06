@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Laudo Técnico | G Serviço e Caça Vazamentos</title>
+  <meta name="description" content="Gere laudos técnicos da G Serviço e Caça Vazamentos direto do celular. Preencha os dados, anexe fotos e baixe o PDF." />
+  <meta name="theme-color" content="#05070f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="G Laudos" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 2.7 6.1 9.4A7.4 7.4 0 0 0 5 14a7 7 0 0 0 14 0 7.4 7.4 0 0 0-1.1-4.6z"/><path d="M8.5 14.6a3.5 3.5 0 0 0 3.5 3.4"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.2"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5"/><path d="M14 11v5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.9.6 2.9.7a2 2 0 0 1 1.7 2z"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l2.2-5.2A8.5 8.5 0 1 1 21 11.5Z"/><path d="M8.5 7.8c.4 2.3 2.4 4.3 4.7 4.7l1.1-1.1 2.2.8c-.3 1.3-1.5 2-2.8 1.8-2.8-.4-5.5-3.1-5.9-5.9-.2-1.3.5-2.5 1.8-2.8l.8 2.2z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4"/><path d="M12 17v4"/><path d="M3 12h4"/><path d="M17 12h4"/><path d="m5.6 5.6 2.8 2.8"/><path d="m15.6 15.6 2.8 2.8"/><path d="m18.4 5.6-2.8 2.8"/><path d="m8.4 15.6-2.8 2.8"/></symbol>
+  </svg>
+
+  <div class="page-glow" aria-hidden="true"></div>
+
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="./" aria-label="G Serviço e Caça Vazamentos">
+        <span class="brand-logo-wrap"><img src="assets/logo.jpg" alt="Logo G Serviço e Caça Vazamentos" /></span>
+        <span class="brand-text">
+          <strong>G Laudos</strong>
+          <small>G Serviço e Caça Vazamentos</small>
+        </span>
+      </a>
+      <nav class="header-actions" aria-label="Ações do aplicativo">
+        <button type="button" class="btn btn-ghost install-btn" id="installBtn" hidden>
+          <svg class="icon"><use href="#i-install"/></svg>
+          <span>Instalar</span>
+        </button>
+        <button type="button" class="btn btn-ghost new-btn" id="newLaudoBtn">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          <span>Novo laudo</span>
+        </button>
+        <button type="button" class="btn btn-primary download-btn" id="downloadBtnTop">
+          <svg class="icon"><use href="#i-download"/></svg>
+          <span>Baixar PDF</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <span class="hero-float float-a" aria-hidden="true"><span class="float-dot"></span> PDF A4</span>
+      <span class="hero-float float-b" aria-hidden="true"><span class="float-dot"></span> 3 fotos</span>
+
+      <div class="hero-badge"><span class="new-tag">Novo</span> Laudo digital para campo <span class="badge-arrow" aria-hidden="true">→</span></div>
+      <h1>Laudos técnicos,<br /><em>sem complicação.</em></h1>
+      <p class="hero-sub">Preencha os dados do cliente, descreva o serviço e anexe as fotos. Seu laudo fica pronto em uma página, no padrão da G Serviço e Caça Vazamentos.</p>
+      <div class="hero-cta">
+        <button type="button" class="btn btn-primary btn-lg" id="heroDownloadBtn">
+          <svg class="icon"><use href="#i-download"/></svg>
+          <span>Baixar PDF</span>
+        </button>
+        <a class="btn btn-ghost btn-lg" href="#laudoForm">
+          <svg class="icon"><use href="#i-file"/></svg>
+          <span>Preencher laudo</span>
+        </a>
+      </div>
+      <p class="hero-note">Uma página · três fotos · salvo neste aparelho</p>
+
+      <div class="hero-metrics" aria-hidden="true">
+        <div class="metric"><strong>1</strong><span>página A4</span></div>
+        <div class="metric"><strong>3</strong><span>fotos do serviço</span></div>
+        <div class="metric"><strong>100%</strong><span>pelo celular</span></div>
+      </div>
+    </section>
+
+    <div class="app-layout">
+    <section class="form-panel">
+      <div class="example-banner" id="exampleBanner">
+        <span class="mini-pill">Exemplo</span>
+        <p>Dados de exemplo carregados para você ver o resultado final.</p>
+        <button type="button" class="link-btn" id="blankBtn">Começar do zero</button>
+      </div>
+
+      <form id="laudoForm" novalidate autocomplete="on">
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-file"/></svg></span>
+            <div>
+              <h2>Dados do laudo</h2>
+              <p>Identificação, data e local</p>
+            </div>
+          </div>
+          <div class="card-body grid-2">
+            <div class="field">
+              <label for="laudoNumber">Número do laudo</label>
+              <input id="laudoNumber" data-bind="laudoNumber" type="text" inputmode="text" maxlength="30" placeholder="2647-2026" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label for="laudoDate">Data do laudo</label>
+              <input id="laudoDate" data-bind="laudoDate" type="date" required />
+            </div>
+            <div class="field span-2">
+              <label for="city">Cidade (assinatura)</label>
+              <input id="city" data-bind="city" type="text" maxlength="50" placeholder="Araraquara" autocomplete="address-level2" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-user"/></svg></span>
+            <div>
+              <h2>Dados do cliente</h2>
+              <p>Quem recebe o laudo</p>
+            </div>
+          </div>
+          <div class="card-body grid-2">
+            <div class="field span-2">
+              <label for="clientName">Nome do cliente <span class="req">*</span></label>
+              <input id="clientName" data-bind="clientName" type="text" maxlength="60" placeholder="Casa São José" autocomplete="name" required />
+            </div>
+            <div class="field span-2">
+              <label for="clientCompany">Razão social / nome empresarial</label>
+              <textarea id="clientCompany" data-bind="clientCompany" rows="2" maxlength="120" placeholder="PROVINCIA BRASILEIRA DA CONGREGACAO DAS IRMAS..." autocomplete="organization"></textarea>
+            </div>
+            <div class="field">
+              <label for="clientCnpj">CNPJ</label>
+              <input id="clientCnpj" data-bind="clientCnpj" type="text" inputmode="numeric" maxlength="22" placeholder="00.000.000/0000-00" />
+            </div>
+            <div class="field">
+              <label for="clientCep">CEP</label>
+              <input id="clientCep" data-bind="clientCep" type="text" inputmode="numeric" maxlength="12" placeholder="00000-000" autocomplete="postal-code" />
+              <div class="cep-status" id="cepStatus" role="status" aria-live="polite"></div>
+            </div>
+            <div class="field span-2">
+              <label for="clientAddress">Endereço</label>
+              <input id="clientAddress" data-bind="clientAddress" type="text" maxlength="90" placeholder="Avenida Prudente de Moraes, 659, CASA 659" autocomplete="street-address" />
+            </div>
+            <div class="field">
+              <label for="clientNeighborhood">Bairro</label>
+              <input id="clientNeighborhood" data-bind="clientNeighborhood" type="text" maxlength="45" placeholder="Centro" />
+            </div>
+            <div class="field">
+              <label for="clientCity">Cidade / UF</label>
+              <input id="clientCity" data-bind="clientCity" type="text" maxlength="55" placeholder="Araraquara-SP" autocomplete="address-level2" />
+            </div>
+            <div class="field">
+              <label for="clientEmail">E-mail</label>
+              <input id="clientEmail" data-bind="clientEmail" type="email" maxlength="80" placeholder="cliente@email.com" autocomplete="email" />
+            </div>
+            <div class="field">
+              <label for="clientPhone">Telefone</label>
+              <input id="clientPhone" data-bind="clientPhone" type="tel" maxlength="30" placeholder="+55 (16) 00000-0000" autocomplete="tel" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-drop"/></svg></span>
+            <div>
+              <h2>Serviço oferecido</h2>
+              <p>O que foi executado</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <label for="serviceTitle">Serviço <span class="req">*</span></label>
+              <input id="serviceTitle" data-bind="serviceTitle" type="text" list="serviceOptions" maxlength="70" placeholder="Caça vazamentos e serviço hidráulico" required />
+              <datalist id="serviceOptions">
+                <option value="Caça vazamentos e serviço hidráulico"></option>
+                <option value="Detecção de vazamento"></option>
+                <option value="Reparo de vazamento"></option>
+                <option value="Instalação hidráulica"></option>
+                <option value="Manutenção hidráulica"></option>
+                <option value="Desentupimento"></option>
+                <option value="Outro serviço"></option>
+              </datalist>
+            </div>
+            <div class="field">
+              <div class="label-row">
+                <label for="serviceDescription">Descrição do serviço</label>
+                <span class="counter" id="descCounter">0/280</span>
+              </div>
+              <textarea id="serviceDescription" data-bind="serviceDescription" rows="3" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-card"/></svg></span>
+            <div>
+              <h2>Forma de pagamento</h2>
+              <p>Escolha uma opção</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="payment-grid" id="paymentGrid">
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de crédito ou pix." /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito ou pix.</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
+              <label class="pay-chip"><input type="radio" name="paymentMode" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
+            </div>
+            <div class="field custom-payment" id="paymentCustomWrap" hidden>
+              <label for="paymentCustom">Descreva a forma de pagamento</label>
+              <input id="paymentCustom" data-bind="paymentCustom" type="text" maxlength="60" placeholder="Ex.: 2x no cartão + Pix" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-info"/></svg></span>
+            <div>
+              <h2>Informações adicionais</h2>
+              <p>Opcional</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="field">
+              <div class="label-row">
+                <label for="additionalInfo">Observações que devem aparecer no laudo</label>
+                <span class="counter" id="infoCounter">0/240</span>
+              </div>
+              <textarea id="additionalInfo" data-bind="additionalInfo" rows="2" maxlength="240" placeholder="Ex.: matrícula do imóvel, garantia, observações..."></textarea>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <span class="card-icon"><svg class="icon"><use href="#i-camera"/></svg></span>
+            <div>
+              <h2>Fotos do serviço</h2>
+              <p>Antes, depois e local do reparo</p>
+            </div>
+          </div>
+          <div class="card-body">
+            <p class="field-hint">Toque para enviar uma foto. A data do laudo aparece abaixo de cada imagem.</p>
+            <div class="photo-grid-form">
+              <div class="photo-card" data-photo-index="0">
+                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Antes">
+                  <img alt="" data-photo-img hidden />
+                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                </button>
+                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-caption-row">
+                  <input class="caption-input" data-photo-label type="text" maxlength="28" value="Antes" aria-label="Legenda da foto 1" />
+                  <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
+                </div>
+              </div>
+              <div class="photo-card" data-photo-index="1">
+                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Depois">
+                  <img alt="" data-photo-img hidden />
+                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                </button>
+                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-caption-row">
+                  <input class="caption-input" data-photo-label type="text" maxlength="28" value="Depois" aria-label="Legenda da foto 2" />
+                  <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
+                </div>
+              </div>
+              <div class="photo-card" data-photo-index="2">
+                <button type="button" class="photo-thumb" data-action="pick" aria-label="Adicionar foto Local do reparo">
+                  <img alt="" data-photo-img hidden />
+                  <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
+                  <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                </button>
+                <input type="file" accept="image/*" data-photo-input hidden />
+                <div class="photo-caption-row">
+                  <input class="caption-input" data-photo-label type="text" maxlength="28" value="Local do reparo" aria-label="Legenda da foto 3" />
+                  <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </form>
+
+      <div class="form-footer">
+        <span class="lock-note"><svg class="icon"><use href="#i-check"/></svg> Seus dados ficam salvos apenas neste dispositivo.</span>
+        <button type="button" class="link-btn" id="loadExampleBtn">Carregar exemplo</button>
+      </div>
+    </section>
+
+    <aside class="preview-panel" id="previewPanel" aria-label="Pré-visualização do laudo">
+      <div class="preview-toolbar">
+        <div class="preview-label"><span class="live-dot"></span> Pré-visualização <span class="size-chip">A4</span></div>
+        <div class="preview-actions">
+          <button type="button" class="btn-icon" id="closePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
+          <button type="button" class="btn btn-primary btn-sm" id="previewDownloadBtn">
+            <svg class="icon"><use href="#i-download"/></svg>
+            <span>Baixar PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="paper-stage" id="paperStage">
+        <div class="paper-scaler" id="paperScaler">
+          <div class="paper" id="paper" aria-label="Laudo técnico">
+            <header class="doc-head">
+              <img class="doc-logo" src="assets/logo.jpg" alt="" />
+              <div class="doc-company">
+                <div class="doc-company-name">G SERVIÇO E CAÇA VAZAMENTOS</div>
+                <div class="doc-company-cols">
+                  <div class="doc-company-left">
+                    <div class="company-org">G SERVICOS E CACA<br />VAZAMENTOS LTDA</div>
+                    <div class="company-line with-gap">CNPJ: 29.911.934/0001-67</div>
+                    <div class="company-line">Avenida Joaquim Alves, 47</div>
+                    <div class="company-line">Jardim Primavera, Araraquara-SP</div>
+                    <div class="company-line">CEP 14802-424</div>
+                  </div>
+                  <div class="doc-company-right">
+                    <div class="doc-contact-row">
+                      <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.4"/><path d="m3.5 6 8.5 6 8.5-6"/></svg>
+                      <span>cacavazamentoararaquara@gmail.com</span>
+                    </div>
+                    <div class="doc-contact-row">
+                      <svg class="doc-icon" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4-2 1.3a12 12 0 0 0 4.7 4.7l1.3-2 4 1.3v2.6a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+                      <span>+55 (16) 99220-2303</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="doc-date-badge">
+                <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="1.6"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+                <span id="paperDateTop">04/12/2026</span>
+              </div>
+              <p class="doc-tagline">Economize água, preserve seu patrimônio!</p>
+            </header>
+
+            <div class="doc-title" id="paperTitle">Laudo técnico 2647-2026</div>
+
+            <section class="doc-client">
+              <div class="client-name"><strong>Cliente:</strong> <span id="paperClientName">Casa São José</span></div>
+              <div class="client-grid">
+                <div class="client-left">
+                  <div class="client-org" id="rowClientCompany">PROVINCIA BRASILEIRA DA CONGREGACAO DAS IRMAS<br />FRANCISCANAS DA IMACULADA CONCEICAO</div>
+                  <div class="client-line with-gap" id="rowClientCnpj">CNPJ: <span id="paperClientCnpj">49.624.478/0001-81</span></div>
+                  <div class="client-line" id="rowClientAddress"><span id="paperClientAddress">Avenida Prudente de Moraes, 659, CASA 659</span></div>
+                  <div class="client-line" id="rowClientLocation"><span id="paperClientNeighborhood">Centro</span>, <span id="paperClientCity">Araraquara-SP</span></div>
+                  <div class="client-line" id="rowClientCep">CEP <span id="paperClientCep">14801-170</span></div>
+                </div>
+                <div class="client-right" id="clientRight">
+                  <div class="client-contact" id="rowClientEmail">
+                    <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.4"/><path d="m3.5 6 8.5 6 8.5-6"/></svg>
+                    <span id="paperClientEmail">contabilidadesede@terra.com.br</span>
+                  </div>
+                  <div class="client-contact" id="rowClientPhone">
+                    <svg class="doc-icon" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4-2 1.3a12 12 0 0 0 4.7 4.7l1.3-2 4 1.3v2.6a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+                    <span id="paperClientPhone">+55 (16) 3303-6300</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="doc-section services">
+              <div class="section-head">Serviços</div>
+              <div class="section-body">
+                <div class="label-mini">Descrição</div>
+                <div class="service-title with-space" id="paperServiceTitle">Caça vazamentos e serviço hidráulico</div>
+                <div class="service-desc" id="paperServiceDesc">Vazamento detectado no corredor do imóvel, tubulação com cotovelo trincado. Conserto executado conforme fotos</div>
+              </div>
+            </section>
+
+            <section class="doc-section payment">
+              <div class="section-head">Pagamento</div>
+              <div class="section-body">
+                <div class="service-title">Meios de pagamento</div>
+                <div class="payment-value" id="paperPayment">Cartão de crédito ou pix.</div>
+              </div>
+            </section>
+
+            <section class="doc-section additional" id="sectionAdditional">
+              <div class="section-head">Informações adicionais</div>
+              <div class="section-body">
+                <div class="additional-value" id="paperAdditional">matrícula do imóvel. 218103</div>
+              </div>
+            </section>
+
+            <div class="doc-signature">
+              <div class="sign-date" id="paperSignDate">Araraquara, 04/12/2026</div>
+              <div class="sign-line"></div>
+              <div class="sign-company">G SERVIÇO E CAÇA VAZAMENTOS</div>
+              <div class="sign-name">José Rocha</div>
+              <div class="sign-role">Encanador técnico</div>
+            </div>
+
+            <section class="doc-section photos-section">
+              <div class="section-head">Fotos</div>
+              <div class="photo-grid">
+                <figure class="photo-item">
+                  <div class="photo-frame">
+                    <img id="paperPhoto0" alt="Foto antes do reparo" hidden />
+                    <div class="photo-empty" id="paperPhotoEmpty0"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                  </div>
+                  <figcaption>
+                    <div class="photo-date" id="paperPhotoDate0">04/12/2026</div>
+                    <div class="photo-label" id="paperPhotoLabel0">Antes</div>
+                  </figcaption>
+                </figure>
+                <figure class="photo-item">
+                  <div class="photo-frame">
+                    <img id="paperPhoto1" alt="Foto depois do reparo" hidden />
+                    <div class="photo-empty" id="paperPhotoEmpty1"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                  </div>
+                  <figcaption>
+                    <div class="photo-date" id="paperPhotoDate1">04/12/2026</div>
+                    <div class="photo-label" id="paperPhotoLabel1">Depois</div>
+                  </figcaption>
+                </figure>
+                <figure class="photo-item">
+                  <div class="photo-frame">
+                    <img id="paperPhoto2" alt="Foto do local do reparo" hidden />
+                    <div class="photo-empty" id="paperPhotoEmpty2"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                  </div>
+                  <figcaption>
+                    <div class="photo-date" id="paperPhotoDate2">04/12/2026</div>
+                    <div class="photo-label" id="paperPhotoLabel2">Local do reparo</div>
+                  </figcaption>
+                </figure>
+              </div>
+            </section>
+
+            <div class="doc-footer">Página 1/1</div>
+          </div>
+        </div>
+      </div>
+      <p class="preview-foot">O PDF será gerado exatamente como exibido acima.</p>
+    </aside>
+    </div>
+  </main>
+
+  <div class="mobile-bar">
+    <button type="button" class="btn btn-ghost" id="mobilePreviewBtn"><svg class="icon"><use href="#i-eye"/></svg><span>Prévia</span></button>
+    <button type="button" class="btn btn-primary" id="mobileDownloadBtn"><svg class="icon"><use href="#i-download"/></svg><span>Baixar PDF</span></button>
+  </div>
+
+  <dialog class="modal" id="installDialog">
+    <form method="dialog" class="modal-card">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-install"/></svg></div>
+        <div>
+          <h3>Instalar o G Laudos</h3>
+          <p>Tenha o gerador de laudos na tela inicial do celular.</p>
+        </div>
+        <button class="btn-icon" value="close" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="install-steps">
+          <div class="install-step"><span class="step-bullet">1</span><p><strong>Android (Chrome):</strong> toque nos três pontinhos e escolha <em>“Instalar aplicativo”</em> ou <em>“Adicionar à tela inicial”</em>.</p></div>
+          <div class="install-step"><span class="step-bullet">2</span><p><strong>iPhone (Safari):</strong> toque em <em>Compartilhar</em> e depois em <em>“Adicionar à Tela de Início”</em>.</p></div>
+          <div class="install-step"><span class="step-bullet">3</span><p><strong>Computador:</strong> use o ícone de instalação na barra de endereço do Chrome ou Edge.</p></div>
+        </div>
+        <p class="modal-note">Dica: o app precisa estar publicado em um endereço HTTPS para ser instalável no celular.</p>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" value="close">Entendi</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="confirmDialog">
+    <form method="dialog" class="modal-card modal-small">
+      <div class="modal-head">
+        <div class="modal-icon warn"><svg class="icon"><use href="#i-file"/></svg></div>
+        <div>
+          <h3>Começar um novo laudo?</h3>
+          <p>Os dados e as fotos atuais serão apagados deste dispositivo.</p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" value="cancel">Cancelar</button>
+        <button class="btn btn-primary" value="confirm">Sim, novo laudo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="busy-overlay" id="busyOverlay" hidden>
+    <div class="busy-card">
+      <span class="spinner" aria-hidden="true"></span>
+      <strong>Gerando seu PDF...</strong>
+      <span>Aguarde alguns segundos.</span>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/html2canvas.min.js"></script>
+  <script src="vendor/jspdf.umd.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
