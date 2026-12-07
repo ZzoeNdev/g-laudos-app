@@ -708,6 +708,9 @@
   /* ---------------- auto-fit paper ---------------- */
 
   function isPaperOverflowing(el) {
+    // The paper is display:none while the mobile preview is closed; measuring
+    // it then would report a false overflow.
+    if (!el.offsetHeight) return false;
     const photosSection = $(".photos-section", el);
     const footer = $(".doc-footer", el);
     if (!photosSection || !footer) return false;
