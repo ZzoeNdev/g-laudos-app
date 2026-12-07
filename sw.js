@@ -1,5 +1,5 @@
 /* G Laudos — service worker */
-const CACHE = "glaudos-v11";
+const CACHE = "glaudos-v13";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const ASSETS = [
   "./manifest.webmanifest",
   "./vendor/html2canvas.min.js",
   "./vendor/jspdf.umd.min.js",
+  "./vendor/heic2any.min.js",
   "./assets/logo.jpg",
   "./assets/logo-transparent.png",
   "./assets/fonts/inter-latin.woff2",
@@ -19,10 +20,7 @@ const ASSETS = [
   "./assets/icons/apple-touch-icon.png",
   "./assets/icons/icon-192.png",
   "./assets/icons/icon-512.png",
-  "./assets/icons/icon-maskable-512.png",
-  "./assets/demo-antes.jpg",
-  "./assets/demo-depois.jpg",
-  "./assets/demo-local.jpg"
+  "./assets/icons/icon-maskable-512.png"
 ];
 
 self.addEventListener("install", (event) => {

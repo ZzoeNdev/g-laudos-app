@@ -1,23 +1,35 @@
-# G Laudos — G Serviço e Caça Vazamentos
+# G Laudos - G Serviço e Caça Vazamentos
 
-Aplicativo web instalável (PWA) para preencher e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
+Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
 
-O app abre com um laudo de exemplo já preenchido. Use **“Começar do zero”** para limpar os dados e iniciar um novo atendimento.
+O app abre no **painel de laudos**, com os laudos já feitos, os clientes salvos e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão.
 
 ---
 
 ## O que ele faz
 
-- Dados do cliente, serviço, pagamento, informações adicionais e fotos.
-- Busca automática de rua, bairro e cidade ao digitar o CEP (ViaCEP).
+- Painel inicial com laudos recentes, clientes e assinatura.
+- Laudo em etapas, com opção de **pular** qualquer etapa e voltar depois.
+- Cliente salvo automaticamente a cada laudo e reaproveitado em um toque.
+- Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
+- Campo de número da residência e CPF/CNPJ com máscara automática.
+- Garantia de 90 dias para o serviço executado, já impressa no laudo.
+- Três fotos: **Antes**, **Depois** e **Local do reparo** (aceita HEIC do celular).
+- Assinatura enviada uma única vez, salva no aparelho e aplicada em todos os laudos.
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
-- Três fotos: **Antes**, **Depois** e **Local do reparo**.
 - PDF gerado no próprio navegador, sem servidor.
 - Layout claro premium, responsivo e pensado para uso em campo.
 - Instalável na tela inicial do Android e do iPhone.
-- Rascunho salvo automaticamente neste dispositivo:
-  - textos em `localStorage`;
-  - fotos em `IndexedDB`.
+
+---
+
+## Como usar
+
+1. **Novo laudo** abre a etapa 1 (cliente). Se já existir um cliente salvo, escolha na lista para preencher tudo.
+2. Avance com **Próximo** ou use **Pular etapa** para deixar algo para depois.
+3. Na etapa **Fotos**, toque em cada espaço para escolher ou tirar a foto.
+4. Na etapa **Revisar**, confira número, data e cidade e toque em **Salvar laudo** ou **Baixar PDF**.
+5. O laudo fica em **Laudos** e o cliente em **Clientes**. A assinatura fica em **Minha assinatura**.
 
 ---
 
@@ -43,8 +55,8 @@ http://localhost:8123
 
 A pasta é 100% estática. Basta enviar todo o conteúdo para qualquer hospedagem estática:
 
-- Netlify (arraste a pasta em app.netlify.com/drop)
 - Vercel
+- Netlify (arraste a pasta em app.netlify.com/drop)
 - GitHub Pages
 - Cloudflare Pages
 - Hospedagem comum com HTTPS
@@ -77,19 +89,19 @@ No computador, use o ícone de instalação na barra de endereço do Chrome ou E
 
 ```text
 laudo-gservicos/
-├─ index.html              # interface + folha do laudo
+├─ index.html              # painel, etapas do laudo e folha do PDF
 ├─ styles.css              # tema claro da interface + estilos do PDF
-├─ app.js                  # formulário, fotos, persistência e geração do PDF
+├─ app.js                  # laudos, clientes, assinatura, fotos e PDF
 ├─ manifest.webmanifest    # configuração do PWA
 ├─ sw.js                   # cache offline
 ├─ assets/
 │  ├─ logo.jpg             # logo fixa da empresa
-│  ├─ demo-*.jpg           # fotos do laudo de exemplo
 │  ├─ fonts/               # fontes locais (Inter e Arimo)
 │  └─ icons/               # ícones do app/PWA
 └─ vendor/
    ├─ html2canvas.min.js   # captura da folha
-   └─ jspdf.umd.min.js     # montagem do PDF
+   ├─ jspdf.umd.min.js     # montagem do PDF
+   └─ heic2any.min.js      # conversão de fotos HEIC do celular
 ```
 
 ---
@@ -98,25 +110,15 @@ laudo-gservicos/
 
 ### Dados fixos da empresa
 
-Os dados da G Serviço e Caça Vazamentos ficam no cabeçalho da folha, em `index.html` (classe `doc-head`). A assinatura e o rodapé também estão na folha, dentro de `#paper`.
+Os dados da G Serviço e Caça Vazamentos ficam no cabeçalho da folha, em `index.html` (classe `doc-head`). A assinatura impressa e o rodapé também estão na folha, dentro de `#paper`.
 
 ### Opções de pagamento
 
 Edite os `<label class="pay-chip">` dentro de `#paymentGrid`, em `index.html`. O valor enviado ao laudo é o atributo `value` do radio.
 
-### Fotos de exemplo
-
-Substitua os arquivos:
-
-- `assets/demo-antes.jpg`
-- `assets/demo-depois.jpg`
-- `assets/demo-local.jpg`
-
-Mantenha os mesmos nomes ou ajuste a lista `DEMO_PHOTOS` em `app.js`.
-
 ### Cores do app
 
-O tema claro fica no final de `styles.css`, no bloco **LIGHT PREMIUM THEME**. As variáveis principais são:
+O tema claro fica no final de `styles.css`, no bloco **DASHBOARD + WIZARD (v2)**. As variáveis principais são:
 
 ```css
 --bg: #eef6fb;
@@ -134,13 +136,21 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - Captura em escala **3×** para texto e fotos nítidos.
 - O PDF é gerado exatamente como a pré-visualização.
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
+- A assinatura tem o fundo claro removido e é aplicada abaixo da cidade e data.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---
 
-## Privacidade
+## Onde ficam os dados
 
-Textos e fotos ficam salvos apenas no navegador do próprio dispositivo. Ao usar **Novo laudo**, os dados e as fotos atuais são apagados.
+Tudo fica apenas no navegador do próprio dispositivo:
+
+- **Laudos salvos** (dados e miniatura): `localStorage`, chave `glaudos.laudos.v1`.
+- **Clientes salvos**: `localStorage`, chave `glaudos.clientes.v1`.
+- **Fotos de cada laudo** e **assinatura**: `IndexedDB` (banco `glaudos-db`).
+- **Rascunho em edição**: `localStorage` + `IndexedDB`.
+
+Ao excluir um laudo, as fotos dele também são removidas. Limpar os dados do navegador apaga tudo, então mantenha os PDFs já baixados.
 
 A única consulta externa é a busca de CEP: ao completar os 8 números, apenas o CEP é enviado ao **ViaCEP** (e, se necessário, à **BrasilAPI**) para retornar rua, bairro e cidade. Nenhum outro dado do laudo é enviado. Os endereços consultados ficam em cache no aparelho para as próximas buscas.
 
@@ -150,4 +160,5 @@ A única consulta externa é a busca de CEP: ao completar os 8 números, apenas 
 
 - [jsPDF](https://github.com/parallax/jsPDF)
 - [html2canvas](https://html2canvas.hertzen.com/)
+- [heic2any](https://github.com/alexcorvi/heic2any)
 - Fonte [Inter](https://rsms.me/inter/) e [Arimo](https://fonts.google.com/specimen/Arimo)

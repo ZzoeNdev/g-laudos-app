@@ -1,18 +1,26 @@
 /* ============================================================
    G Laudos — app
+   Painel de laudos, clientes, assinatura e geração de PDF.
    ============================================================ */
 
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "glaudos.form.v1";
-  const PHOTOS_KEY = "glaudos.photos.v1";
+  const DRAFT_KEY = "glaudos.form.v1";
+  const DRAFT_PHOTOS_KEY = "glaudos.photos.v1";
+  const LAUDOS_KEY = "glaudos.laudos.v1";
+  const CLIENTES_KEY = "glaudos.clientes.v1";
   const COUNTER_KEY = "glaudos.counter.v1";
   const CEP_CACHE_KEY = "glaudos.cep.cache.v1";
+  const SIGNATURE_KEY = "glaudos.signature.v1";
+
   const PAPER_W = 794;   // 595.5pt @ 96dpi
   const PAPER_H = 1123;  // 842.25pt @ 96dpi
   const PDF_W = 595.5;
   const PDF_H = 842.25;
+
+  const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
+  const VIEWS = ["home", "laudos", "clientes", "novo"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -25,18 +33,22 @@
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
     previewFoot: $(".preview-foot"),
-    exampleBanner: $("#exampleBanner"),
-    paymentGrid: $("#paymentGrid"),
     paymentCustomWrap: $("#paymentCustomWrap"),
     descCounter: $("#descCounter"),
     infoCounter: $("#infoCounter"),
     toast: $("#toast"),
     busyOverlay: $("#busyOverlay"),
     installDialog: $("#installDialog"),
+    signatureDialog: $("#signatureDialog"),
     confirmDialog: $("#confirmDialog"),
     installBtn: $("#installBtn"),
-    mobilePreviewBtn: $("#mobilePreviewBtn"),
     closePreviewBtn: $("#closePreviewBtn"),
+    wizardBack: $("#wizardBack"),
+    wizardNext: $("#wizardNext"),
+    wizardSkip: $("#wizardSkip"),
+    wizardSave: $("#wizardSave"),
+    wizardDownload: $("#wizardDownload"),
+    wizardStatus: $("#wizardStatus"),
     photoCards: $$(".photo-card")
   };
 
@@ -55,10 +67,11 @@
     clientName: "",
     clientCompany: "",
     clientCnpj: "",
+    clientCep: "",
     clientAddress: "",
+    clientNumber: "",
     clientNeighborhood: "",
     clientCity: "",
-    clientCep: "",
     clientEmail: "",
     clientPhone: "",
     serviceTitle: "Caça vazamentos e serviço hidráulico",
@@ -68,37 +81,18 @@
     additionalInfo: ""
   });
 
-  const exampleState = () => ({
-    ...emptyState(),
-    laudoNumber: "2647-2026",
-    laudoDate: todayISO(),
-    city: "Araraquara",
-    clientName: "Casa São José",
-    clientCompany: "PROVINCIA BRASILEIRA DA CONGREGACAO DAS IRMAS\nFRANCISCANAS DA IMACULADA CONCEICAO",
-    clientCnpj: "49.624.478/0001-81",
-    clientAddress: "Avenida Prudente de Moraes, 659, CASA 659",
-    clientNeighborhood: "Centro",
-    clientCity: "Araraquara-SP",
-    clientCep: "14801-170",
-    clientEmail: "contabilidadesede@terra.com.br",
-    clientPhone: "+55 (16) 3303-6300",
-    serviceTitle: "Caça vazamentos e serviço hidráulico",
-    serviceDescription: "Vazamento detectado no corredor do imóvel, tubulação com cotovelo trincado. Conserto executado conforme fotos",
-    paymentMode: "Cartão de crédito ou pix.",
-    additionalInfo: "matrícula do imóvel. 218103"
-  });
-
-  const DEMO_PHOTOS = [
-    "assets/demo-antes.jpg",
-    "assets/demo-depois.jpg",
-    "assets/demo-local.jpg"
-  ];
   const DEFAULT_LABELS = ["Antes", "Depois", "Local do reparo"];
 
   let state = emptyState();
   let photos = [null, null, null];
   let photoLabels = [...DEFAULT_LABELS];
-  let isExample = false;
+  let signatureData = "";
+  let laudos = [];
+  let clientes = [];
+  let currentLaudoId = null;
+  let currentStep = 0;
+  let draftStep = 0;
+  let draftDirty = false;
   let deferredPrompt = null;
   let saveTimer = null;
   let photoSaveTimer = null;
@@ -106,7 +100,47 @@
   let lastStageWidth = 0;
   let cepTimer = null;
   let cepController = null;
+  let confirmAction = null;
   const cepAutofill = { address: "", neighborhood: "", city: "" };
+
+  /* ---------------- helpers ---------------- */
+
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+
+  const norm = (value) => String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function show(el, visible) {
+    if (el) el.hidden = !visible;
+  }
+
+  function formatDateBR(iso) {
+    if (!iso) return "";
+    const parts = String(iso).split("-");
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  function formatDateShort(iso) {
+    if (!iso) return "—";
+    const parts = String(iso).split("-");
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}`;
+  }
 
   /* ---------------- persistence ---------------- */
 
@@ -114,7 +148,15 @@
     try { return localStorage.getItem(key); } catch { return null; }
   }
   function safeStorageSet(key, value) {
-    try { localStorage.setItem(key, value); } catch { /* ignore */ }
+    try { localStorage.setItem(key, value); return true; } catch { return false; }
+  }
+  function readJSON(key, fallback) {
+    try {
+      const raw = safeStorageGet(key);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return parsed ?? fallback;
+    } catch { return fallback; }
   }
 
   function readCounter() {
@@ -134,7 +176,7 @@
     return `${n}-${currentYear()}`;
   }
 
-  // Minimal IndexedDB wrapper for photo drafts.
+  // Minimal IndexedDB wrapper for photos, laudo photos and signature.
   const idb = (() => {
     let dbPromise = null;
     function open() {
@@ -168,40 +210,44 @@
         req.onerror = () => reject(req.error);
       })).catch(() => null);
     }
-    return { set, get };
+    function del(key) {
+      return open().then((db) => new Promise((resolve, reject) => {
+        const tx = db.transaction("draft", "readwrite");
+        tx.objectStore("draft").delete(key);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      })).catch(() => {});
+    }
+    return { set, get, del };
   })();
 
+  function saveDraft() {
+    bumpCounterFromCurrent();
+    const payload = { ...state, __id: currentLaudoId, __step: draftStep };
+    safeStorageSet(DRAFT_KEY, JSON.stringify(payload));
+  }
   function scheduleSave() {
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(saveState, 320);
-  }
-  function saveState() {
-    bumpCounterFromCurrent();
-    const payload = { ...state, __example: isExample, photoLabels };
-    safeStorageSet(STORAGE_KEY, JSON.stringify(payload));
+    saveTimer = setTimeout(saveDraft, 320);
   }
   function schedulePhotoSave() {
     clearTimeout(photoSaveTimer);
     photoSaveTimer = setTimeout(() => {
-      idb.set(PHOTOS_KEY, { photos, photoLabels });
+      idb.set(DRAFT_PHOTOS_KEY, { photos: photos.slice(), photoLabels: photoLabels.slice() });
     }, 500);
   }
 
-  /* ---------------- formatting ---------------- */
-
-  function formatDateBR(iso) {
-    if (!iso) return "";
-    const parts = iso.split("-");
-    if (parts.length !== 3) return iso;
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  function persistLaudos() {
+    if (safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos))) return;
+    // Storage almost full: thumbnails are nice, the photos stay in IndexedDB.
+    laudos = laudos.map((item) => ({ ...item, thumb: "" }));
+    safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
+  }
+  function persistClientes() {
+    safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
   }
 
-  function setText(id, value) {
-    const el = document.getElementById(id);
-    if (el) el.textContent = value;
-  }
-
-  /* ---------------- CEP lookup ---------------- */
+  /* ---------------- CEP ---------------- */
 
   function formatCep(value) {
     const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
@@ -310,7 +356,7 @@
       input.classList.remove("invalid");
       flashCepField(input);
     });
-    clearExample();
+    draftDirty = true;
     renderPaper();
     scheduleSave();
   }
@@ -416,10 +462,6 @@
     cepTimer = setTimeout(() => lookupCep(cep), 360);
   }
 
-  function show(el, visible) {
-    if (el) el.hidden = !visible;
-  }
-
   function paymentText() {
     if (state.paymentMode === "Outro") return (state.paymentCustom || "").trim() || "Outro";
     return (state.paymentMode || "").trim();
@@ -442,7 +484,22 @@
     });
     updatePaymentUI(false);
     updateCounters();
+    fillSavedClientSelect();
+    renderReview();
     requestAnimationFrame(growAllTextareas);
+  }
+
+  function fillSavedClientSelect() {
+    const sel = $("#savedClientSelect");
+    if (!sel) return;
+    const previous = sel.value;
+    sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
+    const match = clientes.find((c) => norm(c.name) === norm(state.clientName));
+    if (match) sel.value = match.id;
+    else if (clientes.some((c) => c.id === previous)) sel.value = previous;
+    else sel.value = "";
   }
 
   function updatePaymentUI(focus = false) {
@@ -467,10 +524,6 @@
   }
   function growAllTextareas() {
     $$("textarea[data-bind]", els.form).forEach(growTextarea);
-  }
-
-  function setExampleBanner() {
-    els.exampleBanner.hidden = !isExample;
   }
 
   /* ---------------- render photos form ---------------- */
@@ -503,6 +556,32 @@
 
   /* ---------------- render paper ---------------- */
 
+  function paperAddress() {
+    const address = (state.clientAddress || "").trim();
+    const number = (state.clientNumber || "").trim();
+    if (!number) return address;
+    if (!address) return number;
+    const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`(^|[^0-9])${escaped}([^0-9]|$)`).test(address)) return address;
+    return `${address}, ${number}`;
+  }
+
+  function applySignatureToPaper() {
+    const wrap = $("#signImageWrap");
+    const img = $("#paperSignature");
+    const block = $(".doc-signature");
+    if (!wrap || !img) return;
+    if (signatureData) {
+      if (img.getAttribute("src") !== signatureData) img.src = signatureData;
+      wrap.hidden = false;
+      if (block) block.classList.add("has-signature");
+    } else {
+      img.removeAttribute("src");
+      wrap.hidden = true;
+      if (block) block.classList.remove("has-signature");
+    }
+  }
+
   function renderPaper() {
     const fdate = formatDateBR(state.laudoDate);
 
@@ -519,7 +598,7 @@
     setText("paperClientCnpj", cnpj);
     show($("#rowClientCnpj"), !!cnpj);
 
-    const address = (state.clientAddress || "").trim();
+    const address = paperAddress();
     setText("paperClientAddress", address);
     show($("#rowClientAddress"), !!address);
 
@@ -528,16 +607,8 @@
     setText("paperClientNeighborhood", neighborhood);
     setText("paperClientCity", clientCity);
     show($("#rowClientLocation"), !!(neighborhood || clientCity));
-    const locationComma = $("#rowClientLocation");
-    if (locationComma) {
-      const comma = locationComma.querySelector("span + span");
-      // hide separator when one side is empty
-      if (comma) {
-        const nodes = Array.from(locationComma.childNodes);
-        const textNode = nodes.find((n) => n.nodeType === Node.TEXT_NODE);
-        if (textNode) textNode.textContent = neighborhood && clientCity ? ", " : " ";
-      }
-    }
+    const sep = $("#rowClientLocation .loc-sep");
+    if (sep) sep.hidden = !(neighborhood && clientCity);
 
     const cep = (state.clientCep || "").trim();
     setText("paperClientCep", cep);
@@ -570,6 +641,7 @@
     else if (city) sign = city;
     else if (fdate) sign = fdate;
     setText("paperSignDate", sign);
+    applySignatureToPaper();
 
     // Photos
     for (let i = 0; i < 3; i++) {
@@ -603,11 +675,34 @@
     });
   }
 
+  function renderReview() {
+    const box = $("#reviewBox");
+    if (!box) return;
+    const address = paperAddress();
+    const location = [state.clientNeighborhood, state.clientCity].filter(Boolean).join(", ");
+    const rows = [
+      ["Cliente", (state.clientName || "").trim()],
+      ["Empresa", (state.clientCompany || "").trim()],
+      ["CPF/CNPJ", (state.clientCnpj || "").trim()],
+      ["Endereço", [address, location, state.clientCep ? `CEP ${state.clientCep}` : ""].filter(Boolean).join(" · ")],
+      ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
+      ["Serviço", (state.serviceTitle || "").trim()],
+      ["Descrição", (state.serviceDescription || "").trim()],
+      ["Pagamento", paymentText()],
+      ["Fotos", `${photos.filter(Boolean).length} de 3 anexadas`],
+      ["Observações", (state.additionalInfo || "").trim()]
+    ];
+    box.innerHTML = rows.map(([key, value]) => (
+      `<div class="review-row"><span class="review-key">${esc(key)}</span><span class="review-val${value ? "" : " empty"}">${value ? esc(value) : "Não informado"}</span></div>`
+    )).join("");
+  }
+
   function renderAll() {
     bindForm();
     renderPhotosForm();
     renderPaper();
-    setExampleBanner();
+    renderReview();
+    renderDraftBanner();
   }
 
   /* ---------------- auto-fit paper ---------------- */
@@ -628,7 +723,7 @@
       if (isPaperOverflowing(el)) el.classList.add("tighter");
     }
     const overflow = el.classList.contains("tight") && isPaperOverflowing(el);
-    if (el === els.paper) {
+    if (el === els.paper && els.previewFoot) {
       els.previewFoot.classList.toggle("warn", overflow);
       els.previewFoot.textContent = overflow
         ? "Conteúdo muito longo: reduza os textos para manter uma página."
@@ -659,7 +754,6 @@
         availH = Math.max(220, window.innerHeight - stageRect.top - 18);
       }
     } else {
-      // Keep the sheet inside the sticky preview panel regardless of scroll.
       availH = Math.max(320, window.innerHeight - 192);
     }
 
@@ -684,7 +778,7 @@
     requestAnimationFrame(fitPreview);
   }
 
-  /* ---------------- toasts / busy ---------------- */
+  /* ---------------- toasts / busy / dialogs ---------------- */
 
   function showToast(message, type = "") {
     if (!els.toast) return;
@@ -709,39 +803,62 @@
     }
   }
 
+  function askConfirm({ title, text, okLabel = "Confirmar", danger = false }, action) {
+    setText("confirmTitle", title);
+    setText("confirmText", text);
+    const ok = $("#confirmOk");
+    if (ok) {
+      ok.textContent = okLabel;
+      ok.classList.toggle("btn-danger", !!danger);
+    }
+    confirmAction = action;
+    openDialog(els.confirmDialog);
+  }
+
   /* ---------------- photos ---------------- */
 
-  function cropToSquare(file) {
+  function loadHeicConverter() {
+    if (window.heic2any) return Promise.resolve(window.heic2any);
     return new Promise((resolve, reject) => {
-      if (!file || !file.type || !file.type.startsWith("image/")) {
-        reject(new Error("not-image"));
+      const existing = document.querySelector("script[data-heic2any]");
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.heic2any), { once: true });
+        existing.addEventListener("error", () => reject(new Error("heic2any-load")), { once: true });
         return;
       }
+      const script = document.createElement("script");
+      script.src = "vendor/heic2any.min.js";
+      script.async = true;
+      script.dataset.heic2any = "true";
+      script.onload = () => (window.heic2any ? resolve(window.heic2any) : reject(new Error("heic2any")));
+      script.onerror = () => reject(new Error("heic2any-load"));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function convertHeic(file) {
+    const heic2any = await loadHeicConverter();
+    const result = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.9 });
+    const blob = Array.isArray(result) ? result[0] : result;
+    if (!blob || !blob.size) throw new Error("heic-empty");
+    const name = (file.name || "foto").replace(/\.(heic|heif)$/i, "") + ".jpg";
+    return new File([blob], name, { type: "image/jpeg" });
+  }
+
+  function decodeImage(file) {
+    return new Promise((resolve, reject) => {
       const objectUrl = URL.createObjectURL(file);
       const img = new Image();
+      img.decoding = "async";
       img.onload = () => {
         try {
-          const side = Math.min(img.naturalWidth, img.naturalHeight);
-          const out = Math.min(1000, Math.max(600, side));
-          const canvas = document.createElement("canvas");
-          canvas.width = out;
-          canvas.height = out;
-          const ctx = canvas.getContext("2d");
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = "high";
-          ctx.drawImage(
-            img,
-            (img.naturalWidth - side) / 2,
-            (img.naturalHeight - side) / 2,
-            side,
-            side,
-            0,
-            0,
-            out,
-            out
-          );
-          URL.revokeObjectURL(objectUrl);
-          resolve(canvas.toDataURL("image/jpeg", 0.88));
+          if (!img.naturalWidth || !img.naturalHeight) throw new Error("empty-image");
+          resolve({
+            image: img,
+            width: img.naturalWidth,
+            height: img.naturalHeight,
+            cleanup: () => URL.revokeObjectURL(objectUrl)
+          });
         } catch (err) {
           URL.revokeObjectURL(objectUrl);
           reject(err);
@@ -755,9 +872,74 @@
     });
   }
 
+  async function decodePhoto(file) {
+    try {
+      return await decodeImage(file);
+    } catch (firstError) {
+      // Large camera photos can fail to decode at full size; let the browser
+      // downscale them while decoding to save memory.
+      if (window.createImageBitmap) {
+        try {
+          const bitmap = await createImageBitmap(file, { resizeWidth: 1600, resizeQuality: "high" });
+          if (bitmap.width && bitmap.height) {
+            return {
+              image: bitmap,
+              width: bitmap.width,
+              height: bitmap.height,
+              cleanup: () => bitmap.close && bitmap.close()
+            };
+          }
+          if (bitmap.close) bitmap.close();
+        } catch { /* try the HEIC converter next */ }
+      }
+      // Android cameras can save HEIC/HEIF, which some browsers cannot decode.
+      try {
+        return await decodeImage(await convertHeic(file));
+      } catch {
+        throw firstError;
+      }
+    }
+  }
+
+  async function cropToSquare(file) {
+    const decoded = await decodePhoto(file);
+    try {
+      const { image, width, height } = decoded;
+      const side = Math.min(width, height);
+      const out = Math.min(1000, Math.max(600, side));
+      const canvas = document.createElement("canvas");
+      canvas.width = out;
+      canvas.height = out;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no-canvas");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(
+        image,
+        (width - side) / 2,
+        (height - side) / 2,
+        side,
+        side,
+        0,
+        0,
+        out,
+        out
+      );
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+      if (!dataUrl || dataUrl.length < 64) throw new Error("encode");
+      return dataUrl;
+    } finally {
+      decoded.cleanup();
+    }
+  }
+
   async function handlePhotoFile(index, file) {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    const type = (file.type || "").toLowerCase();
+    const looksImage =
+      type.startsWith("image/") ||
+      (!type && /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name || ""));
+    if (!looksImage) {
       showToast("Escolha um arquivo de imagem.", "error");
       return;
     }
@@ -765,49 +947,47 @@
       showToast("A imagem é muito grande. Use uma foto com menos de 20 MB.", "error");
       return;
     }
+    showToast("Preparando foto…");
     try {
       const dataUrl = await cropToSquare(file);
       photos[index] = dataUrl;
-      clearExample();
+      draftDirty = true;
       renderPhotosForm();
       renderPaper();
+      renderReview();
       schedulePhotoSave();
       scheduleSave();
       showToast("Foto adicionada.");
     } catch {
-      showToast("Não foi possível carregar essa imagem.", "error");
-    }
-  }
-
-  function clearExample() {
-    if (isExample) {
-      isExample = false;
-      setExampleBanner();
-      scheduleSave();
+      showToast("Não foi possível ler esta imagem. Tente outra foto ou converta para JPG.", "error");
     }
   }
 
   function wirePhotoCards() {
     els.photoCards.forEach((card, index) => {
+      const wrap = $(".photo-thumb-wrap", card) || card;
       const thumb = $(".photo-thumb", card);
-      const wrap = $(".photo-thumb-wrap", card) || thumb;
       const input = $("[data-photo-input]", card);
       const removeBtn = $('[data-action="remove"]', card);
       const labelInput = $("[data-photo-label]", card);
 
-      thumb.addEventListener("click", () => input.click());
-      input.addEventListener("change", () => {
-        const file = input.files && input.files[0];
+      input.addEventListener("click", () => {
+        // Clear before the picker opens so the same file can be chosen again.
         input.value = "";
-        if (file) handlePhotoFile(index, file);
+      });
+      input.addEventListener("change", async () => {
+        const file = input.files && input.files[0];
+        if (file) await handlePhotoFile(index, file);
+        input.value = "";
       });
 
       removeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
         photos[index] = null;
-        clearExample();
+        draftDirty = true;
         renderPhotosForm();
         renderPaper();
+        renderReview();
         schedulePhotoSave();
         scheduleSave();
         showToast("Foto removida.");
@@ -815,7 +995,7 @@
 
       labelInput.addEventListener("input", () => {
         photoLabels[index] = labelInput.value;
-        clearExample();
+        draftDirty = true;
         setText(`paperPhotoLabel${index}`, labelInput.value.trim() || DEFAULT_LABELS[index]);
         schedulePhotoSave();
         scheduleSave();
@@ -840,30 +1020,701 @@
     });
   }
 
+  /* ---------------- signature ---------------- */
+
+  function trimTransparentCanvas(canvas) {
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas;
+    const { width, height } = canvas;
+    const data = ctx.getImageData(0, 0, width, height).data;
+    let minX = width, minY = height, maxX = -1, maxY = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (data[(y * width + x) * 4 + 3] > 12) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || maxY < minY) return canvas;
+    const pad = Math.round(Math.min(width, height) * 0.02) + 2;
+    minX = Math.max(0, minX - pad);
+    minY = Math.max(0, minY - pad);
+    maxX = Math.min(width - 1, maxX + pad);
+    maxY = Math.min(height - 1, maxY + pad);
+    const w = maxX - minX + 1;
+    const h = maxY - minY + 1;
+    const out = document.createElement("canvas");
+    out.width = w;
+    out.height = h;
+    const outCtx = out.getContext("2d");
+    if (!outCtx) return canvas;
+    outCtx.drawImage(canvas, minX, minY, w, h, 0, 0, w, h);
+    return out;
+  }
+
+  async function processSignature(file) {
+    const decoded = await decodePhoto(file);
+    try {
+      const { image, width, height } = decoded;
+      const maxW = 1100;
+      const scale = Math.min(1, maxW / width);
+      const w = Math.max(1, Math.round(width * scale));
+      const h = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw new Error("no-canvas");
+      ctx.drawImage(image, 0, 0, w, h);
+
+      // Turn the light paper background transparent so the signature sits
+      // cleanly on top of the laudo, even when it comes from a photo/scan.
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const px = imageData.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const alpha = px[i + 3];
+        if (alpha < 8) { px[i + 3] = 0; continue; }
+        const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+        let a = 255;
+        if (lum >= 245) a = 0;
+        else if (lum >= 205) a = Math.round(((245 - lum) / 40) * 255);
+        px[i + 3] = Math.round(alpha * (a / 255));
+      }
+      ctx.putImageData(imageData, 0, 0);
+      const trimmed = trimTransparentCanvas(canvas);
+      return trimmed.toDataURL("image/png");
+    } finally {
+      decoded.cleanup();
+    }
+  }
+
+  function renderSignatureUI() {
+    const home = $("#signaturePreview");
+    if (home) {
+      home.innerHTML = signatureData
+        ? `<img src="${signatureData}" alt="Assinatura salva">`
+        : `<span class="sig-empty">Nenhuma assinatura salva ainda</span>`;
+    }
+
+    const dlgImg = $("#signatureDialogPreview");
+    const dlgEmpty = $("#signatureDialogEmpty");
+    if (dlgImg) {
+      if (signatureData) {
+        dlgImg.src = signatureData;
+        dlgImg.hidden = false;
+      } else {
+        dlgImg.removeAttribute("src");
+        dlgImg.hidden = true;
+      }
+    }
+    if (dlgEmpty) dlgEmpty.hidden = !!signatureData;
+    const rmHome = $("#signatureRemoveBtn");
+    if (rmHome) rmHome.hidden = !signatureData;
+    const rmDialog = $("#signatureDialogRemove");
+    if (rmDialog) rmDialog.hidden = !signatureData;
+
+    applySignatureToPaper();
+  }
+
+  async function handleSignatureFile(file) {
+    if (!file) return;
+    const type = (file.type || "").toLowerCase();
+    const looksImage = type.startsWith("image/") || /\.(jpe?g|png|webp|bmp|heic|heif|avif)$/i.test(file.name || "");
+    if (!looksImage) {
+      showToast("Escolha uma imagem da assinatura.", "error");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      showToast("A imagem é muito grande. Use uma com menos de 20 MB.", "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      const dataUrl = await processSignature(file);
+      signatureData = dataUrl;
+      await idb.set(SIGNATURE_KEY, dataUrl);
+      renderSignatureUI();
+      renderPaper();
+      showToast("Assinatura salva neste aparelho.");
+    } catch {
+      showToast("Não foi possível usar esta imagem. Tente outra foto ou PNG.", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeSignature() {
+    signatureData = "";
+    await idb.del(SIGNATURE_KEY);
+    renderSignatureUI();
+    renderPaper();
+    showToast("Assinatura removida.");
+  }
+
+  /* ---------------- archive ---------------- */
+
+  function loadArchive() {
+    laudos = readJSON(LAUDOS_KEY, []);
+    clientes = readJSON(CLIENTES_KEY, []);
+    if (!Array.isArray(laudos)) laudos = [];
+    if (!Array.isArray(clientes)) clientes = [];
+    laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  }
+
+  function loadImageFromSrc(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("thumb-load"));
+      img.src = src;
+    });
+  }
+
+  async function makeThumb(src) {
+    if (!src) return "";
+    try {
+      const img = await loadImageFromSrc(src);
+      const size = 180;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return "";
+      ctx.fillStyle = "#eef5f8";
+      ctx.fillRect(0, 0, size, size);
+      const side = Math.min(img.naturalWidth, img.naturalHeight);
+      ctx.drawImage(
+        img,
+        (img.naturalWidth - side) / 2,
+        (img.naturalHeight - side) / 2,
+        side,
+        side,
+        0,
+        0,
+        size,
+        size
+      );
+      return canvas.toDataURL("image/jpeg", 0.62);
+    } catch {
+      return "";
+    }
+  }
+
+  function upsertCliente() {
+    const name = (state.clientName || "").trim();
+    if (!name) return;
+    const existing = clientes.find((c) => norm(c.name) === norm(name));
+    const rec = {
+      id: existing ? existing.id : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      company: (state.clientCompany || "").trim(),
+      cnpj: (state.clientCnpj || "").trim(),
+      cep: (state.clientCep || "").trim(),
+      address: (state.clientAddress || "").trim(),
+      number: (state.clientNumber || "").trim(),
+      neighborhood: (state.clientNeighborhood || "").trim(),
+      city: (state.clientCity || "").trim(),
+      email: (state.clientEmail || "").trim(),
+      phone: (state.clientPhone || "").trim(),
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) clientes = clientes.map((c) => (c.id === existing.id ? rec : c));
+    else clientes.unshift(rec);
+    clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistClientes();
+    fillSavedClientSelect();
+  }
+
+  async function saveLaudo({ silent = false } = {}) {
+    if (!String(state.clientName || "").trim()) {
+      setStep(0);
+      if (body.classList.contains("preview-open")) closePreview();
+      focusField("clientName");
+      showToast("Informe o nome do cliente para salvar.", "error");
+      return false;
+    }
+    if (!String(state.serviceTitle || "").trim()) {
+      setStep(1);
+      if (body.classList.contains("preview-open")) closePreview();
+      focusField("serviceTitle");
+      showToast("Informe o serviço oferecido.", "error");
+      return false;
+    }
+    if (!String(state.laudoDate || "").trim()) {
+      setStep(4);
+      focusField("laudoDate");
+      showToast("Defina a data do laudo.", "error");
+      return false;
+    }
+
+    const existing = laudos.find((l) => l.id === currentLaudoId);
+    const now = new Date().toISOString();
+    const id = currentLaudoId || `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const thumb = await makeThumb(photos.find(Boolean));
+    const rec = {
+      id,
+      number: (state.laudoNumber || "").trim(),
+      date: state.laudoDate,
+      clientName: (state.clientName || "").trim(),
+      clientCity: (state.clientCity || "").trim(),
+      serviceTitle: (state.serviceTitle || "").trim(),
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      state: { ...state },
+      photoLabels: photoLabels.slice(),
+      photoCount: photos.filter(Boolean).length,
+      thumb
+    };
+
+    if (existing) laudos = laudos.map((item) => (item.id === id ? rec : item));
+    else laudos.unshift(rec);
+    laudos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistLaudos();
+
+    await idb.set(`laudo:${id}`, { photos: photos.slice(), photoLabels: photoLabels.slice() });
+    currentLaudoId = id;
+    draftDirty = false;
+    saveDraft();
+    upsertCliente();
+    renderHome();
+    renderLaudos();
+    renderClientes();
+    if (!silent) showToast("Laudo salvo.");
+    return true;
+  }
+
+  function clientLaudoCount(client) {
+    const key = norm(client.name);
+    return laudos.filter((l) => norm(l.clientName || (l.state && l.state.clientName)) === key).length;
+  }
+
+  /* ---------------- lists ---------------- */
+
+  function laudoCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Laudo";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const thumb = rec.thumb
+      ? `<img src="${rec.thumb}" alt="" loading="lazy" />`
+      : `<svg class="icon"><use href="#i-file"/></svg>`;
+    const photosLabel = rec.photoCount ? `${rec.photoCount} foto${rec.photoCount > 1 ? "s" : ""}` : "Sem fotos";
+    return `
+      <article class="record-card laudo-card">
+        <button type="button" class="record-main" data-open-laudo="${esc(rec.id)}">
+          <span class="record-thumb">${thumb}</span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceTitle || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft">${esc(photosLabel)}</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-left"/></svg></span></span>
+          </span>
+        </button>
+        <button type="button" class="record-del" data-del-laudo="${esc(rec.id)}" aria-label="Excluir laudo"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </article>`;
+  }
+
+  function clienteCardHTML(client) {
+    const initials = String(client.name || "?")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("");
+    const count = clientLaudoCount(client);
+    const meta = [client.phone, client.city].filter(Boolean).join(" · ");
+    return `
+      <button type="button" class="record-card client-card" data-use-client="${esc(client.id)}">
+        <span class="client-avatar">${esc(initials || "?")}</span>
+        <span class="record-body">
+          <strong class="record-title">${esc(client.name)}</strong>
+          <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
+          <span class="record-foot"><span class="pill-soft">${count} laudo${count === 1 ? "" : "s"}</span><span class="record-link">Novo laudo <svg class="icon"><use href="#i-plus"/></svg></span></span>
+        </span>
+      </button>`;
+  }
+
+  function emptyStateHTML({ icon, title, text, action }) {
+    return `
+      <div class="empty-state">
+        <span class="empty-icon"><svg class="icon"><use href="#${icon}"/></svg></span>
+        <strong>${esc(title)}</strong>
+        <p>${esc(text)}</p>
+        ${action ? `<button type="button" class="btn btn-primary btn-sm" data-new-laudo><svg class="icon"><use href="#i-plus"/></svg><span>Novo laudo</span></button>` : ""}
+      </div>`;
+  }
+
+  function renderHome() {
+    setText("statLaudos", String(laudos.length));
+    setText("statClientes", String(clientes.length));
+    const last = laudos[0];
+    setText("statUltimo", last ? formatDateShort(last.date || (last.updatedAt || "").slice(0, 10)) : "—");
+
+    const homeLaudos = $("#homeLaudos");
+    if (homeLaudos) {
+      homeLaudos.innerHTML = laudos.length
+        ? laudos.slice(0, 3).map(laudoCardHTML).join("")
+        : emptyStateHTML({
+            icon: "i-file",
+            title: "Nenhum laudo ainda",
+            text: "Crie o primeiro laudo e ele aparece aqui, salvo neste aparelho.",
+            action: true
+          });
+    }
+
+    const homeClientes = $("#homeClientes");
+    if (homeClientes) {
+      homeClientes.innerHTML = clientes.length
+        ? clientes.slice(0, 4).map(clienteCardHTML).join("")
+        : emptyStateHTML({
+            icon: "i-users",
+            title: "Nenhum cliente salvo",
+            text: "O cliente é salvo automaticamente quando você salva um laudo.",
+            action: false
+          });
+    }
+
+    renderDraftBanner();
+    renderSignatureUI();
+  }
+
+  function renderLaudos() {
+    const list = $("#laudosList");
+    if (!list) return;
+    const query = norm($("#laudosSearch") ? $("#laudosSearch").value : "");
+    const filtered = laudos.filter((rec) => {
+      if (!query) return true;
+      return norm(`${rec.number} ${rec.clientName} ${rec.serviceTitle} ${rec.clientCity}`).includes(query);
+    });
+    setText("laudosCount", `${filtered.length} laudo${filtered.length === 1 ? "" : "s"}`);
+    list.innerHTML = filtered.length
+      ? filtered.map(laudoCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-search",
+          title: query ? "Nada encontrado" : "Nenhum laudo ainda",
+          text: query ? "Tente outro nome, número ou serviço." : "Toque em Novo laudo para começar.",
+          action: !query
+        });
+  }
+
+  function renderClientes() {
+    const list = $("#clientesList");
+    if (!list) return;
+    const query = norm($("#clientesSearch") ? $("#clientesSearch").value : "");
+    const filtered = clientes.filter((client) => {
+      if (!query) return true;
+      return norm(`${client.name} ${client.phone} ${client.city} ${client.email}`).includes(query);
+    });
+    setText("clientesCount", `${filtered.length} cliente${filtered.length === 1 ? "" : "s"}`);
+    list.innerHTML = filtered.length
+      ? filtered.map(clienteCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-search",
+          title: query ? "Nada encontrado" : "Nenhum cliente salvo",
+          text: query ? "Tente outro nome, telefone ou cidade." : "Salve um laudo para guardar o cliente automaticamente.",
+          action: !query
+        });
+  }
+
+  function renderDraftBanner() {
+    const banner = $("#draftBanner");
+    if (!banner) return;
+    const visible = draftHasContent() && (!currentLaudoId || draftDirty);
+    banner.hidden = !visible;
+    if (!visible) return;
+    const meta = [];
+    if (state.clientName.trim()) meta.push(state.clientName.trim());
+    if (state.laudoNumber.trim()) meta.push(`Nº ${state.laudoNumber.trim()}`);
+    meta.push(currentLaudoId ? "laudo salvo em edição" : "rascunho ainda não salvo");
+    setText("draftTitle", currentLaudoId ? "Laudo em edição" : "Laudo em andamento");
+    setText("draftMeta", meta.join(" · "));
+  }
+
+  function draftHasContent() {
+    return !!(
+      (state.clientName || "").trim() ||
+      (state.clientCompany || "").trim() ||
+      (state.clientPhone || "").trim() ||
+      (state.clientEmail || "").trim() ||
+      (state.clientAddress || "").trim() ||
+      (state.clientCep || "").trim() ||
+      (state.serviceDescription || "").trim() ||
+      (state.additionalInfo || "").trim() ||
+      photos.some(Boolean)
+    );
+  }
+
+  /* ---------------- navigation ---------------- */
+
+  function navigate(view, { updateHash = true } = {}) {
+    if (!VIEWS.includes(view)) view = "home";
+    VIEWS.forEach((name) => {
+      const el = document.getElementById(`view-${name}`);
+      if (el) el.hidden = name !== view;
+    });
+    body.classList.remove(...VIEWS.map((name) => `view-${name}`));
+    body.classList.add(`view-${view}`);
+    $$(".nav-link").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.nav === view));
+    $$(".bottom-nav button").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.nav === view);
+    });
+
+    if (updateHash) {
+      const hash = `#/${view}`;
+      if (location.hash !== hash) history.replaceState(null, "", hash);
+    }
+
+    if (view !== "novo") closePreview();
+    window.scrollTo(0, 0);
+
+    if (view === "home") renderHome();
+    if (view === "laudos") renderLaudos();
+    if (view === "clientes") renderClientes();
+    if (view === "novo") {
+      requestAnimationFrame(() => {
+        fitPreview();
+        applyFit();
+      });
+    }
+  }
+
+  /* ---------------- wizard ---------------- */
+
+  function setStep(step) {
+    currentStep = Math.max(0, Math.min(4, step));
+    draftStep = currentStep;
+    $$("[data-step-panel]", els.form).forEach((panel) => {
+      panel.hidden = Number(panel.dataset.stepPanel) !== currentStep;
+    });
+    $$(".stepper .step").forEach((btn) => {
+      const index = Number(btn.dataset.step);
+      btn.classList.toggle("is-active", index === currentStep);
+      btn.classList.toggle("is-done", index < currentStep);
+      btn.setAttribute("aria-selected", index === currentStep ? "true" : "false");
+    });
+    if (els.wizardBack) els.wizardBack.disabled = currentStep === 0;
+    if (els.wizardSkip) els.wizardSkip.hidden = currentStep === 4;
+    if (els.wizardNext) els.wizardNext.hidden = currentStep === 4;
+    if (els.wizardSave) els.wizardSave.hidden = currentStep !== 4;
+    if (els.wizardDownload) els.wizardDownload.hidden = currentStep !== 4;
+    if (els.wizardStatus) els.wizardStatus.textContent = `Etapa ${currentStep + 1} de 5 · ${STEP_LABELS[currentStep]}`;
+    if (currentStep === 4) renderReview();
+    saveDraft();
+    requestAnimationFrame(() => {
+      growAllTextareas();
+      applyFit();
+      fitPreview();
+    });
+  }
+
+  function focusField(key) {
+    const input = $(`[data-bind="${key}"]`, els.form);
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
+  function validate() {
+    const checks = [
+      { key: "clientName", step: 0, msg: "Informe o nome do cliente." },
+      { key: "serviceTitle", step: 1, msg: "Informe o serviço oferecido." },
+      { key: "laudoDate", step: 4, msg: "Defina a data do laudo." }
+    ];
+    $$(".invalid", els.form).forEach((el) => el.classList.remove("invalid"));
+
+    for (const check of checks) {
+      if (!String(state[check.key] || "").trim()) {
+        setStep(check.step);
+        if (body.classList.contains("preview-open")) closePreview();
+        focusField(check.key);
+        showToast(check.msg, "error");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function startNewLaudo() {
+    state = emptyState();
+    state.laudoNumber = nextLaudoNumber();
+    state.laudoDate = todayISO();
+    photos = [null, null, null];
+    photoLabels = [...DEFAULT_LABELS];
+    currentLaudoId = null;
+    draftDirty = false;
+    draftStep = 0;
+    if (body.classList.contains("preview-open")) closePreview();
+    renderAll();
+    setStep(0);
+    saveDraft();
+    schedulePhotoSave();
+    navigate("novo");
+    requestAnimationFrame(() => {
+      const input = $("#clientName");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function draftNeedsConfirm() {
+    return draftHasContent() && (!currentLaudoId || draftDirty);
+  }
+
+  function newLaudo() {
+    if (draftNeedsConfirm()) {
+      askConfirm({
+        title: "Começar um novo laudo?",
+        text: "O rascunho atual será substituído. Os laudos já salvos continuam guardados.",
+        okLabel: "Começar novo"
+      }, startNewLaudo);
+      return;
+    }
+    startNewLaudo();
+  }
+
+  async function openLaudo(id) {
+    if (id === currentLaudoId) {
+      navigate("novo");
+      setStep(4);
+      return;
+    }
+    if (draftNeedsConfirm()) {
+      askConfirm({
+        title: "Abrir outro laudo?",
+        text: "Você tem um laudo em andamento. Ele será substituído pelo laudo escolhido.",
+        okLabel: "Abrir laudo"
+      }, () => doOpenLaudo(id));
+      return;
+    }
+    await doOpenLaudo(id);
+  }
+
+  async function doOpenLaudo(id) {
+    const rec = laudos.find((l) => l.id === id);
+    if (!rec) return;
+    setBusy(true);
+    try {
+      const stored = await idb.get(`laudo:${id}`);
+      state = { ...emptyState(), ...(rec.state || {}) };
+      photoLabels = Array.isArray(rec.photoLabels) && rec.photoLabels.length === 3
+        ? rec.photoLabels.slice()
+        : [...DEFAULT_LABELS];
+      photos = [null, null, null];
+      if (stored && Array.isArray(stored.photos)) {
+        for (let i = 0; i < 3; i++) photos[i] = stored.photos[i] || null;
+        if (Array.isArray(stored.photoLabels) && stored.photoLabels.length === 3) {
+          photoLabels = stored.photoLabels.slice();
+        }
+      }
+      currentLaudoId = id;
+      draftDirty = false;
+      draftStep = 4;
+      renderAll();
+      saveDraft();
+      schedulePhotoSave();
+      navigate("novo");
+      setStep(4);
+      showToast("Laudo aberto para revisão.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function requestDeleteLaudo(id) {
+    const rec = laudos.find((l) => l.id === id);
+    if (!rec) return;
+    askConfirm({
+      title: "Excluir este laudo?",
+      text: `O laudo ${rec.number ? `Nº ${rec.number} ` : ""}de ${rec.clientName || "cliente"} será removido deste aparelho.`,
+      okLabel: "Excluir",
+      danger: true
+    }, async () => {
+      laudos = laudos.filter((l) => l.id !== id);
+      persistLaudos();
+      await idb.del(`laudo:${id}`);
+      if (currentLaudoId === id) {
+        currentLaudoId = null;
+        saveDraft();
+      }
+      renderHome();
+      renderLaudos();
+      renderClientes();
+      showToast("Laudo excluído.");
+    });
+  }
+
+  function useCliente(id) {
+    if (draftNeedsConfirm()) {
+      askConfirm({
+        title: "Começar um laudo para este cliente?",
+        text: "O rascunho atual será substituído pelos dados do cliente escolhido.",
+        okLabel: "Continuar"
+      }, () => doUseCliente(id));
+      return;
+    }
+    doUseCliente(id);
+  }
+
+  function doUseCliente(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    state = {
+      ...emptyState(),
+      laudoNumber: nextLaudoNumber(),
+      laudoDate: todayISO(),
+      clientName: client.name || "",
+      clientCompany: client.company || "",
+      clientCnpj: client.cnpj || "",
+      clientCep: client.cep || "",
+      clientAddress: client.address || "",
+      clientNumber: client.number || "",
+      clientNeighborhood: client.neighborhood || "",
+      clientCity: client.city || "",
+      clientEmail: client.email || "",
+      clientPhone: client.phone || ""
+    };
+    photos = [null, null, null];
+    photoLabels = [...DEFAULT_LABELS];
+    currentLaudoId = null;
+    draftDirty = false;
+    draftStep = 0;
+    if (body.classList.contains("preview-open")) closePreview();
+    renderAll();
+    setStep(0);
+    saveDraft();
+    schedulePhotoSave();
+    navigate("novo");
+    showToast(`Dados de ${client.name} preenchidos.`);
+  }
+
   /* ---------------- form events ---------------- */
 
   function wireForm() {
     els.form.addEventListener("input", (e) => {
       const el = e.target;
-      if (el.matches("[data-bind]")) {
-        const key = el.dataset.bind;
-        if (key === "clientCep") {
-          const formatted = formatCep(el.value);
-          if (el.value !== formatted) el.value = formatted;
-          state[key] = formatted;
-          scheduleCepLookup(formatted);
-        } else {
-          state[key] = el.value;
-        }
-        el.classList.remove("invalid");
-        if (el.tagName === "TEXTAREA") {
-          growTextarea(el);
-          updateCounters();
-        }
-        clearExample();
-        renderPaper();
-        scheduleSave();
+      if (!el.matches("[data-bind]")) return;
+      const key = el.dataset.bind;
+      if (key === "clientCep") {
+        const formatted = formatCep(el.value);
+        if (el.value !== formatted) el.value = formatted;
+        state[key] = formatted;
+        scheduleCepLookup(formatted);
+      } else {
+        state[key] = el.value;
       }
+      el.classList.remove("invalid");
+      if (el.tagName === "TEXTAREA") {
+        growTextarea(el);
+        updateCounters();
+      }
+      draftDirty = true;
+      renderPaper();
+      renderDraftBanner();
+      scheduleSave();
     });
 
     els.form.addEventListener("change", (e) => {
@@ -872,7 +1723,7 @@
         const formatted = formatCpfCnpj(el.value);
         el.value = formatted;
         state.clientCnpj = formatted;
-        clearExample();
+        draftDirty = true;
         renderPaper();
         scheduleSave();
         return;
@@ -880,40 +1731,47 @@
       if (el.matches('input[name="paymentMode"]')) {
         state.paymentMode = el.value;
         updatePaymentUI(el.value === "Outro");
-        clearExample();
+        draftDirty = true;
         renderPaper();
         scheduleSave();
       }
     });
 
     els.form.addEventListener("submit", (e) => e.preventDefault());
-  }
 
-  /* ---------------- validation / download ---------------- */
-
-  function validate() {
-    const checks = [
-      { key: "clientName", msg: "Informe o nome do cliente." },
-      { key: "serviceTitle", msg: "Informe o serviço oferecido." },
-      { key: "laudoDate", msg: "Defina a data do laudo." }
-    ];
-    $$(".invalid", els.form).forEach((el) => el.classList.remove("invalid"));
-
-    for (const check of checks) {
-      if (!String(state[check.key] || "").trim()) {
-        const input = $(`[data-bind="${check.key}"]`, els.form);
-        if (input) {
-          input.classList.add("invalid");
-          if (body.classList.contains("preview-open")) closePreview();
-          input.scrollIntoView({ behavior: "smooth", block: "center" });
-          setTimeout(() => input.focus({ preventScroll: true }), 280);
-        }
-        showToast(check.msg, "error");
-        return false;
-      }
+    const savedSelect = $("#savedClientSelect");
+    if (savedSelect) {
+      savedSelect.addEventListener("change", () => {
+        const client = clientes.find((c) => c.id === savedSelect.value);
+        if (!client) return;
+        const keys = ["name", "company", "cnpj", "cep", "address", "number", "neighborhood", "city", "email", "phone"];
+        const map = {
+          name: "clientName",
+          company: "clientCompany",
+          cnpj: "clientCnpj",
+          cep: "clientCep",
+          address: "clientAddress",
+          number: "clientNumber",
+          neighborhood: "clientNeighborhood",
+          city: "clientCity",
+          email: "clientEmail",
+          phone: "clientPhone"
+        };
+        keys.forEach((k) => {
+          state[map[k]] = client[k] || "";
+          const input = $(`[data-bind="${map[k]}"]`, els.form);
+          if (input) input.value = client[k] || "";
+        });
+        draftDirty = true;
+        renderPaper();
+        renderReview();
+        scheduleSave();
+        showToast(`Dados de ${client.name} preenchidos.`);
+      });
     }
-    return true;
   }
+
+  /* ---------------- PDF ---------------- */
 
   function slugify(value) {
     return String(value || "")
@@ -934,7 +1792,6 @@
   function waitForImages(root) {
     const images = $$("img", root);
     return Promise.all(images.map((img) => {
-      // Images without src, or already loaded/failed, must not block the export.
       if (!img.getAttribute("src")) return Promise.resolve();
       if (img.complete) return Promise.resolve();
       return new Promise((resolve) => {
@@ -948,7 +1805,6 @@
         };
         img.addEventListener("load", finish);
         img.addEventListener("error", finish);
-        // Safety net: a stuck image must never freeze the PDF generation.
         setTimeout(finish, 8000);
       });
     }));
@@ -975,17 +1831,16 @@
       return;
     }
 
-    clearExample();
-    saveState();
-    schedulePhotoSave();
-
-    const buttons = [$("#downloadBtnTop"), $("#heroDownloadBtn"), $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
+    const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
     setBusy(true);
     await nextFrame();
 
     let holder = null;
     try {
+      const saved = await saveLaudo({ silent: true });
+      if (!saved) return;
+
       await withTimeout(document.fonts.ready, 4000, "font-timeout");
       await waitForImages(els.paper);
 
@@ -1062,86 +1917,100 @@
     }
   }
 
-  /* ---------------- new / example ---------------- */
-
-  function resetToNew(skipConfirm = false) {
-    if (!skipConfirm && !isExample && hasContent()) {
-      openDialog(els.confirmDialog);
-      return;
-    }
-    startNew();
-  }
-
-  function hasContent() {
-    return !!(
-      state.clientName.trim() ||
-      state.clientCompany.trim() ||
-      state.clientEmail.trim() ||
-      state.clientPhone.trim() ||
-      state.serviceDescription.trim() ||
-      state.additionalInfo.trim() ||
-      photos.some(Boolean)
-    );
-  }
-
-  function startNew() {
-    const number = nextLaudoNumber();
-    state = emptyState();
-    state.laudoNumber = number;
-    state.laudoDate = todayISO();
-    photos = [null, null, null];
-    photoLabels = [...DEFAULT_LABELS];
-    isExample = false;
-    if (body.classList.contains("preview-open")) closePreview();
-    renderAll();
-    saveState();
-    schedulePhotoSave();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    showToast("Novo laudo pronto para preencher.");
-    requestAnimationFrame(() => {
-      renderPaper();
-      const input = $("#clientName");
-      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
-    });
-  }
-
-  function loadExample() {
-    state = exampleState();
-    photos = [...DEMO_PHOTOS];
-    photoLabels = [...DEFAULT_LABELS];
-    isExample = true;
-    if (body.classList.contains("preview-open")) closePreview();
-    renderAll();
-    saveState();
-    schedulePhotoSave();
-    window.scrollTo({ top: 0, behavior: "smooth" });
-    showToast("Dados de exemplo carregados.");
-  }
-
-  /* ---------------- preview / dialogs / install ---------------- */
+  /* ---------------- UI events ---------------- */
 
   function wireUI() {
-    $("#downloadBtnTop").addEventListener("click", downloadPdf);
-    $("#previewDownloadBtn").addEventListener("click", downloadPdf);
-    $("#mobileDownloadBtn").addEventListener("click", downloadPdf);
-    $("#heroDownloadBtn").addEventListener("click", downloadPdf);
+    $("#newLaudoBtn").addEventListener("click", newLaudo);
+    $("#homeNewBtn").addEventListener("click", newLaudo);
 
-    $("#newLaudoBtn").addEventListener("click", () => resetToNew(false));
-    $("#blankBtn").addEventListener("click", () => {
-      if (body.classList.contains("preview-open")) closePreview();
-      startNew();
+    $("#draftContinueBtn").addEventListener("click", () => {
+      navigate("novo");
+      setStep(draftStep || 0);
     });
-    $("#loadExampleBtn").addEventListener("click", loadExample);
+    $("#draftDiscardBtn").addEventListener("click", () => {
+      askConfirm({
+        title: "Começar um novo laudo?",
+        text: "O rascunho atual será substituído. Os laudos já salvos continuam guardados.",
+        okLabel: "Começar novo"
+      }, startNewLaudo);
+    });
 
-    els.mobilePreviewBtn.addEventListener("click", openPreview);
+    $$(".stepper .step").forEach((btn) => {
+      btn.addEventListener("click", () => setStep(Number(btn.dataset.step)));
+    });
+    els.wizardBack.addEventListener("click", () => setStep(currentStep - 1));
+    els.wizardNext.addEventListener("click", () => setStep(currentStep + 1));
+    els.wizardSkip.addEventListener("click", () => setStep(currentStep + 1));
+    els.wizardSave.addEventListener("click", async () => {
+      const saved = await saveLaudo();
+      if (saved) navigate("laudos");
+    });
+    els.wizardDownload.addEventListener("click", downloadPdf);
+
+    $("#wizardPreviewBtn").addEventListener("click", openPreview);
     els.closePreviewBtn.addEventListener("click", closePreview);
+    $("#previewDownloadBtn").addEventListener("click", downloadPdf);
+    $("#mobilePreviewBtn").addEventListener("click", openPreview);
+    $("#mobileDownloadBtn").addEventListener("click", downloadPdf);
 
+    $("#laudosSearch").addEventListener("input", renderLaudos);
+    $("#clientesSearch").addEventListener("input", renderClientes);
+
+    const openSignature = () => {
+      renderSignatureUI();
+      openDialog(els.signatureDialog);
+    };
+    $("#signatureBtn").addEventListener("click", openSignature);
+    $("#signatureEditBtn").addEventListener("click", openSignature);
+    $("#signatureUploadBtn").addEventListener("click", openSignature);
+
+    const signatureInput = $("#signatureDialogInput");
+    signatureInput.addEventListener("click", () => { signatureInput.value = ""; });
+    signatureInput.addEventListener("change", async () => {
+      const file = signatureInput.files && signatureInput.files[0];
+      if (file) await handleSignatureFile(file);
+      signatureInput.value = "";
+    });
+    $("#signatureRemoveBtn").addEventListener("click", removeSignature);
+    $("#signatureDialogRemove").addEventListener("click", removeSignature);
+
+    // Dialog buttons close the dialog through the form, but some browsers do
+    // not fire the "close" event in that flow. Handle the buttons directly so
+    // the page never stays locked with body.modal-open.
+    $("#confirmOk").addEventListener("click", (e) => {
+      e.preventDefault();
+      const action = confirmAction;
+      confirmAction = null;
+      body.classList.remove("modal-open");
+      if (els.confirmDialog.open) els.confirmDialog.close("confirm");
+      if (action) action();
+    });
+    $("#confirmCancel").addEventListener("click", (e) => {
+      e.preventDefault();
+      confirmAction = null;
+      body.classList.remove("modal-open");
+      if (els.confirmDialog.open) els.confirmDialog.close("cancel");
+    });
     els.confirmDialog.addEventListener("close", () => {
       body.classList.remove("modal-open");
-      if (els.confirmDialog.returnValue === "confirm") startNew();
+      confirmAction = null;
       els.confirmDialog.returnValue = "";
     });
-    els.installDialog.addEventListener("close", () => body.classList.remove("modal-open"));
+    els.confirmDialog.addEventListener("cancel", () => {
+      body.classList.remove("modal-open");
+      confirmAction = null;
+    });
+
+    [els.signatureDialog, els.installDialog].forEach((dialog) => {
+      dialog.addEventListener("click", (e) => {
+        if (e.target.closest('button[value="close"]')) {
+          body.classList.remove("modal-open");
+          dialog.returnValue = "";
+        }
+      });
+      dialog.addEventListener("close", () => body.classList.remove("modal-open"));
+      dialog.addEventListener("cancel", () => body.classList.remove("modal-open"));
+    });
 
     els.installBtn.addEventListener("click", async () => {
       if (deferredPrompt) {
@@ -1167,6 +2036,45 @@
       showToast("Aplicativo instalado! Procure o G Laudos na tela inicial.");
     });
 
+    document.addEventListener("click", (e) => {
+      const nav = e.target.closest("[data-nav]");
+      if (nav) {
+        e.preventDefault();
+        navigate(nav.dataset.nav);
+        return;
+      }
+      const newBtn = e.target.closest("[data-new-laudo]");
+      if (newBtn) {
+        e.preventDefault();
+        newLaudo();
+        return;
+      }
+      const open = e.target.closest("[data-open-laudo]");
+      if (open) {
+        e.preventDefault();
+        openLaudo(open.dataset.openLaudo);
+        return;
+      }
+      const del = e.target.closest("[data-del-laudo]");
+      if (del) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestDeleteLaudo(del.dataset.delLaudo);
+        return;
+      }
+      const use = e.target.closest("[data-use-client]");
+      if (use) {
+        e.preventDefault();
+        useCliente(use.dataset.useClient);
+        return;
+      }
+      const goto = e.target.closest("[data-goto-step]");
+      if (goto) {
+        e.preventDefault();
+        setStep(Number(goto.dataset.gotoStep));
+      }
+    });
+
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (body.classList.contains("preview-open")) closePreview();
@@ -1186,6 +2094,10 @@
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) fitPreview();
     });
+
+    window.addEventListener("hashchange", () => {
+      navigate(location.hash.replace(/^#\/?/, ""), { updateHash: false });
+    });
   }
 
   function syncHeaderState() {
@@ -1203,54 +2115,60 @@
   /* ---------------- init ---------------- */
 
   async function init() {
+    loadArchive();
+
     let saved = null;
     try {
-      const raw = safeStorageGet(STORAGE_KEY);
+      const raw = safeStorageGet(DRAFT_KEY);
       if (raw) saved = JSON.parse(raw);
     } catch { saved = null; }
 
-    if (saved) {
-      state = { ...emptyState(), ...saved };
-      delete state.__example;
-      isExample = !!saved.__example;
+    if (saved && typeof saved === "object") {
+      const { __id: savedId, __step: savedStep, ...draft } = saved;
+      state = { ...emptyState(), ...draft };
+      currentLaudoId = savedId && laudos.some((l) => l.id === savedId) ? savedId : null;
+      draftStep = Number.isFinite(savedStep) ? Math.max(0, Math.min(4, savedStep)) : 0;
       photoLabels = Array.isArray(saved.photoLabels) && saved.photoLabels.length === 3
-        ? saved.photoLabels.slice(0, 3)
+        ? saved.photoLabels.slice()
         : [...DEFAULT_LABELS];
       photos = [null, null, null];
     } else {
-      state = exampleState();
-      isExample = true;
+      state = emptyState();
+      state.laudoNumber = nextLaudoNumber();
+      state.laudoDate = todayISO();
       photoLabels = [...DEFAULT_LABELS];
-      photos = [...DEMO_PHOTOS];
-      safeStorageSet(COUNTER_KEY, "2647");
+      photos = [null, null, null];
+      draftStep = 0;
+      saveDraft();
     }
 
-    // normalize old/partial saved values
     if (!Array.isArray(photoLabels) || photoLabels.length !== 3) photoLabels = [...DEFAULT_LABELS];
     if (!Array.isArray(photos) || photos.length !== 3) photos = [null, null, null];
+
+    signatureData = (await idb.get(SIGNATURE_KEY)) || "";
 
     renderAll();
     wireForm();
     wirePhotoCards();
     wireUI();
+    setStep(draftStep);
 
     if (!isStandalone()) els.installBtn.hidden = false;
 
-    // restore photo draft
-    const photoDraft = await idb.get(PHOTOS_KEY);
+    // Restore the photo draft (photos live in IndexedDB, not localStorage).
+    const photoDraft = await idb.get(DRAFT_PHOTOS_KEY);
     if (photoDraft && Array.isArray(photoDraft.photos)) {
-      photos = photoDraft.photos.slice(0, 3);
-      while (photos.length < 3) photos.push(null);
+      for (let i = 0; i < 3; i++) photos[i] = photoDraft.photos[i] || null;
       if (Array.isArray(photoDraft.photoLabels) && photoDraft.photoLabels.length === 3) {
         photoLabels = photoDraft.photoLabels.slice();
       }
       renderPhotosForm();
       renderPaper();
-    } else if (!saved) {
-      photos = [...DEMO_PHOTOS];
-      renderPhotosForm();
-      renderPaper();
+      renderReview();
     }
+
+    const initial = location.hash.replace(/^#\/?/, "");
+    navigate(VIEWS.includes(initial) ? initial : "home");
 
     requestAnimationFrame(() => {
       fitPreview();
@@ -1262,7 +2180,6 @@
       fitPreview();
       applyFit();
     });
-
   }
 
   // Service worker (needs https/localhost). Registered outside init so it
