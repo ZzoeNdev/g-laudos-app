@@ -169,6 +169,9 @@
   let receiptCepTimer = null;
   let receiptCepController = null;
   let confirmAction = null;
+  let preparedLaudo = null;
+  let prepareLaudoTimer = null;
+  let prepareLaudoToken = 0;
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
   /* ---------------- helpers ---------------- */
@@ -1105,6 +1108,7 @@
       applyFit();
       if (!body.classList.contains("preview-open")) fitPreview();
     });
+    invalidatePreparedLaudo();
   }
 
   function receiptPaymentText() {
@@ -2306,6 +2310,11 @@
     });
     body.classList.remove(...VIEWS.map((name) => `view-${name}`));
     body.classList.add(`view-${view}`);
+    if (view !== "novo") {
+      preparedLaudo = null;
+      clearTimeout(prepareLaudoTimer);
+      prepareLaudoTimer = null;
+    }
     $$(".nav-link").forEach((btn) => btn.classList.toggle("is-active", btn.dataset.nav === view));
     $$(".bottom-nav button").forEach((btn) => {
       btn.classList.toggle("is-active", btn.dataset.nav === view);
@@ -2365,6 +2374,7 @@
     if (els.wizardStatus) els.wizardStatus.textContent = `Etapa ${currentStep + 1} de 5 · ${STEP_LABELS[currentStep]}`;
     if (currentStep === 4) renderReview();
     saveDraft();
+    invalidatePreparedLaudo();
     requestAnimationFrame(() => {
       growAllTextareas();
       applyFit();
@@ -3119,7 +3129,7 @@
     const blob = pdf.output("blob");
     const file = new File([blob], filename, { type: "application/pdf" });
 
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (navigator.share) {
       try {
         await navigator.share({ files: [file], title: filename, text });
         return "shared";
@@ -3131,19 +3141,40 @@
     return "downloaded";
   }
 
-  async function downloadPdf() {
-    if (!validate() || !pdfLibrariesReady()) return;
+  function laudoShareReady() {
+    return (
+      currentStep === 4 &&
+      body.classList.contains("view-novo") &&
+      !!String(state.clientName || "").trim() &&
+      !!String(state.serviceTitle || "").trim() &&
+      !!String(state.laudoDate || "").trim()
+    );
+  }
 
-    const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
-    buttons.forEach((b) => { if (b) b.disabled = true; });
-    setBusy(true);
-    await nextFrame();
+  function laudoShareFingerprint() {
+    const part = (value) => (value ? `${value.length}:${value.slice(-48)}` : "");
+    return JSON.stringify({
+      state,
+      photos: photos.map(part),
+      labels: photoLabels,
+      company,
+      signature: part(signatureData)
+    });
+  }
 
-    let shouldOfferRecibo = false;
+  function invalidatePreparedLaudo() {
+    preparedLaudo = null;
+    clearTimeout(prepareLaudoTimer);
+    prepareLaudoTimer = null;
+    if (!laudoShareReady() || !window.html2canvas || !window.jspdf) return;
+    const token = ++prepareLaudoToken;
+    prepareLaudoTimer = setTimeout(() => prepareLaudoPdf(token), 1200);
+  }
+
+  async function prepareLaudoPdf(token) {
+    if (token !== prepareLaudoToken || !laudoShareReady()) return;
+    const fingerprint = laudoShareFingerprint();
     try {
-      const saved = await saveLaudo({ silent: true });
-      if (!saved) return;
-
       const { overflowing, pdf, filename } = await exportPaper(els.paper, {
         filename: pdfFilename(),
         title: state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico",
@@ -3151,18 +3182,82 @@
         keywords: "laudo técnico, caça vazamentos, serviço hidráulico",
         fit: applyFit
       });
+      if (token !== prepareLaudoToken || !laudoShareReady()) return;
+      if (fingerprint !== laudoShareFingerprint()) return;
+      preparedLaudo = { fingerprint, overflowing, pdf, filename };
+    } catch {
+      preparedLaudo = null;
+    }
+  }
 
-      const message = `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
-      const result = await sharePdf(pdf, filename, message);
+  function laudoShareMessage() {
+    return `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
+  }
 
-      if (overflowing) {
-        showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-      } else if (result === "shared") {
-        showToast("PDF pronto para compartilhar!");
-      } else if (result === "downloaded") {
-        showToast("PDF baixado no aparelho.");
-      }
-      if (result !== "cancelled") shouldOfferRecibo = true;
+  function showLaudoShareResult(result, overflowing) {
+    if (overflowing) {
+      showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+    } else if (result === "shared") {
+      showToast("PDF pronto para compartilhar!");
+    } else if (result === "downloaded") {
+      showToast("PDF baixado no aparelho.");
+    }
+  }
+
+  function offerLaudoShare(pdf, filename, overflowing) {
+    askConfirm({
+      title: "PDF pronto",
+      text: overflowing
+        ? "O conteúdo ficou longo e pode ter sido reduzido. Toque em Compartilhar para abrir os aplicativos."
+        : "Toque em Compartilhar para abrir o WhatsApp, e-mail ou outro aplicativo.",
+      okLabel: "Compartilhar"
+    }, async () => {
+      const result = await sharePdf(pdf, filename, laudoShareMessage());
+      showLaudoShareResult(result, overflowing);
+      if (result !== "cancelled") offerReciboAfterLaudo();
+    });
+  }
+
+  async function downloadPdf() {
+    if (!validate() || !pdfLibrariesReady()) return;
+
+    const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
+    buttons.forEach((b) => { if (b) b.disabled = true; });
+
+    const message = laudoShareMessage();
+    const prepared =
+      preparedLaudo && preparedLaudo.fingerprint === laudoShareFingerprint()
+        ? preparedLaudo
+        : null;
+
+    // Fast path: the PDF was already prepared on the review step. Sharing now
+    // keeps the browser's user activation, so Android opens the share sheet.
+    if (prepared) {
+      preparedLaudo = null;
+      const sharePromise = sharePdf(prepared.pdf, prepared.filename, message);
+      const savePromise = saveLaudo({ silent: true });
+      const result = await sharePromise;
+      const saved = await savePromise;
+      buttons.forEach((b) => { if (b) b.disabled = false; });
+      showLaudoShareResult(result, prepared.overflowing);
+      if (result !== "cancelled" && saved) offerReciboAfterLaudo();
+      return;
+    }
+
+    setBusy(true);
+    await nextFrame();
+
+    let generated = null;
+    try {
+      const saved = await saveLaudo({ silent: true });
+      if (!saved) return;
+      generated = await exportPaper(els.paper, {
+        filename: pdfFilename(),
+        title: state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico",
+        subject: "Laudo técnico hidráulico",
+        keywords: "laudo técnico, caça vazamentos, serviço hidráulico",
+        fit: applyFit
+      });
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
@@ -3170,7 +3265,7 @@
       setBusy(false);
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
-    if (shouldOfferRecibo) offerReciboAfterLaudo();
+    if (generated) offerLaudoShare(generated.pdf, generated.filename, generated.overflowing);
   }
 
   function reciboPdfFilename() {
