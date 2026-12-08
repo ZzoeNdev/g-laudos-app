@@ -2695,3 +2695,466 @@ select:focus {
   .record-main { padding-right: 40px; }
   .record-thumb { width: 46px; height: 46px; }
 }
+
+/* ============================================================
+   HOME BLOCKS + RECIBOS (v3)
+   ============================================================ */
+
+.home-head { margin-top: 20px; }
+.head-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #dcebf3;
+  border-radius: 18px;
+  box-shadow: 0 12px 28px rgba(4, 62, 84, 0.05);
+}
+.stat-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.stat-icon .icon { width: 19px; height: 19px; }
+.stat-text { min-width: 0; }
+.stat-text strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  color: #042c3d;
+}
+.stat-text span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+.tone-blue { background: #eaf8fe; color: #087da5; border: 1px solid #d8eef8; }
+.tone-teal { background: #e8faf4; color: #0c8f6a; border: 1px solid #d2f2e6; }
+.tone-sky { background: #eef4ff; color: #4a6fb5; border: 1px solid #dde7fb; }
+.tone-ink { background: #f1f4f6; color: #35596a; border: 1px solid #e3e9ed; }
+
+.block-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  align-items: start;
+}
+.block-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #dcebf3;
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: 0 14px 34px rgba(4, 62, 84, 0.06);
+}
+.block-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 13px;
+}
+.block-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.block-icon .icon { width: 19px; height: 19px; }
+.block-title { flex: 1; min-width: 0; }
+.block-title h2 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: #042c3d;
+}
+.block-title p { margin: 2px 0 0; font-size: 11px; color: #6b8797; }
+.block-count {
+  min-width: 30px;
+  height: 26px;
+  padding: 0 9px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #f1f9fd;
+  border: 1px solid #dceef7;
+  color: #087da5;
+  font-size: 12px;
+  font-weight: 750;
+}
+.block-card .record-list { gap: 8px; }
+.block-card .empty-state {
+  padding: 18px 10px 16px;
+  background: #fbfdff;
+  border: 1px dashed #dcebf3;
+  border-radius: 14px;
+}
+.block-card .empty-icon { width: 38px; height: 38px; }
+.block-card .empty-state strong { font-size: 13px; }
+.block-card .empty-state p { font-size: 11px; max-width: 250px; }
+.block-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px;
+  padding-top: 11px;
+  border-top: 1px solid #eef5f9;
+}
+.block-foot .link-btn { font-size: 11.5px; }
+.link-btn.accent { color: #087da5; font-weight: 700; }
+.link-btn .icon { width: 14px; height: 14px; }
+
+.block-grid .signature-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.block-grid .signature-panel .block-head { margin-bottom: 12px; }
+.block-grid .signature-panel .signature-preview { min-height: 118px; }
+.block-grid .signature-panel .signature-actions {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 12px;
+}
+.block-grid .signature-panel .signature-note { margin-top: 10px; }
+
+/* ---------------- Receipt form ---------------- */
+
+.recibo-card { margin-top: 2px; }
+#reciboClosePreviewBtn { display: none; }
+.recibo-hint { display: flex; align-items: center; gap: 7px; }
+.recibo-hint .icon { width: 14px; height: 14px; color: #087da5; flex: none; }
+.recibo-actions #reciboDownload { margin-left: auto; }
+.recibo-thumb {
+  background: linear-gradient(145deg, #e8faf4, #f6fffb);
+  border-color: #d2f2e6;
+  color: #0c8f6a;
+}
+.pill-amount {
+  background: #e8faf4;
+  border-color: #cdeee1;
+  color: #0b7a5c;
+  font-weight: 700;
+}
+
+/* ---------------- Receipt paper ---------------- */
+
+.receipt-paper { font-size: 9pt; }
+.receipt-band {
+  margin-top: 3pt;
+  padding: 4pt 5pt 5pt;
+  border-radius: 1.5pt;
+  background: #03678a;
+  color: #fff;
+}
+.receipt-band-title { font-size: 14pt; font-weight: 700; line-height: 16pt; }
+.receipt-band-number { font-size: 9.5pt; line-height: 12pt; }
+.receipt-intro {
+  margin: 14pt 0 0;
+  font-size: 9.5pt;
+  line-height: 14.5pt;
+  color: #111;
+}
+.receipt-intro strong { font-weight: 700; }
+.receipt-paper .receipt-services { margin-top: 14pt; }
+.receipt-paper .receipt-payment { margin-top: 10pt; }
+.receipt-paper .receipt-signature { margin-top: 24pt; }
+.receipt-paper .receipt-signature:not(.has-signature) .sign-line { margin-top: 28pt; }
+.receipt-paper.tight .receipt-intro { margin-top: 10pt; font-size: 9pt; line-height: 13pt; }
+.receipt-paper.tight .receipt-signature { margin-top: 16pt; }
+.receipt-paper.tighter .receipt-intro { margin-top: 8pt; font-size: 8.5pt; line-height: 12pt; }
+.receipt-paper.tighter .receipt-signature { margin-top: 12pt; }
+.receipt-paper.tighter .receipt-signature:not(.has-signature) .sign-line { margin-top: 20pt; }
+
+/* ---------------- Responsive additions ---------------- */
+
+@media (max-width: 1099px) {
+  #reciboClosePreviewBtn { display: grid; }
+}
+
+@media (max-width: 900px) {
+  .block-grid { grid-template-columns: minmax(0, 1fr); }
+  .block-grid .signature-panel { grid-column: auto; }
+  body.view-recibo .bottom-nav { display: none; }
+  body.view-recibo .app-main { padding-bottom: 24px; }
+}
+
+@media (max-width: 700px) {
+  .home-head { align-items: flex-start; }
+  .head-actions { width: 100%; }
+  .head-actions .btn { flex: 1; justify-content: center; }
+  .stat-row { gap: 8px; }
+  .stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 16px;
+  }
+  .stat-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .stat-text strong { font-size: 19px; }
+  .stat-text span { font-size: 9px; }
+  .block-card { padding: 16px; border-radius: 18px; }
+  .block-foot { flex-wrap: wrap; }
+  .recibo-actions .btn { flex: 1; }
+  .recibo-actions .btn span { display: inline; }
+  .recibo-actions [data-nav="recibos"] span { display: none; }
+  .recibo-actions [data-nav="recibos"] { padding-left: 12px; padding-right: 12px; flex: 0 0 auto; }
+}
+
+/* ============================================================
+   v4: CNPJ, assinatura desenhada, escolha de documento, empresa
+   ============================================================ */
+
+.home-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.link-btn.subtle {
+  font-size: 11px;
+  color: #8aa4b1;
+  opacity: 0.8;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.link-btn.subtle:hover { opacity: 1; color: #087da5; }
+.link-btn.subtle .icon { width: 14px; height: 14px; }
+
+.cnpj-status {
+  min-height: 14px;
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: #087da5;
+}
+.cnpj-status.is-ok { color: #0b7a5c; }
+.cnpj-status.is-error { color: #c23b55; }
+
+/* Floating "+" in the mobile nav */
+.bottom-nav .bottom-new { position: relative; overflow: visible; }
+.bottom-nav .bottom-new-inner {
+  width: 54px;
+  height: 54px;
+  margin-top: -27px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0b93bd, #03678a);
+  color: #fff;
+  box-shadow: 0 10px 22px rgba(3, 103, 138, 0.36), 0 0 0 5px rgba(255, 255, 255, 0.96);
+}
+.bottom-nav .bottom-new-inner .icon {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: #fff;
+}
+.bottom-nav .bottom-new > span:last-child { margin-top: 2px; }
+.bottom-nav .bottom-new:active .bottom-new-inner { transform: scale(0.95); }
+
+/* Document choice */
+.doc-choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+.doc-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px solid #dcebf3;
+  border-radius: 16px;
+  background: #fbfdff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.doc-choice:hover {
+  border-color: #9fd7ea;
+  box-shadow: 0 10px 24px rgba(4, 62, 84, 0.08);
+  transform: translateY(-1px);
+}
+.doc-choice strong { font-size: 14px; color: #042c3d; }
+.doc-choice > span:last-child { font-size: 11px; line-height: 1.4; color: #6b8797; }
+.doc-choice-icon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+}
+.doc-choice-icon .icon { width: 18px; height: 18px; }
+
+/* Drawn signature */
+.signature-modal { width: min(560px, calc(100vw - 28px)); }
+.signature-pad-wrap {
+  position: relative;
+  border: 1.5px dashed #b9dbe9;
+  border-radius: 16px;
+  background: #fbfdff;
+  overflow: hidden;
+}
+.signature-pad {
+  display: block;
+  width: 100%;
+  height: 200px;
+  background: transparent;
+  touch-action: none;
+  cursor: crosshair;
+}
+.signature-pad-hint {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  text-align: center;
+  font-size: 12px;
+  color: #9ab2be;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.signature-pad-wrap.has-ink .signature-pad-hint { opacity: 0; }
+.signature-saved {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid #e3eef4;
+  border-radius: 12px;
+  background: #fff;
+}
+.signature-saved-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+.signature-saved-body {
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  padding-top: 6px;
+}
+.signature-saved-body img {
+  max-width: 100%;
+  max-height: 82px;
+  object-fit: contain;
+  mix-blend-mode: multiply;
+}
+.signature-file-hidden { display: none; }
+.signature-upload-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 11.5px;
+}
+.signature-dialog-actions { flex-wrap: wrap; }
+
+/* Company settings */
+.company-modal {
+  width: min(600px, calc(100vw - 28px));
+  max-height: 88vh;
+  overflow: auto;
+}
+
+/* Receipt payer summary */
+.receipt-payer-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #cdeee1;
+  border-radius: 14px;
+  background: #f2fdf8;
+}
+.receipt-payer-summary[hidden] { display: none; }
+.receipt-payer-summary .summary-label {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0c8f6a;
+}
+.receipt-payer-summary strong { font-size: 14px; color: #042c3d; }
+.receipt-payer-summary .summary-meta { font-size: 11.5px; line-height: 1.45; color: #5d7f90; }
+.receipt-payer-summary .link-btn { align-self: flex-start; margin-top: 4px; font-size: 11.5px; }
+.receipt-payer-fields[hidden] { display: none; }
+
+@media (max-width: 480px) {
+  .doc-choice-grid { grid-template-columns: 1fr; }
+}
+
+.client-auto-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border: 1px solid #cfe4f5;
+  border-radius: 14px;
+  background: #f4faff;
+}
+.client-auto-summary[hidden],
+#laudoClientFields[hidden] { display: none; }
+.client-auto-summary .summary-label {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #0b7aa4;
+}
+.client-auto-summary strong { font-size: 14px; color: #042c3d; }
+.client-auto-summary .summary-meta {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #5d7f90;
+}
+.client-auto-summary .summary-meta:empty { display: none; }
+.client-auto-summary .link-btn { align-self: flex-start; margin-top: 4px; font-size: 11.5px; }
+.saved-client-field[hidden] { display: none; }

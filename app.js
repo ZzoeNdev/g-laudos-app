@@ -9,10 +9,28 @@
   const DRAFT_KEY = "glaudos.form.v1";
   const DRAFT_PHOTOS_KEY = "glaudos.photos.v1";
   const LAUDOS_KEY = "glaudos.laudos.v1";
+  const RECIBOS_KEY = "glaudos.recibos.v1";
   const CLIENTES_KEY = "glaudos.clientes.v1";
   const COUNTER_KEY = "glaudos.counter.v1";
   const CEP_CACHE_KEY = "glaudos.cep.cache.v1";
   const SIGNATURE_KEY = "glaudos.signature.v1";
+  const COMPANY_KEY = "glaudos.company.v1";
+  const CNPJ_CACHE_KEY = "glaudos.cnpj.cache.v1";
+
+  const DEFAULT_COMPANY = {
+    name: "G SERVIÇO E CAÇA VAZAMENTOS",
+    legal: "G SERVICOS E CACA VAZAMENTOS LTDA",
+    cnpj: "29.911.934/0001-67",
+    cep: "14802-424",
+    address: "Avenida Joaquim Alves, 47",
+    neighborhood: "Jardim Primavera",
+    city: "Araraquara-SP",
+    email: "cacavazamentoararaquara@gmail.com",
+    phone: "+55 (16) 99220-2303",
+    tagline: "Economize água, preserve seu patrimônio!",
+    signerName: "José Rocha",
+    signerRole: "Encanador técnico"
+  };
 
   const PAPER_W = 794;   // 595.5pt @ 96dpi
   const PAPER_H = 1123;  // 842.25pt @ 96dpi
@@ -20,7 +38,7 @@
   const PDF_H = 842.25;
 
   const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
-  const VIEWS = ["home", "laudos", "clientes", "novo"];
+  const VIEWS = ["home", "laudos", "recibos", "clientes", "novo", "recibo"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -28,7 +46,9 @@
 
   const els = {
     form: $("#laudoForm"),
+    reciboForm: $("#reciboForm"),
     paper: $("#paper"),
+    receiptPaper: $("#receiptPaper"),
     paperStage: $("#paperStage"),
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
@@ -41,6 +61,8 @@
     installDialog: $("#installDialog"),
     signatureDialog: $("#signatureDialog"),
     confirmDialog: $("#confirmDialog"),
+    docChoiceDialog: $("#docChoiceDialog"),
+    companyDialog: $("#companyDialog"),
     installBtn: $("#installBtn"),
     closePreviewBtn: $("#closePreviewBtn"),
     wizardBack: $("#wizardBack"),
@@ -72,6 +94,7 @@
     clientNumber: "",
     clientNeighborhood: "",
     clientCity: "",
+    propertyId: "",
     clientEmail: "",
     clientPhone: "",
     serviceTitle: "Caça vazamentos e serviço hidráulico",
@@ -81,15 +104,49 @@
     additionalInfo: ""
   });
 
+  const emptyReceipt = () => ({
+    number: "",
+    date: todayISO(),
+    city: "Araraquara",
+    payerName: "",
+    payerDoc: "",
+    payerAddress: "",
+    amount: "",
+    paymentMode: "Pix.",
+    paymentCustom: "",
+    serviceTitle: "Caça vazamentos e serviço hidráulico",
+    serviceDescription: "",
+    fromClient: false
+  });
+  const RECEIPT_BIND = {
+    reciboNumber: "number",
+    reciboDate: "date",
+    reciboCity: "city",
+    reciboPayerName: "payerName",
+    reciboPayerDoc: "payerDoc",
+    reciboPayerAddress: "payerAddress",
+    reciboAmount: "amount",
+    reciboPayment: "paymentMode",
+    reciboPaymentCustom: "paymentCustom",
+    reciboServiceTitle: "serviceTitle",
+    reciboServiceDesc: "serviceDescription"
+  };
+
   const DEFAULT_LABELS = ["Antes", "Depois", "Local do reparo"];
 
   let state = emptyState();
   let photos = [null, null, null];
   let photoLabels = [...DEFAULT_LABELS];
   let signatureData = "";
+  let company = { ...DEFAULT_COMPANY };
+  let pendingClientId = null;
+  let payerCollapsed = false;
   let laudos = [];
+  let recibos = [];
   let clientes = [];
   let currentLaudoId = null;
+  let currentReciboId = null;
+  let receipt = emptyReceipt();
   let currentStep = 0;
   let draftStep = 0;
   let draftDirty = false;
@@ -100,6 +157,7 @@
   let lastStageWidth = 0;
   let cepTimer = null;
   let cepController = null;
+  let cnpjTimer = null;
   let confirmAction = null;
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
@@ -142,6 +200,29 @@
     return `${parts[2]}/${parts[1]}`;
   }
 
+  function parseAmount(value) {
+    let raw = String(value ?? "").replace(/[^\d,.-]/g, "").trim();
+    if (!raw) return null;
+    if (raw.includes(",") && raw.includes(".")) {
+      raw = raw.replace(/\./g, "").replace(",", ".");
+    } else if (raw.includes(",")) {
+      raw = raw.replace(",", ".");
+    } else if ((raw.match(/\./g) || []).length > 1) {
+      raw = raw.replace(/\./g, "");
+    } else if (raw.includes(".")) {
+      // A single dot with 3 decimals is a thousands separator (1.600).
+      if (!/^\d+\.\d{1,2}$/.test(raw)) raw = raw.replace(/\./g, "");
+    }
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function formatBRL(value) {
+    const n = parseAmount(value);
+    if (n === null) return "";
+    return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+
   /* ---------------- persistence ---------------- */
 
   function safeStorageGet(key) {
@@ -163,14 +244,17 @@
     const saved = parseInt(safeStorageGet(COUNTER_KEY) || "2647", 10);
     return Number.isFinite(saved) ? saved : 2647;
   }
-  function bumpCounterFromCurrent() {
-    const match = (state.laudoNumber || "").match(/(\d{2,6})/);
+  function bumpCounterFrom(value) {
+    const match = String(value || "").match(/(\d{2,6})/);
     if (match) {
       const n = parseInt(match[1], 10);
       if (Number.isFinite(n) && n >= readCounter()) safeStorageSet(COUNTER_KEY, String(n));
     }
   }
-  function nextLaudoNumber() {
+  function bumpCounterFromCurrent() {
+    bumpCounterFrom(state.laudoNumber);
+  }
+  function nextDocumentNumber() {
     const n = Math.max(readCounter() + 1, 2648);
     safeStorageSet(COUNTER_KEY, String(n));
     return `${n}-${currentYear()}`;
@@ -243,6 +327,9 @@
     laudos = laudos.map((item) => ({ ...item, thumb: "" }));
     safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
   }
+  function persistRecibos() {
+    safeStorageSet(RECIBOS_KEY, JSON.stringify(recibos));
+  }
   function persistClientes() {
     safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
   }
@@ -269,6 +356,209 @@
       .replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3")
       .replace(/\.(\d{3})(\d)/, ".$1/$2")
       .replace(/(\d{4})(\d{1,2})$/, "$1-$2");
+  }
+
+  function formatPhoneBR(value) {
+    const d = String(value || "").replace(/\D/g, "");
+    if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+    if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+    return String(value || "").trim();
+  }
+
+  /* ---------------- company profile ---------------- */
+
+  function loadCompany() {
+    try {
+      const saved = JSON.parse(safeStorageGet(COMPANY_KEY) || "null");
+      if (saved && typeof saved === "object") company = { ...DEFAULT_COMPANY, ...saved };
+      else company = { ...DEFAULT_COMPANY };
+    } catch { company = { ...DEFAULT_COMPANY }; }
+  }
+
+  function persistCompany() {
+    try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
+  }
+
+  function applyCompany() {
+    const c = company;
+    setText("brandCompany", c.name || DEFAULT_COMPANY.name);
+    const legal = c.legal || c.name || DEFAULT_COMPANY.legal;
+    const cnpj = c.cnpj ? `CNPJ: ${c.cnpj}` : "";
+    const addr1 = c.address || "";
+    const addr2 = [c.neighborhood, c.city].filter(Boolean).join(", ");
+    const addr3 = c.cep ? `CEP ${c.cep}` : "";
+
+    $$(".company-org").forEach((el) => {
+      const safe = esc(legal);
+      el.innerHTML = safe.replace(/\s+(VAZAMENTOS|LTDA)\b/i, "<br>$1");
+    });
+    $$(".company-cnpj").forEach((el) => { el.textContent = cnpj; el.hidden = !cnpj; });
+    $$(".company-address-1").forEach((el) => { el.textContent = addr1; el.hidden = !addr1; });
+    $$(".company-address-2").forEach((el) => { el.textContent = addr2; el.hidden = !addr2; });
+    $$(".company-address-3").forEach((el) => { el.textContent = addr3; el.hidden = !addr3; });
+    $$(".company-email").forEach((el) => { el.textContent = c.email || ""; el.hidden = !c.email; });
+    $$(".company-phone").forEach((el) => { el.textContent = c.phone || ""; el.hidden = !c.phone; });
+    $$(".doc-tagline").forEach((el) => { el.textContent = c.tagline || ""; el.hidden = !c.tagline; });
+    $$(".sign-company").forEach((el) => { el.textContent = c.name || DEFAULT_COMPANY.name; });
+    $$(".sign-name").forEach((el) => { el.textContent = c.signerName || ""; });
+    $$(".sign-role").forEach((el) => { el.textContent = c.signerRole || ""; el.hidden = !c.signerRole; });
+  }
+
+  const COMPANY_FIELDS = {
+    companyName: "name",
+    companyLegal: "legal",
+    companyCnpj: "cnpj",
+    companyCep: "cep",
+    companyAddress: "address",
+    companyNeighborhood: "neighborhood",
+    companyCity: "city",
+    companyEmail: "email",
+    companyPhone: "phone",
+    companyTagline: "tagline",
+    signerName: "signerName",
+    signerRole: "signerRole"
+  };
+
+  function openCompanyDialog() {
+    Object.entries(COMPANY_FIELDS).forEach(([id, key]) => {
+      const input = document.getElementById(id);
+      if (input) input.value = company[key] || "";
+    });
+    body.classList.add("modal-open");
+    openDialog(els.companyDialog);
+  }
+
+  function saveCompanyDialog() {
+    const next = { ...company };
+    Object.entries(COMPANY_FIELDS).forEach(([id, key]) => {
+      const input = document.getElementById(id);
+      if (input) next[key] = input.value.trim();
+    });
+    next.cnpj = formatCpfCnpj(next.cnpj);
+    next.cep = formatCep(next.cep);
+    company = next;
+    persistCompany();
+    applyCompany();
+    if (els.companyDialog.open) els.companyDialog.close("save");
+    body.classList.remove("modal-open");
+    renderPaper();
+    renderReceipt();
+    showToast("Dados da empresa atualizados.");
+  }
+
+  /* ---------------- CNPJ lookup ---------------- */
+
+  function cnpjDigits(value) {
+    return String(value || "").replace(/\D/g, "");
+  }
+
+  function readCnpjCache(digits) {
+    try {
+      const map = JSON.parse(safeStorageGet(CNPJ_CACHE_KEY) || "{}");
+      return map[digits] || null;
+    } catch { return null; }
+  }
+
+  function writeCnpjCache(digits, data) {
+    try {
+      const map = JSON.parse(safeStorageGet(CNPJ_CACHE_KEY) || "{}");
+      map[digits] = data;
+      const keys = Object.keys(map);
+      if (keys.length > 60) delete map[keys[0]];
+      safeStorageSet(CNPJ_CACHE_KEY, JSON.stringify(map));
+    } catch { /* ignore */ }
+  }
+
+  function cnpjStatus(statusEl, message, tone = "") {
+    if (!statusEl) return;
+    statusEl.textContent = message || "";
+    statusEl.classList.toggle("is-ok", tone === "ok");
+    statusEl.classList.toggle("is-error", tone === "error");
+  }
+
+  async function lookupCnpj(value, { statusEl, onData }) {
+    const digits = cnpjDigits(value);
+    if (digits.length !== 14) {
+      cnpjStatus(statusEl, "");
+      return;
+    }
+    const cached = readCnpjCache(digits);
+    if (cached) {
+      onData(cached);
+      cnpjStatus(statusEl, `Empresa identificada: ${cached.razao_social || cached.nome_fantasia || "CNPJ"}`, "ok");
+      return;
+    }
+    cnpjStatus(statusEl, "Consultando CNPJ…");
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`, { signal: controller.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error("not-found");
+      const data = await res.json();
+      writeCnpjCache(digits, data);
+      onData(data);
+      cnpjStatus(statusEl, `Empresa identificada: ${data.razao_social || data.nome_fantasia || "CNPJ"}`, "ok");
+    } catch {
+      cnpjStatus(statusEl, "Não foi possível consultar este CNPJ agora. Preencha os dados manualmente.", "error");
+    }
+  }
+
+  function addressFromCnpj(data) {
+    const street = [data.descricao_tipo_de_logradouro, data.logradouro].filter(Boolean).join(" ").trim();
+    const number = String(data.numero || "").trim();
+    const neighborhood = String(data.bairro || "").trim();
+    const city = [data.municipio, data.uf].filter(Boolean).join("-");
+    return {
+      street,
+      number,
+      neighborhood,
+      city,
+      cep: formatCep(data.cep || ""),
+      phone: formatPhoneBR(data.ddd_telefone_1 || ""),
+      email: String(data.email || "").toLowerCase().trim()
+    };
+  }
+
+  function applyCnpjToLaudo(data) {
+    const info = addressFromCnpj(data);
+    const companyName = String(data.razao_social || "").trim();
+    const tradeName = String(data.nome_fantasia || "").trim();
+    const next = {
+      clientName: String(state.clientName || "").trim() ? state.clientName : (tradeName || companyName),
+      clientCompany: String(state.clientCompany || "").trim() ? state.clientCompany : companyName,
+      clientCep: info.cep || state.clientCep,
+      clientAddress: info.street || state.clientAddress,
+      clientNumber: info.number || state.clientNumber,
+      clientNeighborhood: info.neighborhood || state.clientNeighborhood,
+      clientCity: info.city || state.clientCity,
+      clientEmail: info.email || state.clientEmail,
+      clientPhone: info.phone || state.clientPhone
+    };
+    Object.entries(next).forEach(([key, value]) => {
+      state[key] = value || "";
+      const input = $(`[data-bind="${key}"]`, els.form);
+      if (input) input.value = value || "";
+    });
+    draftDirty = true;
+    renderPaper();
+    renderReview();
+    scheduleSave();
+  }
+
+  function applyCnpjToReceipt(data) {
+    const info = addressFromCnpj(data);
+    const companyName = String(data.razao_social || "").trim();
+    const tradeName = String(data.nome_fantasia || "").trim();
+    if (!String(receipt.payerName || "").trim()) {
+      receipt.payerName = tradeName || companyName;
+    }
+    const address = [info.street, info.number, info.neighborhood, info.city]
+      .filter(Boolean)
+      .join(", ") + (info.cep ? `, CEP ${info.cep}` : "");
+    receipt.payerAddress = address;
+    bindReceiptForm();
+    renderReceipt();
   }
 
   function readCepCache(cep) {
@@ -485,6 +775,7 @@
     updatePaymentUI(false);
     updateCounters();
     fillSavedClientSelect();
+    renderLaudoClientSummary();
     renderReview();
     requestAnimationFrame(growAllTextareas);
   }
@@ -496,10 +787,26 @@
     sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
       .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
       .join("");
-    const match = clientes.find((c) => norm(c.name) === norm(state.clientName));
+    const match = state.fromClient
+      ? clientes.find((c) => norm(c.name) === norm(state.clientName))
+      : null;
     if (match) sel.value = match.id;
     else if (clientes.some((c) => c.id === previous)) sel.value = previous;
     else sel.value = "";
+  }
+
+  function renderLaudoClientSummary() {
+    const summary = $("#laudoClientSummary");
+    if (!summary) return;
+    const collapsed = !!state.fromClient && !!String(state.clientName || "").trim();
+    summary.hidden = !collapsed;
+    const fields = $("#laudoClientFields");
+    if (fields) fields.hidden = collapsed;
+    const savedField = $(".saved-client-field", els.form);
+    if (savedField) savedField.hidden = collapsed;
+    setText("laudoClientSummaryName", String(state.clientName || "").trim() || "—");
+    setText("laudoClientSummaryDoc", [state.clientCnpj, state.clientPhone].filter(Boolean).join(" · "));
+    setText("laudoClientSummaryAddress", [paperAddress(), state.clientCity].filter(Boolean).join(" · "));
   }
 
   function updatePaymentUI(focus = false) {
@@ -566,10 +873,10 @@
     return `${address}, ${number}`;
   }
 
-  function applySignatureToPaper() {
-    const wrap = $("#signImageWrap");
-    const img = $("#paperSignature");
-    const block = $(".doc-signature");
+  function applySignatureTo(wrapId, imgId, blockSelector) {
+    const wrap = document.getElementById(wrapId);
+    const img = document.getElementById(imgId);
+    const block = blockSelector ? $(blockSelector) : null;
     if (!wrap || !img) return;
     if (signatureData) {
       if (img.getAttribute("src") !== signatureData) img.src = signatureData;
@@ -582,8 +889,17 @@
     }
   }
 
+  function applySignatureToPaper() {
+    applySignatureTo("signImageWrap", "paperSignature", ".doc-signature:not(.receipt-signature)");
+  }
+
+  function applySignatureToReceipt() {
+    applySignatureTo("receiptSignImageWrap", "receiptSignature", ".receipt-signature");
+  }
+
   function renderPaper() {
     const fdate = formatDateBR(state.laudoDate);
+    applyCompany();
 
     setText("paperDateTop", fdate || "—");
     setText("paperTitle", state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico");
@@ -613,6 +929,10 @@
     const cep = (state.clientCep || "").trim();
     setText("paperClientCep", cep);
     show($("#rowClientCep"), !!cep);
+
+    const propertyId = (state.propertyId || "").trim();
+    setText("paperPropertyId", propertyId);
+    show($("#rowPropertyId"), !!propertyId);
 
     const email = (state.clientEmail || "").trim();
     const phone = (state.clientPhone || "").trim();
@@ -675,6 +995,55 @@
     });
   }
 
+  function receiptPaymentText() {
+    if (receipt.paymentMode === "Outro") return (receipt.paymentCustom || "").trim() || "Outro";
+    return receipt.paymentMode || "—";
+  }
+
+  function receiptDocLabel() {
+    const digits = String(receipt.payerDoc || "").replace(/\D/g, "");
+    if (digits.length > 11) return "CNPJ";
+    if (digits.length === 11) return "CPF";
+    return "CPF/CNPJ";
+  }
+
+  function renderReceipt() {
+    applyCompany();
+    const fdate = formatDateBR(receipt.date);
+    setText("receiptDateTop", fdate || "—");
+    setText("receiptNumberPaper", String(receipt.number || "").trim() || "—");
+    setText("receiptPayerName", String(receipt.payerName || "").trim() || "—");
+    setText("receiptDocType", receiptDocLabel());
+    setText("receiptPayerDoc", String(receipt.payerDoc || "").trim() || "—");
+    setText("receiptPayerAddress", String(receipt.payerAddress || "").trim() || "—");
+    setText("receiptAmount", formatBRL(receipt.amount) || "R$ 0,00");
+    setText("receiptDateInline", fdate || "—");
+    setText("receiptServiceTitle", String(receipt.serviceTitle || "").trim() || "—");
+    setText("receiptServiceDesc", String(receipt.serviceDescription || "").trim());
+    setText("receiptPayment", receiptPaymentText());
+
+    const city = String(receipt.city || "").trim();
+    let sign = "";
+    if (city && fdate) sign = `${city}, ${fdate}`;
+    else if (city) sign = city;
+    else if (fdate) sign = fdate;
+    setText("receiptSignDate", sign);
+    applySignatureToReceipt();
+
+    setText("reciboStatus", currentReciboId
+      ? `Editando recibo ${String(receipt.number || "").trim()}`.trim()
+      : "Novo recibo");
+
+    renderReceiptPayerSummary();
+
+    requestAnimationFrame(() => {
+      if (body.classList.contains("view-recibo")) {
+        applyReceiptFit();
+        fitPreview();
+      }
+    });
+  }
+
   function renderReview() {
     const box = $("#reviewBox");
     if (!box) return;
@@ -685,6 +1054,7 @@
       ["Empresa", (state.clientCompany || "").trim()],
       ["CPF/CNPJ", (state.clientCnpj || "").trim()],
       ["Endereço", [address, location, state.clientCep ? `CEP ${state.clientCep}` : ""].filter(Boolean).join(" · ")],
+      ["Imóvel / matrícula", (state.propertyId || "").trim()],
       ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
       ["Serviço", (state.serviceTitle || "").trim()],
       ["Descrição", (state.serviceDescription || "").trim()],
@@ -735,14 +1105,60 @@
     return overflow;
   }
 
+  function isReceiptOverflowing(el) {
+    if (!el.offsetHeight) return false;
+    const signature = $(".receipt-signature", el);
+    const footer = $(".doc-footer", el);
+    if (!signature || !footer) return false;
+    return signature.offsetTop + signature.offsetHeight > footer.offsetTop - 10;
+  }
+
+  function applyReceiptFit(el = els.receiptPaper) {
+    if (!el) return false;
+    el.classList.remove("tight", "tighter");
+    if (isReceiptOverflowing(el)) {
+      el.classList.add("tight");
+      if (isReceiptOverflowing(el)) el.classList.add("tighter");
+    }
+    const overflow = isReceiptOverflowing(el);
+    if (el === els.receiptPaper) {
+      const foot = $("#reciboPreviewFoot");
+      if (foot) {
+        foot.classList.toggle("warn", overflow);
+        foot.textContent = overflow
+          ? "Conteúdo muito longo: reduza a descrição para manter uma página."
+          : "O PDF será gerado exatamente como exibido acima.";
+      }
+    }
+    return overflow;
+  }
+
   /* ---------------- preview scaling ---------------- */
+
+  function activePaperView() {
+    if (body.classList.contains("view-recibo")) {
+      return {
+        stage: $("#reciboStage"),
+        scaler: $("#reciboScaler"),
+        paper: els.receiptPaper,
+        closeBtn: $("#reciboClosePreviewBtn"),
+        isReceipt: true
+      };
+    }
+    return {
+      stage: els.paperStage,
+      scaler: els.paperScaler,
+      paper: els.paper,
+      closeBtn: els.closePreviewBtn,
+      isReceipt: false
+    };
+  }
 
   function fitPreview() {
     const mobile = window.innerWidth <= 1099;
     if (mobile && !body.classList.contains("preview-open")) return;
 
-    const stage = els.paperStage;
-    const scaler = els.paperScaler;
+    const { stage, scaler } = activePaperView();
     if (!stage || !scaler) return;
 
     const stageWidth = stage.clientWidth;
@@ -770,10 +1186,12 @@
 
   function openPreview() {
     body.classList.add("preview-open");
+    const { closeBtn, isReceipt } = activePaperView();
     requestAnimationFrame(() => {
-      applyFit();
+      if (isReceipt) applyReceiptFit();
+      else applyFit();
       fitPreview();
-      els.closePreviewBtn.focus({ preventScroll: true });
+      if (closeBtn) closeBtn.focus({ preventScroll: true });
     });
   }
   function closePreview() {
@@ -1120,6 +1538,7 @@
     if (rmDialog) rmDialog.hidden = !signatureData;
 
     applySignatureToPaper();
+    renderReceipt();
   }
 
   async function handleSignatureFile(file) {
@@ -1157,14 +1576,127 @@
     showToast("Assinatura removida.");
   }
 
+  /* ---------------- drawn signature ---------------- */
+
+  let signaturePadClear = () => {};
+
+  function setupSignaturePad() {
+    const canvas = $("#signaturePad");
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    const wrap = $("#signaturePadWrap");
+    let drawing = false;
+    let hasInk = false;
+
+    const clear = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      hasInk = false;
+      if (wrap) wrap.classList.remove("has-ink");
+    };
+
+    const sizeCanvas = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.round(rect.width * dpr);
+      const h = Math.round((rect.height || 200) * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        clear();
+      }
+    };
+
+    const point = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((event.clientY - rect.top) / rect.height) * canvas.height
+      };
+    };
+
+    const strokeStart = (event) => {
+      event.preventDefault();
+      sizeCanvas();
+      drawing = true;
+      try { canvas.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+      const p = point(event);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = Math.max(2.5, canvas.width * 0.006);
+      ctx.strokeStyle = "#0a2a3a";
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x + 0.1, p.y + 0.1);
+      ctx.stroke();
+      hasInk = true;
+      if (wrap) wrap.classList.add("has-ink");
+    };
+
+    const strokeMove = (event) => {
+      if (!drawing) return;
+      event.preventDefault();
+      const coalesced = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+      const events = coalesced && coalesced.length ? coalesced : [event];
+      events.forEach((ev) => {
+        const p = point(ev);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+    };
+
+    const strokeEnd = () => { drawing = false; };
+
+    canvas.addEventListener("pointerdown", strokeStart);
+    canvas.addEventListener("pointermove", strokeMove);
+    canvas.addEventListener("pointerup", strokeEnd);
+    canvas.addEventListener("pointerleave", strokeEnd);
+    canvas.addEventListener("pointercancel", strokeEnd);
+
+    signaturePadClear = () => {
+      sizeCanvas();
+      clear();
+    };
+
+    const clearBtn = $("#signaturePadClear");
+    if (clearBtn) clearBtn.addEventListener("click", () => signaturePadClear());
+
+    const saveBtn = $("#signaturePadSave");
+    if (saveBtn) {
+      saveBtn.addEventListener("click", async () => {
+        if (!hasInk) {
+          showToast("Desenhe a assinatura antes de salvar.", "error");
+          return;
+        }
+        try {
+          signatureData = trimTransparentCanvas(canvas).toDataURL("image/png");
+          await idb.set(SIGNATURE_KEY, signatureData);
+          renderSignatureUI();
+          renderPaper();
+          clear();
+          showToast("Assinatura salva neste aparelho.");
+        } catch {
+          showToast("Não foi possível salvar a assinatura. Tente novamente.", "error");
+        }
+      });
+    }
+
+    window.addEventListener("resize", () => {
+      if (els.signatureDialog.open) sizeCanvas();
+    });
+  }
+
   /* ---------------- archive ---------------- */
 
   function loadArchive() {
     laudos = readJSON(LAUDOS_KEY, []);
+    recibos = readJSON(RECIBOS_KEY, []);
     clientes = readJSON(CLIENTES_KEY, []);
     if (!Array.isArray(laudos)) laudos = [];
+    if (!Array.isArray(recibos)) recibos = [];
     if (!Array.isArray(clientes)) clientes = [];
     laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    recibos = recibos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
   }
 
@@ -1230,6 +1762,168 @@
     clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     persistClientes();
     fillSavedClientSelect();
+  }
+
+  function upsertClienteFromReceipt() {
+    const name = String(receipt.payerName || "").trim();
+    if (!name) return;
+    const existing = clientes.find((c) => norm(c.name) === norm(name));
+    const rec = {
+      id: existing ? existing.id : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      company: existing ? existing.company : "",
+      cnpj: String(receipt.payerDoc || "").trim() || (existing ? existing.cnpj : ""),
+      cep: existing ? existing.cep : "",
+      address: String(receipt.payerAddress || "").trim() || (existing ? existing.address : ""),
+      number: existing ? existing.number : "",
+      neighborhood: existing ? existing.neighborhood : "",
+      city: existing ? existing.city : "",
+      email: existing ? existing.email : "",
+      phone: existing ? existing.phone : "",
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) clientes = clientes.map((c) => (c.id === existing.id ? rec : c));
+    else clientes.unshift(rec);
+    clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistClientes();
+    fillSavedClientSelect();
+    fillReceiptClientSelect();
+  }
+
+  function bindReceiptForm() {
+    Object.entries(RECEIPT_BIND).forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = receipt[key] ?? "";
+      el.classList.remove("invalid");
+    });
+    updateReciboPaymentUI(false);
+    fillReceiptClientSelect();
+    const desc = $("#reciboServiceDesc");
+    if (desc) growTextarea(desc);
+  }
+
+  function fillReceiptClientSelect() {
+    const sel = $("#reciboClientSelect");
+    if (!sel) return;
+    const previous = sel.value;
+    sel.innerHTML = `<option value="">Novo pagador</option>` + clientes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
+    const match = clientes.find((c) => norm(c.name) === norm(receipt.payerName));
+    if (match) sel.value = match.id;
+    else if (clientes.some((c) => c.id === previous)) sel.value = previous;
+    else sel.value = "";
+  }
+
+  function renderReceiptPayerSummary() {
+    const summary = $("#receiptPayerSummary");
+    const fields = $("#receiptPayerFields");
+    if (!summary || !fields) return;
+    const collapsed = payerCollapsed && !!String(receipt.payerName || "").trim();
+    summary.hidden = !collapsed;
+    fields.hidden = collapsed;
+    setText("receiptPayerSummaryName", String(receipt.payerName || "").trim() || "—");
+    setText("receiptPayerSummaryDoc", String(receipt.payerDoc || "").trim());
+    setText("receiptPayerSummaryAddress", String(receipt.payerAddress || "").trim());
+  }
+
+  function updateReciboPaymentUI(focus = false) {    const wrap = $("#reciboPaymentCustomWrap");
+    if (!wrap) return;
+    const isOther = receipt.paymentMode === "Outro";
+    wrap.hidden = !isOther;
+    if (isOther && focus) {
+      requestAnimationFrame(() => {
+        const input = $("#reciboPaymentCustom");
+        if (input) input.focus();
+      });
+    }
+  }
+
+  function focusReceiptField(id) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
+  function validateRecibo() {
+    const checks = [
+      { id: "reciboPayerName", key: "payerName", msg: "Informe quem pagou o serviço." },
+      { id: "reciboAmount", key: "amount", msg: "Informe o valor recebido." },
+      { id: "reciboServiceTitle", key: "serviceTitle", msg: "Informe o serviço prestado." },
+      { id: "reciboDate", key: "date", msg: "Defina a data do recibo." }
+    ];
+    $$(".invalid", els.reciboForm).forEach((el) => el.classList.remove("invalid"));
+
+    for (const check of checks) {
+      const value = String(receipt[check.key] || "").trim();
+      const valid = check.key === "amount"
+        ? (parseAmount(value) !== null && parseAmount(value) > 0)
+        : !!value;
+      if (!valid) {
+        if (body.classList.contains("preview-open")) closePreview();
+        focusReceiptField(check.id);
+        showToast(check.msg, "error");
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function saveRecibo({ silent = false } = {}) {
+    if (!validateRecibo()) return false;
+    const existing = recibos.find((r) => r.id === currentReciboId);
+    const now = new Date().toISOString();
+    const id = currentReciboId || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    const rec = {
+      id,
+      number: String(receipt.number || "").trim(),
+      date: receipt.date,
+      payerName: String(receipt.payerName || "").trim(),
+      amount: parseAmount(receipt.amount) ?? 0,
+      amountText: formatBRL(receipt.amount) || "R$ 0,00",
+      serviceTitle: String(receipt.serviceTitle || "").trim(),
+      paymentMode: receiptPaymentText(),
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      state: { ...receipt }
+    };
+    if (existing) recibos = recibos.map((item) => (item.id === id ? rec : item));
+    else recibos.unshift(rec);
+    recibos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    bumpCounterFrom(rec.number);
+    persistRecibos();
+    currentReciboId = id;
+    upsertClienteFromReceipt();
+    renderHome();
+    renderRecibos();
+    renderClientes();
+    renderReceipt();
+    if (!silent) showToast("Recibo salvo.");
+    return true;
+  }
+
+  function reciboCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Recibo";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const amount = rec.amountText || formatBRL(rec.amount) || "—";
+    return `
+      <article class="record-card recibo-card">
+        <button type="button" class="record-main" data-open-recibo="${esc(rec.id)}">
+          <span class="record-thumb recibo-thumb"><svg class="icon"><use href="#i-receipt"/></svg></span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.payerName || "Pagador não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceTitle || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft pill-amount">${esc(amount)}</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+        <button type="button" class="record-del" data-del-recibo="${esc(rec.id)}" aria-label="Excluir recibo"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </article>`;
   }
 
   async function saveLaudo({ silent = false } = {}) {
@@ -1339,21 +2033,26 @@
       </button>`;
   }
 
-  function emptyStateHTML({ icon, title, text, action }) {
+  function emptyStateHTML({ icon, title, text, action = false, actionLabel = "Novo laudo", actionAttr = "data-new-laudo" }) {
+    const actionHtml = action
+      ? `<button type="button" class="btn btn-primary btn-sm" ${actionAttr}><svg class="icon"><use href="#i-plus"/></svg><span>${esc(actionLabel)}</span></button>`
+      : "";
     return `
       <div class="empty-state">
         <span class="empty-icon"><svg class="icon"><use href="#${icon}"/></svg></span>
         <strong>${esc(title)}</strong>
         <p>${esc(text)}</p>
-        ${action ? `<button type="button" class="btn btn-primary btn-sm" data-new-laudo><svg class="icon"><use href="#i-plus"/></svg><span>Novo laudo</span></button>` : ""}
+        ${actionHtml}
       </div>`;
   }
 
   function renderHome() {
     setText("statLaudos", String(laudos.length));
+    setText("statRecibos", String(recibos.length));
     setText("statClientes", String(clientes.length));
-    const last = laudos[0];
-    setText("statUltimo", last ? formatDateShort(last.date || (last.updatedAt || "").slice(0, 10)) : "—");
+    setText("homeLaudosCount", String(laudos.length));
+    setText("homeRecibosCount", String(recibos.length));
+    setText("homeClientesCount", String(clientes.length));
 
     const homeLaudos = $("#homeLaudos");
     if (homeLaudos) {
@@ -1363,7 +2062,19 @@
             icon: "i-file",
             title: "Nenhum laudo ainda",
             text: "Crie o primeiro laudo e ele aparece aqui, salvo neste aparelho.",
-            action: true
+            action: false
+          });
+    }
+
+    const homeRecibos = $("#homeRecibos");
+    if (homeRecibos) {
+      homeRecibos.innerHTML = recibos.length
+        ? recibos.slice(0, 3).map(reciboCardHTML).join("")
+        : emptyStateHTML({
+            icon: "i-receipt",
+            title: "Nenhum recibo ainda",
+            text: "Emita um recibo de pagamento em poucos campos.",
+            action: false
           });
     }
 
@@ -1399,6 +2110,27 @@
           title: query ? "Nada encontrado" : "Nenhum laudo ainda",
           text: query ? "Tente outro nome, número ou serviço." : "Toque em Novo laudo para começar.",
           action: !query
+        });
+  }
+
+  function renderRecibos() {
+    const list = $("#recibosList");
+    if (!list) return;
+    const query = norm($("#recibosSearch") ? $("#recibosSearch").value : "");
+    const filtered = recibos.filter((rec) => {
+      if (!query) return true;
+      return norm(`${rec.number} ${rec.payerName} ${rec.serviceTitle} ${rec.amountText}`).includes(query);
+    });
+    setText("recibosCount", `${filtered.length} recibo${filtered.length === 1 ? "" : "s"}`);
+    list.innerHTML = filtered.length
+      ? filtered.map(reciboCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-receipt",
+          title: query ? "Nada encontrado" : "Nenhum recibo ainda",
+          text: query ? "Tente outro pagador, número ou serviço." : "Toque em Novo recibo para começar.",
+          action: !query,
+          actionLabel: "Novo recibo",
+          actionAttr: "data-new-receipt"
         });
   }
 
@@ -1469,16 +2201,29 @@
       if (location.hash !== hash) history.replaceState(null, "", hash);
     }
 
-    if (view !== "novo") closePreview();
+    if (view !== "novo" && view !== "recibo") closePreview();
     window.scrollTo(0, 0);
 
     if (view === "home") renderHome();
     if (view === "laudos") renderLaudos();
+    if (view === "recibos") renderRecibos();
     if (view === "clientes") renderClientes();
     if (view === "novo") {
       requestAnimationFrame(() => {
         fitPreview();
         applyFit();
+      });
+    }
+    if (view === "recibo") {
+      if (!currentReciboId && !String(receipt.number || "").trim()) {
+        receipt.number = nextDocumentNumber();
+        receipt.date = receipt.date || todayISO();
+        bindReceiptForm();
+      }
+      requestAnimationFrame(() => {
+        renderReceipt();
+        fitPreview();
+        applyReceiptFit();
       });
     }
   }
@@ -1544,7 +2289,7 @@
 
   function startNewLaudo() {
     state = emptyState();
-    state.laudoNumber = nextLaudoNumber();
+    state.laudoNumber = nextDocumentNumber();
     state.laudoDate = todayISO();
     photos = [null, null, null];
     photoLabels = [...DEFAULT_LABELS];
@@ -1650,6 +2395,154 @@
     });
   }
 
+  function startNewRecibo() {
+    receipt = emptyReceipt();
+    receipt.number = nextDocumentNumber();
+    receipt.date = todayISO();
+    currentReciboId = null;
+    payerCollapsed = false;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindReceiptForm();
+    renderReceipt();
+    navigate("recibo");
+    requestAnimationFrame(() => {
+      const input = $("#reciboPayerName");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function startReciboForClient(client) {
+    if (!client) return startNewRecibo();
+    receipt = emptyReceipt();
+    receipt.number = nextDocumentNumber();
+    receipt.date = todayISO();
+    receipt.city = String(state.city || receipt.city || "Araraquara");
+    receipt.payerName = client.name || "";
+    receipt.payerDoc = client.cnpj || "";
+    receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
+      .filter(Boolean)
+      .join(", ");
+    currentReciboId = null;
+    payerCollapsed = true;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindReceiptForm();
+    renderReceipt();
+    navigate("recibo");
+    requestAnimationFrame(() => {
+      const input = $("#reciboAmount");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function startReciboFromLaudo() {
+    const client = clientes.find((c) => norm(c.name) === norm(state.clientName));
+    receipt = emptyReceipt();
+    receipt.number = nextDocumentNumber();
+    receipt.date = todayISO();
+    receipt.city = String(state.city || receipt.city || "Araraquara");
+    receipt.payerName = state.clientName || (client && client.name) || "";
+    receipt.payerDoc = state.clientCnpj || (client && client.cnpj) || "";
+    receipt.payerAddress = [paperAddress(), state.clientNeighborhood, state.clientCity]
+      .filter(Boolean)
+      .join(", ");
+    receipt.serviceTitle = state.serviceTitle || "";
+    receipt.serviceDescription = state.serviceDescription || "";
+    currentReciboId = null;
+    payerCollapsed = true;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindReceiptForm();
+    renderReceipt();
+    navigate("recibo");
+    showToast("Recibo criado com os dados do laudo. Informe o valor recebido.");
+    requestAnimationFrame(() => {
+      const input = $("#reciboAmount");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function offerReciboAfterLaudo() {
+    askConfirm({
+      title: "Laudo concluído!",
+      text: `Quer emitir um recibo de pagamento para ${state.clientName || "este cliente"} agora?`,
+      okLabel: "Criar recibo"
+    }, startReciboFromLaudo);
+  }
+
+  function openDocChoice(clientId = null) {
+    pendingClientId = clientId || null;
+    const client = clientes.find((c) => c.id === pendingClientId);
+    setText("docChoiceTitle", client ? `O que criar para ${client.name}?` : "O que você quer criar?");
+    setText("docChoiceText", client
+      ? "Os dados do cliente entram preenchidos no documento."
+      : "Escolha o documento para começar.");
+    body.classList.add("modal-open");
+    openDialog(els.docChoiceDialog);
+  }
+
+  function closeDocChoice() {
+    if (els.docChoiceDialog.open) els.docChoiceDialog.close();
+    body.classList.remove("modal-open");
+  }
+
+  function openRecibo(id) {
+    if (id === currentReciboId) {
+      navigate("recibo");
+      return;
+    }
+    doOpenRecibo(id);
+  }
+
+  function doOpenRecibo(id) {
+    const rec = recibos.find((r) => r.id === id);
+    if (!rec) return;
+    receipt = { ...emptyReceipt(), ...(rec.state || {}) };
+    if (!receipt.number) receipt.number = rec.number || "";
+    currentReciboId = id;
+    payerCollapsed = false;
+    bindReceiptForm();
+    renderReceipt();
+    navigate("recibo");
+    showToast("Recibo aberto.");
+  }
+
+  function requestDeleteRecibo(id) {
+    const rec = recibos.find((r) => r.id === id);
+    if (!rec) return;
+    askConfirm({
+      title: "Excluir este recibo?",
+      text: `O recibo ${rec.number ? `Nº ${rec.number} ` : ""}de ${rec.payerName || "pagador"} será removido deste aparelho.`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      recibos = recibos.filter((r) => r.id !== id);
+      persistRecibos();
+      if (currentReciboId === id) {
+        currentReciboId = null;
+        receipt = emptyReceipt();
+        bindReceiptForm();
+        renderReceipt();
+      }
+      renderHome();
+      renderRecibos();
+      if (body.classList.contains("view-recibo")) navigate("recibos");
+      showToast("Recibo excluído.");
+    });
+  }
+
+  function useReceiptClient(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    receipt.payerName = client.name || "";
+    receipt.payerDoc = client.cnpj || "";
+    receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
+      .filter(Boolean)
+      .join(", ");
+    payerCollapsed = true;
+    bindReceiptForm();
+    renderReceipt();
+    showToast(`Dados de ${client.name} preenchidos.`);
+  }
+
   function useCliente(id) {
     if (draftNeedsConfirm()) {
       askConfirm({
@@ -1667,7 +2560,7 @@
     if (!client) return;
     state = {
       ...emptyState(),
-      laudoNumber: nextLaudoNumber(),
+      laudoNumber: nextDocumentNumber(),
       laudoDate: todayISO(),
       clientName: client.name || "",
       clientCompany: client.company || "",
@@ -1678,7 +2571,8 @@
       clientNeighborhood: client.neighborhood || "",
       clientCity: client.city || "",
       clientEmail: client.email || "",
-      clientPhone: client.phone || ""
+      clientPhone: client.phone || "",
+      fromClient: true
     };
     photos = [null, null, null];
     photoLabels = [...DEFAULT_LABELS];
@@ -1706,6 +2600,19 @@
         if (el.value !== formatted) el.value = formatted;
         state[key] = formatted;
         scheduleCepLookup(formatted);
+      } else if (key === "clientCnpj") {
+        const formatted = formatCpfCnpj(el.value);
+        if (el.value !== formatted) el.value = formatted;
+        state[key] = formatted;
+        clearTimeout(cnpjTimer);
+        const digits = cnpjDigits(formatted);
+        if (digits.length === 14) {
+          cnpjTimer = setTimeout(() => {
+            lookupCnpj(formatted, { statusEl: $("#cnpjStatus"), onData: applyCnpjToLaudo });
+          }, 500);
+        } else {
+          cnpjStatus($("#cnpjStatus"), "");
+        }
       } else {
         state[key] = el.value;
       }
@@ -1729,6 +2636,10 @@
         draftDirty = true;
         renderPaper();
         scheduleSave();
+        clearTimeout(cnpjTimer);
+        if (cnpjDigits(formatted).length === 14) {
+          lookupCnpj(formatted, { statusEl: $("#cnpjStatus"), onData: applyCnpjToLaudo });
+        }
         return;
       }
       if (el.matches('input[name="paymentMode"]')) {
@@ -1765,7 +2676,9 @@
           const input = $(`[data-bind="${map[k]}"]`, els.form);
           if (input) input.value = client[k] || "";
         });
+        state.fromClient = true;
         draftDirty = true;
+        renderLaudoClientSummary();
         renderPaper();
         renderReview();
         scheduleSave();
@@ -1827,48 +2740,41 @@
     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
 
-  async function downloadPdf() {
-    if (!validate()) return;
+  function pdfLibrariesReady() {
     if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
       showToast("Não foi possível carregar o gerador de PDF. Recarregue a página.", "error");
-      return;
+      return false;
     }
+    return true;
+  }
 
-    const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
-    buttons.forEach((b) => { if (b) b.disabled = true; });
-    setBusy(true);
-    await nextFrame();
+  async function exportPaper(paperEl, { filename, title, subject, keywords, fit }) {
+    await withTimeout(document.fonts.ready, 4000, "font-timeout");
+    await waitForImages(paperEl);
 
-    let holder = null;
+    const clone = paperEl.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.classList.add("export-mode");
+    $$("[id]", clone).forEach((el) => el.removeAttribute("id"));
+
+    const holder = document.createElement("div");
+    holder.setAttribute("aria-hidden", "true");
+    holder.style.cssText = [
+      "position:fixed",
+      "left:-12000px",
+      "top:0",
+      "width:794px",
+      "height:1123px",
+      "background:#ffffff",
+      "z-index:-1",
+      "pointer-events:none"
+    ].join(";");
+    holder.appendChild(clone);
+    document.body.appendChild(holder);
+
     try {
-      const saved = await saveLaudo({ silent: true });
-      if (!saved) return;
-
-      await withTimeout(document.fonts.ready, 4000, "font-timeout");
-      await waitForImages(els.paper);
-
-      const clone = els.paper.cloneNode(true);
-      clone.removeAttribute("id");
-      clone.classList.add("export-mode");
-      $$("[id]", clone).forEach((el) => el.removeAttribute("id"));
-
-      holder = document.createElement("div");
-      holder.setAttribute("aria-hidden", "true");
-      holder.style.cssText = [
-        "position:fixed",
-        "left:-12000px",
-        "top:0",
-        "width:794px",
-        "height:1123px",
-        "background:#ffffff",
-        "z-index:-1",
-        "pointer-events:none"
-      ].join(";");
-      holder.appendChild(clone);
-      document.body.appendChild(holder);
-
       await waitForImages(clone);
-      const overflowing = applyFit(clone);
+      const overflowing = fit(clone);
 
       await nextFrame();
 
@@ -1897,24 +2803,124 @@
       const image = canvas.toDataURL("image/jpeg", 0.94);
       pdf.addImage(image, "JPEG", 0, 0, PDF_W, PDF_H, undefined, "FAST");
       pdf.setProperties({
-        title: state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico",
-        subject: "Laudo técnico hidráulico",
+        title,
+        subject,
         author: "G Serviço e Caça Vazamentos",
         creator: "G Laudos",
-        keywords: "laudo técnico, caça vazamentos, serviço hidráulico"
+        keywords
       });
-      pdf.save(pdfFilename());
+      return { overflowing, pdf, filename };
+    } finally {
+      if (holder.parentNode) holder.parentNode.removeChild(holder);
+    }
+  }
+
+  async function sharePdf(pdf, filename, text) {
+    const blob = pdf.output("blob");
+    const file = new File([blob], filename, { type: "application/pdf" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename, text });
+        return "shared";
+      } catch (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+      }
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 6000);
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+    return "downloaded";
+  }
+
+  async function downloadPdf() {
+    if (!validate() || !pdfLibrariesReady()) return;
+
+    const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
+    buttons.forEach((b) => { if (b) b.disabled = true; });
+    setBusy(true);
+    await nextFrame();
+
+    let shouldOfferRecibo = false;
+    try {
+      const saved = await saveLaudo({ silent: true });
+      if (!saved) return;
+
+      const { overflowing, pdf, filename } = await exportPaper(els.paper, {
+        filename: pdfFilename(),
+        title: state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico",
+        subject: "Laudo técnico hidráulico",
+        keywords: "laudo técnico, caça vazamentos, serviço hidráulico",
+        fit: applyFit
+      });
+
+      const message = `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
+      const result = await sharePdf(pdf, filename, message);
 
       if (overflowing) {
         showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-      } else {
-        showToast("PDF baixado com sucesso!");
+      } else if (result === "shared") {
+        showToast("PDF pronto para compartilhar!");
+      } else if (result === "downloaded") {
+        showToast("PDF baixado. Anexe-o no WhatsApp.");
+      }
+      if (result !== "cancelled") shouldOfferRecibo = true;
+    } catch (err) {
+      console.error(err);
+      showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
+    } finally {
+      setBusy(false);
+      buttons.forEach((b) => { if (b) b.disabled = false; });
+    }
+    if (shouldOfferRecibo) offerReciboAfterLaudo();
+  }
+
+  function reciboPdfFilename() {
+    const number = slugify(receipt.number) || "recibo";
+    const payer = slugify(receipt.payerName) || "pagador";
+    const date = receipt.date || todayISO();
+    return `Recibo-${number}-${payer}-${date}.pdf`;
+  }
+
+  async function downloadReciboPdf() {
+    if (!validateRecibo() || !pdfLibrariesReady()) return;
+
+    const buttons = [$("#reciboDownload"), $("#reciboPreviewDownloadBtn")];
+    buttons.forEach((b) => { if (b) b.disabled = true; });
+    setBusy(true);
+    await nextFrame();
+
+    try {
+      const saved = await saveRecibo({ silent: true });
+      if (!saved) return;
+
+      const { overflowing, pdf, filename } = await exportPaper(els.receiptPaper, {
+        filename: reciboPdfFilename(),
+        title: receipt.number ? `Recibo ${receipt.number}` : "Recibo",
+        subject: "Recibo de pagamento",
+        keywords: "recibo, pagamento, caça vazamentos, serviço hidráulico",
+        fit: applyReceiptFit
+      });
+
+      const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — G Serviço e Caça Vazamentos`;
+      const result = await sharePdf(pdf, filename, message);
+
+      if (overflowing) {
+        showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+      } else if (result === "shared") {
+        showToast("Recibo pronto para compartilhar!");
+      } else if (result === "downloaded") {
+        showToast("Recibo baixado. Anexe-o no WhatsApp.");
       }
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
     } finally {
-      if (holder && holder.parentNode) holder.parentNode.removeChild(holder);
       setBusy(false);
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
@@ -1925,6 +2931,78 @@
   function wireUI() {
     $("#newLaudoBtn").addEventListener("click", newLaudo);
     $("#homeNewBtn").addEventListener("click", newLaudo);
+
+    const bottomNew = $("#bottomNewBtn");
+    if (bottomNew) bottomNew.addEventListener("click", () => openDocChoice());
+
+    const chooseLaudo = $("#chooseLaudo");
+    if (chooseLaudo) {
+      chooseLaudo.addEventListener("click", () => {
+        const id = pendingClientId;
+        closeDocChoice();
+        if (id) useCliente(id);
+        else newLaudo();
+      });
+    }
+    const chooseRecibo = $("#chooseRecibo");
+    if (chooseRecibo) {
+      chooseRecibo.addEventListener("click", () => {
+        const id = pendingClientId;
+        closeDocChoice();
+        const client = clientes.find((c) => c.id === id);
+        if (client) startReciboForClient(client);
+        else startNewRecibo();
+      });
+    }
+    const docChoiceClose = $("#docChoiceClose");
+    if (docChoiceClose) docChoiceClose.addEventListener("click", closeDocChoice);
+
+    const laudoClientEdit = $("#laudoClientEdit");
+    if (laudoClientEdit) {
+      laudoClientEdit.addEventListener("click", () => {
+        state.fromClient = false;
+        renderLaudoClientSummary();
+        fillSavedClientSelect();
+        requestAnimationFrame(() => {
+          const input = $("#clientName");
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+
+    const receiptEditPayer = $("#receiptEditPayer");
+    if (receiptEditPayer) {
+      receiptEditPayer.addEventListener("click", () => {
+        payerCollapsed = false;
+        renderReceipt();
+        requestAnimationFrame(() => {
+          const input = $("#reciboPayerName");
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+
+    const companyBtn = $("#companySettingsBtn");
+    if (companyBtn) companyBtn.addEventListener("click", openCompanyDialog);
+    const companySave = $("#companySave");
+    if (companySave) {
+      companySave.addEventListener("click", (e) => {
+        e.preventDefault();
+        saveCompanyDialog();
+      });
+    }
+    const companyCancel = $("#companyCancel");
+    if (companyCancel) companyCancel.addEventListener("click", () => {
+      if (els.companyDialog.open) els.companyDialog.close();
+      body.classList.remove("modal-open");
+    });
+    const companyClose = $("#companyClose");
+    if (companyClose) companyClose.addEventListener("click", () => {
+      if (els.companyDialog.open) els.companyDialog.close();
+      body.classList.remove("modal-open");
+    });
+
+    setupSignaturePad();
 
     $("#draftContinueBtn").addEventListener("click", () => {
       navigate("novo");
@@ -1946,7 +3024,10 @@
     els.wizardSkip.addEventListener("click", () => setStep(currentStep + 1));
     els.wizardSave.addEventListener("click", async () => {
       const saved = await saveLaudo();
-      if (saved) navigate("laudos");
+      if (saved) {
+        navigate("laudos");
+        offerReciboAfterLaudo();
+      }
     });
     els.wizardDownload.addEventListener("click", downloadPdf);
 
@@ -1958,10 +3039,60 @@
 
     $("#laudosSearch").addEventListener("input", renderLaudos);
     $("#clientesSearch").addEventListener("input", renderClientes);
+    $("#recibosSearch").addEventListener("input", renderRecibos);
+
+    // Receipt form
+    Object.entries(RECEIPT_BIND).forEach(([id, key]) => {
+      const input = document.getElementById(id);
+      if (!input) return;
+      input.addEventListener("input", () => {
+        receipt[key] = input.value;
+        input.classList.remove("invalid");
+        if (key === "serviceDescription") growTextarea(input);
+        renderReceipt();
+      });
+      input.addEventListener("change", () => {
+        receipt[key] = input.value;
+        if (key === "payerDoc") {
+          const formatted = formatCpfCnpj(input.value);
+          input.value = formatted;
+          receipt.payerDoc = formatted;
+          renderReceipt();
+          if (cnpjDigits(formatted).length === 14) {
+            lookupCnpj(formatted, { statusEl: $("#reciboCnpjStatus"), onData: applyCnpjToReceipt });
+          } else {
+            cnpjStatus($("#reciboCnpjStatus"), "");
+          }
+        } else if (key === "paymentMode") {
+          updateReciboPaymentUI(input.value === "Outro");
+          renderReceipt();
+        } else if (key === "amount") {
+          const formatted = formatBRL(input.value);
+          if (formatted) {
+            input.value = formatted;
+            receipt.amount = formatted;
+            renderReceipt();
+          }
+        }
+      });
+    });
+    els.reciboForm.addEventListener("submit", (e) => e.preventDefault());
+    $("#reciboClientSelect").addEventListener("change", (e) => {
+      if (e.target.value) useReceiptClient(e.target.value);
+    });
+    $("#reciboPreviewBtn").addEventListener("click", openPreview);
+    $("#reciboClosePreviewBtn").addEventListener("click", closePreview);
+    $("#reciboDownload").addEventListener("click", downloadReciboPdf);
+    $("#reciboPreviewDownloadBtn").addEventListener("click", downloadReciboPdf);
+    $("#reciboSave").addEventListener("click", async () => {
+      const saved = await saveRecibo();
+      if (saved) navigate("recibos");
+    });
 
     const openSignature = () => {
       renderSignatureUI();
       openDialog(els.signatureDialog);
+      requestAnimationFrame(() => signaturePadClear());
     };
     $("#signatureBtn").addEventListener("click", openSignature);
     $("#signatureEditBtn").addEventListener("click", openSignature);
@@ -2004,11 +3135,22 @@
       confirmAction = null;
     });
 
-    [els.signatureDialog, els.installDialog].forEach((dialog) => {
+    [els.signatureDialog, els.installDialog, els.docChoiceDialog, els.companyDialog].forEach((dialog) => {
+      if (!dialog) return;
       dialog.addEventListener("click", (e) => {
-        if (e.target.closest('button[value="close"]')) {
+        const closer = e.target.closest('button[value="close"]');
+        if (closer) {
+          e.preventDefault();
+          dialog.returnValue = closer.value || "close";
+          if (dialog.open) dialog.close();
           body.classList.remove("modal-open");
+          return;
+        }
+        // Tapping the backdrop closes the dialog too.
+        if (e.target === dialog) {
           dialog.returnValue = "";
+          if (dialog.open) dialog.close();
+          body.classList.remove("modal-open");
         }
       });
       dialog.addEventListener("close", () => body.classList.remove("modal-open"));
@@ -2052,10 +3194,22 @@
         newLaudo();
         return;
       }
+      const newReceipt = e.target.closest("[data-new-receipt]");
+      if (newReceipt) {
+        e.preventDefault();
+        startNewRecibo();
+        return;
+      }
       const open = e.target.closest("[data-open-laudo]");
       if (open) {
         e.preventDefault();
         openLaudo(open.dataset.openLaudo);
+        return;
+      }
+      const openReceipt = e.target.closest("[data-open-recibo]");
+      if (openReceipt) {
+        e.preventDefault();
+        openRecibo(openReceipt.dataset.openRecibo);
         return;
       }
       const del = e.target.closest("[data-del-laudo]");
@@ -2065,10 +3219,17 @@
         requestDeleteLaudo(del.dataset.delLaudo);
         return;
       }
+      const delReceipt = e.target.closest("[data-del-recibo]");
+      if (delReceipt) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestDeleteRecibo(delReceipt.dataset.delRecibo);
+        return;
+      }
       const use = e.target.closest("[data-use-client]");
       if (use) {
         e.preventDefault();
-        useCliente(use.dataset.useClient);
+        openDocChoice(use.dataset.useClient);
         return;
       }
       const goto = e.target.closest("[data-goto-step]");
@@ -2088,6 +3249,7 @@
       window.__glaudosResizeT = setTimeout(() => {
         fitPreview();
         applyFit();
+        applyReceiptFit();
       }, 120);
     });
 
@@ -2119,6 +3281,7 @@
 
   async function init() {
     loadArchive();
+    loadCompany();
 
     let saved = null;
     try {
@@ -2137,7 +3300,7 @@
       photos = [null, null, null];
     } else {
       state = emptyState();
-      state.laudoNumber = nextLaudoNumber();
+      state.laudoNumber = nextDocumentNumber();
       state.laudoDate = todayISO();
       photoLabels = [...DEFAULT_LABELS];
       photos = [null, null, null];
@@ -2154,6 +3317,7 @@
     wireForm();
     wirePhotoCards();
     wireUI();
+    bindReceiptForm();
     setStep(draftStep);
 
     if (!isStandalone()) els.installBtn.hidden = false;
