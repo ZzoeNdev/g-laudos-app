@@ -62,6 +62,7 @@
     signatureDialog: $("#signatureDialog"),
     confirmDialog: $("#confirmDialog"),
     docChoiceDialog: $("#docChoiceDialog"),
+    clientDialog: $("#clientDialog"),
     companyDialog: $("#companyDialog"),
     installBtn: $("#installBtn"),
     closePreviewBtn: $("#closePreviewBtn"),
@@ -110,6 +111,8 @@
     city: "Araraquara",
     payerName: "",
     payerDoc: "",
+    payerCep: "",
+    payerPhone: "",
     payerAddress: "",
     amount: "",
     paymentMode: "Pix.",
@@ -124,6 +127,8 @@
     reciboCity: "city",
     reciboPayerName: "payerName",
     reciboPayerDoc: "payerDoc",
+    reciboPayerCep: "payerCep",
+    reciboPayerPhone: "payerPhone",
     reciboPayerAddress: "payerAddress",
     reciboAmount: "amount",
     reciboPayment: "paymentMode",
@@ -140,6 +145,9 @@
   let signatureData = "";
   let company = { ...DEFAULT_COMPANY };
   let pendingClientId = null;
+  let editingClientId = null;
+  let clientCepTimer = null;
+  let clientCepController = null;
   let payerCollapsed = false;
   let laudos = [];
   let recibos = [];
@@ -158,6 +166,8 @@
   let cepTimer = null;
   let cepController = null;
   let cnpjTimer = null;
+  let receiptCepTimer = null;
+  let receiptCepController = null;
   let confirmAction = null;
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
@@ -365,6 +375,70 @@
     return String(value || "").trim();
   }
 
+  function isValidCpf(value) {
+    const d = String(value || "").replace(/\D/g, "");
+    if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+    const calc = (len) => {
+      let sum = 0;
+      for (let i = 0; i < len; i++) sum += Number(d[i]) * (len + 1 - i);
+      const rest = (sum * 10) % 11;
+      return rest === 10 ? 0 : rest;
+    };
+    return calc(9) === Number(d[9]) && calc(10) === Number(d[10]);
+  }
+
+  function isValidCnpj(value) {
+    const d = String(value || "").replace(/\D/g, "");
+    if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+    const calc = (len) => {
+      const weights = len === 12
+        ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+        : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+      let sum = 0;
+      for (let i = 0; i < len; i++) sum += Number(d[i]) * weights[i];
+      const rest = sum % 11;
+      return rest < 2 ? 0 : 11 - rest;
+    };
+    return calc(12) === Number(d[12]) && calc(13) === Number(d[13]);
+  }
+
+  function documentCheck(value) {
+    const d = String(value || "").replace(/\D/g, "");
+    if (d.length === 11) return { type: "CPF", valid: isValidCpf(d), complete: true };
+    if (d.length === 14) return { type: "CNPJ", valid: isValidCnpj(d), complete: true };
+    return { type: "", valid: false, complete: false };
+  }
+
+  function validateDocumentStatus(value, statusEl, { showValid = true } = {}) {
+    const check = documentCheck(value);
+    if (!check.complete) {
+      cnpjStatus(statusEl, "");
+      return check;
+    }
+    if (!check.valid) {
+      cnpjStatus(statusEl, `${check.type} inválido. Confira os números.`, "error");
+    } else if (showValid) {
+      cnpjStatus(statusEl, `${check.type} válido.`, "ok");
+    } else {
+      cnpjStatus(statusEl, "");
+    }
+    return check;
+  }
+
+  function normalizeWhatsAppPhone(value) {
+    let d = String(value || "").replace(/\D/g, "");
+    if (!d) return "";
+    if (d.length === 10 || d.length === 11) d = `55${d}`;
+    if (d.length < 12 || d.length > 13) return "";
+    return d;
+  }
+
+  function clientPhoneByName(name) {
+    const key = norm(name);
+    const client = clientes.find((c) => norm(c.name) === key);
+    return client ? client.phone || "" : "";
+  }
+
   /* ---------------- company profile ---------------- */
 
   function loadCompany() {
@@ -532,8 +606,8 @@
       clientNumber: info.number || state.clientNumber,
       clientNeighborhood: info.neighborhood || state.clientNeighborhood,
       clientCity: info.city || state.clientCity,
-      clientEmail: info.email || state.clientEmail,
-      clientPhone: info.phone || state.clientPhone
+      clientEmail: String(state.clientEmail || "").trim() ? state.clientEmail : info.email,
+      clientPhone: String(state.clientPhone || "").trim() ? state.clientPhone : info.phone
     };
     Object.entries(next).forEach(([key, value]) => {
       state[key] = value || "";
@@ -557,8 +631,63 @@
       .filter(Boolean)
       .join(", ") + (info.cep ? `, CEP ${info.cep}` : "");
     receipt.payerAddress = address;
+    if (info.cep) receipt.payerCep = info.cep;
+    if (info.phone && !String(receipt.payerPhone || "").trim()) receipt.payerPhone = info.phone;
     bindReceiptForm();
     renderReceipt();
+  }
+
+  function setReceiptCepStatus(message, tone = "") {
+    const el = $("#reciboCepStatus");
+    if (!el) return;
+    el.textContent = message || "";
+    el.classList.toggle("is-ok", tone === "ok");
+    el.classList.toggle("is-error", tone === "error");
+  }
+
+  function scheduleReceiptCepLookup(value) {
+    clearTimeout(receiptCepTimer);
+    if (receiptCepController) receiptCepController.abort();
+    receiptCepController = null;
+    const cep = String(value || "").replace(/\D/g, "");
+    if (cep.length !== 8) {
+      setReceiptCepStatus("");
+      return;
+    }
+    receiptCepTimer = setTimeout(() => lookupReceiptCep(cep), 350);
+  }
+
+  async function lookupReceiptCep(cep) {
+    setReceiptCepStatus("Buscando endereço…");
+    if (!navigator.onLine) {
+      setReceiptCepStatus("Sem conexão para buscar o CEP.", "error");
+      return;
+    }
+    const controller = new AbortController();
+    receiptCepController = controller;
+    try {
+      const data = await requestCepData(cep, controller.signal);
+      if (receiptCepController !== controller) return;
+      receiptCepController = null;
+      if (!data) {
+        setReceiptCepStatus("CEP não encontrado. Confira o número.", "error");
+        return;
+      }
+      receipt.payerAddress = [
+        data.street,
+        data.neighborhood,
+        data.city,
+        `CEP ${receipt.payerCep || formatCep(cep)}`
+      ].filter(Boolean).join(", ");
+      bindReceiptForm();
+      renderReceipt();
+      setReceiptCepStatus("Endereço preenchido pelo CEP.", "ok");
+    } catch {
+      if (receiptCepController === controller) {
+        receiptCepController = null;
+        setReceiptCepStatus("Não foi possível buscar o CEP agora.", "error");
+      }
+    }
   }
 
   function readCepCache(cep) {
@@ -783,16 +912,13 @@
   function fillSavedClientSelect() {
     const sel = $("#savedClientSelect");
     if (!sel) return;
-    const previous = sel.value;
     sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
       .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
       .join("");
     const match = state.fromClient
       ? clientes.find((c) => norm(c.name) === norm(state.clientName))
       : null;
-    if (match) sel.value = match.id;
-    else if (clientes.some((c) => c.id === previous)) sel.value = previous;
-    else sel.value = "";
+    sel.value = match ? match.id : "";
   }
 
   function renderLaudoClientSummary() {
@@ -1773,13 +1899,13 @@
       name,
       company: existing ? existing.company : "",
       cnpj: String(receipt.payerDoc || "").trim() || (existing ? existing.cnpj : ""),
-      cep: existing ? existing.cep : "",
+      cep: String(receipt.payerCep || "").trim() || (existing ? existing.cep : ""),
       address: String(receipt.payerAddress || "").trim() || (existing ? existing.address : ""),
       number: existing ? existing.number : "",
       neighborhood: existing ? existing.neighborhood : "",
       city: existing ? existing.city : "",
       email: existing ? existing.email : "",
-      phone: existing ? existing.phone : "",
+      phone: String(receipt.payerPhone || "").trim() || (existing ? existing.phone : ""),
       updatedAt: new Date().toISOString()
     };
     if (existing) clientes = clientes.map((c) => (c.id === existing.id ? rec : c));
@@ -1806,14 +1932,11 @@
   function fillReceiptClientSelect() {
     const sel = $("#reciboClientSelect");
     if (!sel) return;
-    const previous = sel.value;
     sel.innerHTML = `<option value="">Novo pagador</option>` + clientes
       .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
       .join("");
     const match = clientes.find((c) => norm(c.name) === norm(receipt.payerName));
-    if (match) sel.value = match.id;
-    else if (clientes.some((c) => c.id === previous)) sel.value = previous;
-    else sel.value = "";
+    sel.value = match ? match.id : "";
   }
 
   function renderReceiptPayerSummary() {
@@ -1824,7 +1947,7 @@
     summary.hidden = !collapsed;
     fields.hidden = collapsed;
     setText("receiptPayerSummaryName", String(receipt.payerName || "").trim() || "—");
-    setText("receiptPayerSummaryDoc", String(receipt.payerDoc || "").trim());
+    setText("receiptPayerSummaryDoc", [receipt.payerDoc, receipt.payerPhone].filter(Boolean).join(" · "));
     setText("receiptPayerSummaryAddress", String(receipt.payerAddress || "").trim());
   }
 
@@ -2006,7 +2129,7 @@
             <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
             <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
             <span class="record-sub">${esc(rec.serviceTitle || "Serviço")}</span>
-            <span class="record-foot"><span class="pill-soft">${esc(photosLabel)}</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-left"/></svg></span></span>
+            <span class="record-foot"><span class="pill-soft">${esc(photosLabel)}</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
           </span>
         </button>
         <button type="button" class="record-del" data-del-laudo="${esc(rec.id)}" aria-label="Excluir laudo"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -2023,14 +2146,20 @@
     const count = clientLaudoCount(client);
     const meta = [client.phone, client.city].filter(Boolean).join(" · ");
     return `
-      <button type="button" class="record-card client-card" data-use-client="${esc(client.id)}">
-        <span class="client-avatar">${esc(initials || "?")}</span>
-        <span class="record-body">
-          <strong class="record-title">${esc(client.name)}</strong>
-          <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
-          <span class="record-foot"><span class="pill-soft">${count} laudo${count === 1 ? "" : "s"}</span><span class="record-link">Novo laudo <svg class="icon"><use href="#i-plus"/></svg></span></span>
-        </span>
-      </button>`;
+      <article class="record-card client-card">
+        <button type="button" class="client-main" data-use-client="${esc(client.id)}">
+          <span class="client-avatar">${esc(initials || "?")}</span>
+          <span class="record-body">
+            <strong class="record-title">${esc(client.name)}</strong>
+            <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
+            <span class="record-foot"><span class="pill-soft">${count} laudo${count === 1 ? "" : "s"}</span><span class="record-link">Novo documento <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+        <div class="client-actions">
+          <button type="button" class="client-action" data-edit-client="${esc(client.id)}" aria-label="Editar cliente" title="Editar cliente"><svg class="icon"><use href="#i-pen"/></svg></button>
+          <button type="button" class="client-action danger" data-del-client="${esc(client.id)}" aria-label="Excluir cliente" title="Excluir cliente"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </article>`;
   }
 
   function emptyStateHTML({ icon, title, text, action = false, actionLabel = "Novo laudo", actionAttr = "data-new-laudo" }) {
@@ -2419,6 +2548,8 @@
     receipt.city = String(state.city || receipt.city || "Araraquara");
     receipt.payerName = client.name || "";
     receipt.payerDoc = client.cnpj || "";
+    receipt.payerCep = client.cep || "";
+    receipt.payerPhone = client.phone || "";
     receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", ");
@@ -2442,6 +2573,8 @@
     receipt.city = String(state.city || receipt.city || "Araraquara");
     receipt.payerName = state.clientName || (client && client.name) || "";
     receipt.payerDoc = state.clientCnpj || (client && client.cnpj) || "";
+    receipt.payerCep = state.clientCep || (client && client.cep) || "";
+    receipt.payerPhone = state.clientPhone || (client && client.phone) || "";
     receipt.payerAddress = [paperAddress(), state.clientNeighborhood, state.clientCity]
       .filter(Boolean)
       .join(", ");
@@ -2534,6 +2667,8 @@
     if (!client) return;
     receipt.payerName = client.name || "";
     receipt.payerDoc = client.cnpj || "";
+    receipt.payerCep = client.cep || "";
+    receipt.payerPhone = client.phone || "";
     receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", ");
@@ -2588,6 +2723,169 @@
     showToast(`Dados de ${client.name} preenchidos.`);
   }
 
+  /* ---------------- client editing ---------------- */
+
+  const CLIENT_EDIT_FIELDS = {
+    clientEditName: "name",
+    clientEditCompany: "company",
+    clientEditCnpj: "cnpj",
+    clientEditCep: "cep",
+    clientEditAddress: "address",
+    clientEditNumber: "number",
+    clientEditNeighborhood: "neighborhood",
+    clientEditCity: "city",
+    clientEditEmail: "email",
+    clientEditPhone: "phone"
+  };
+
+  function setClientCepStatus(message, tone = "") {
+    const el = $("#clientEditCepStatus");
+    if (!el) return;
+    el.textContent = message || "";
+    el.classList.toggle("is-ok", tone === "ok");
+    el.classList.toggle("is-error", tone === "error");
+  }
+
+  function openClientDialog(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    editingClientId = id;
+    Object.entries(CLIENT_EDIT_FIELDS).forEach(([fieldId, key]) => {
+      const input = document.getElementById(fieldId);
+      if (input) input.value = client[key] || "";
+    });
+    cnpjStatus($("#clientEditCnpjStatus"), "");
+    setClientCepStatus("");
+    body.classList.add("modal-open");
+    openDialog(els.clientDialog);
+  }
+
+  function closeClientDialog() {
+    if (els.clientDialog.open) els.clientDialog.close();
+    body.classList.remove("modal-open");
+  }
+
+  function fillClientDialogFromCnpj(data) {
+    const info = addressFromCnpj(data);
+    const companyName = String(data.razao_social || "").trim();
+    const tradeName = String(data.nome_fantasia || "").trim();
+    const set = (id, value) => {
+      const input = document.getElementById(id);
+      if (input && value) input.value = value;
+    };
+    const nameInput = document.getElementById("clientEditName");
+    if (nameInput && !nameInput.value.trim()) nameInput.value = tradeName || companyName;
+    const companyInput = document.getElementById("clientEditCompany");
+    if (companyInput && !companyInput.value.trim()) companyInput.value = companyName;
+    set("clientEditAddress", info.street);
+    set("clientEditNumber", info.number);
+    set("clientEditNeighborhood", info.neighborhood);
+    set("clientEditCity", info.city);
+    set("clientEditCep", info.cep);
+    set("clientEditPhone", info.phone);
+    set("clientEditEmail", info.email);
+  }
+
+  async function lookupClientEditCep(cep) {
+    setClientCepStatus("Buscando endereço…");
+    if (!navigator.onLine) {
+      setClientCepStatus("Sem conexão para buscar o CEP.", "error");
+      return;
+    }
+    const controller = new AbortController();
+    clientCepController = controller;
+    try {
+      const data = await requestCepData(cep, controller.signal);
+      if (clientCepController !== controller) return;
+      clientCepController = null;
+      if (!data) {
+        setClientCepStatus("CEP não encontrado. Confira o número.", "error");
+        return;
+      }
+      const set = (id, value) => {
+        const input = document.getElementById(id);
+        if (input && value) input.value = value;
+      };
+      set("clientEditAddress", data.street);
+      set("clientEditNeighborhood", data.neighborhood);
+      set("clientEditCity", data.city);
+      setClientCepStatus("Endereço preenchido pelo CEP.", "ok");
+    } catch {
+      if (clientCepController === controller) {
+        clientCepController = null;
+        setClientCepStatus("Não foi possível buscar o CEP agora.", "error");
+      }
+    }
+  }
+
+  function scheduleClientCepLookup(value) {
+    clearTimeout(clientCepTimer);
+    if (clientCepController) clientCepController.abort();
+    clientCepController = null;
+    const cep = String(value || "").replace(/\D/g, "");
+    if (cep.length !== 8) {
+      setClientCepStatus("");
+      return;
+    }
+    clientCepTimer = setTimeout(() => lookupClientEditCep(cep), 350);
+  }
+
+  function saveClientDialog() {
+    const client = clientes.find((c) => c.id === editingClientId);
+    if (!client) return closeClientDialog();
+    const values = {};
+    Object.entries(CLIENT_EDIT_FIELDS).forEach(([fieldId, key]) => {
+      const input = document.getElementById(fieldId);
+      values[key] = input ? input.value.trim() : "";
+    });
+    if (!values.name) {
+      const input = $("#clientEditName");
+      if (input) {
+        input.classList.add("invalid");
+        input.focus();
+      }
+      showToast("Informe o nome do cliente.", "error");
+      return;
+    }
+    values.cnpj = formatCpfCnpj(values.cnpj);
+    values.cep = formatCep(values.cep);
+    const rec = { ...client, ...values, updatedAt: new Date().toISOString() };
+    clientes = clientes.map((c) => (c.id === client.id ? rec : c));
+    clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistClientes();
+    renderHome();
+    renderClientes();
+    fillSavedClientSelect();
+    fillReceiptClientSelect();
+    closeClientDialog();
+    showToast("Cliente atualizado.");
+  }
+
+  function requestDeleteClient(id, { fromDialog = false } = {}) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    if (fromDialog) closeClientDialog();
+    const countLaudos = laudos.filter((l) => norm(l.clientName || (l.state && l.state.clientName)) === norm(client.name)).length;
+    const countRecibos = recibos.filter((r) => norm(r.payerName || (r.state && r.state.payerName)) === norm(client.name)).length;
+    const docs = [];
+    if (countLaudos) docs.push(`${countLaudos} laudo${countLaudos === 1 ? "" : "s"}`);
+    if (countRecibos) docs.push(`${countRecibos} recibo${countRecibos === 1 ? "" : "s"}`);
+    askConfirm({
+      title: "Excluir este cliente?",
+      text: `${client.name} será removido da lista.${docs.length ? ` Os ${docs.join(" e ")} já salvos continuam guardados.` : ""}`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      clientes = clientes.filter((c) => c.id !== id);
+      persistClientes();
+      renderHome();
+      renderClientes();
+      fillSavedClientSelect();
+      fillReceiptClientSelect();
+      showToast("Cliente excluído.");
+    });
+  }
+
   /* ---------------- form events ---------------- */
 
   function wireForm() {
@@ -2605,11 +2903,15 @@
         if (el.value !== formatted) el.value = formatted;
         state[key] = formatted;
         clearTimeout(cnpjTimer);
-        const digits = cnpjDigits(formatted);
-        if (digits.length === 14) {
+        const check = documentCheck(formatted);
+        if (check.complete && !check.valid) {
+          cnpjStatus($("#cnpjStatus"), `${check.type} inválido. Confira os números.`, "error");
+        } else if (check.complete && check.type === "CNPJ") {
           cnpjTimer = setTimeout(() => {
             lookupCnpj(formatted, { statusEl: $("#cnpjStatus"), onData: applyCnpjToLaudo });
           }, 500);
+        } else if (check.complete && check.type === "CPF") {
+          cnpjStatus($("#cnpjStatus"), "CPF válido.", "ok");
         } else {
           cnpjStatus($("#cnpjStatus"), "");
         }
@@ -2637,7 +2939,8 @@
         renderPaper();
         scheduleSave();
         clearTimeout(cnpjTimer);
-        if (cnpjDigits(formatted).length === 14) {
+        const check = validateDocumentStatus(formatted, $("#cnpjStatus"));
+        if (check.complete && check.valid && check.type === "CNPJ") {
           lookupCnpj(formatted, { statusEl: $("#cnpjStatus"), onData: applyCnpjToLaudo });
         }
         return;
@@ -2815,17 +3118,7 @@
     }
   }
 
-  async function sharePdf(pdf, filename, text) {
-    const blob = pdf.output("blob");
-    const file = new File([blob], filename, { type: "application/pdf" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: filename, text });
-        return "shared";
-      } catch (err) {
-        if (err && err.name === "AbortError") return "cancelled";
-      }
-    }
+  function saveBlobFile(blob, filename) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -2834,6 +3127,30 @@
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 6000);
+  }
+
+  async function sharePdf(pdf, filename, text, phone = "") {
+    const blob = pdf.output("blob");
+    const file = new File([blob], filename, { type: "application/pdf" });
+    const waPhone = normalizeWhatsAppPhone(phone);
+
+    // Direct conversation with the client: download the PDF and open the
+    // exact WhatsApp chat with a ready message.
+    if (waPhone) {
+      saveBlobFile(blob, filename);
+      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
+      return "whatsapp";
+    }
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: filename, text });
+        return "shared";
+      } catch (err) {
+        if (err && err.name === "AbortError") return "cancelled";
+      }
+    }
+    saveBlobFile(blob, filename);
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     return "downloaded";
   }
@@ -2860,12 +3177,15 @@
       });
 
       const message = `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
-      const result = await sharePdf(pdf, filename, message);
+      const phone = state.clientPhone || clientPhoneByName(state.clientName);
+      const result = await sharePdf(pdf, filename, message, phone);
 
       if (overflowing) {
         showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
       } else if (result === "shared") {
         showToast("PDF pronto para compartilhar!");
+      } else if (result === "whatsapp") {
+        showToast("WhatsApp do cliente aberto. Anexe o PDF que foi baixado.");
       } else if (result === "downloaded") {
         showToast("PDF baixado. Anexe-o no WhatsApp.");
       }
@@ -2908,12 +3228,15 @@
       });
 
       const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — G Serviço e Caça Vazamentos`;
-      const result = await sharePdf(pdf, filename, message);
+      const phone = receipt.payerPhone || clientPhoneByName(receipt.payerName);
+      const result = await sharePdf(pdf, filename, message, phone);
 
       if (overflowing) {
         showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
       } else if (result === "shared") {
         showToast("Recibo pronto para compartilhar!");
+      } else if (result === "whatsapp") {
+        showToast("WhatsApp do cliente aberto. Anexe o recibo que foi baixado.");
       } else if (result === "downloaded") {
         showToast("Recibo baixado. Anexe-o no WhatsApp.");
       }
@@ -3002,6 +3325,52 @@
       body.classList.remove("modal-open");
     });
 
+    const clientSave = $("#clientSave");
+    if (clientSave) {
+      clientSave.addEventListener("click", (e) => {
+        e.preventDefault();
+        saveClientDialog();
+      });
+    }
+    const clientCancel = $("#clientCancel");
+    if (clientCancel) clientCancel.addEventListener("click", closeClientDialog);
+    const clientDialogClose = $("#clientDialogClose");
+    if (clientDialogClose) clientDialogClose.addEventListener("click", closeClientDialog);
+    const clientDeleteBtn = $("#clientDeleteBtn");
+    if (clientDeleteBtn) {
+      clientDeleteBtn.addEventListener("click", () => {
+        if (editingClientId) requestDeleteClient(editingClientId, { fromDialog: true });
+      });
+    }
+    const clientEditCnpj = $("#clientEditCnpj");
+    if (clientEditCnpj) {
+      clientEditCnpj.addEventListener("input", () => {
+        const formatted = formatCpfCnpj(clientEditCnpj.value);
+        if (clientEditCnpj.value !== formatted) clientEditCnpj.value = formatted;
+      });
+      clientEditCnpj.addEventListener("change", () => {
+        const formatted = formatCpfCnpj(clientEditCnpj.value);
+        clientEditCnpj.value = formatted;
+        const check = validateDocumentStatus(formatted, $("#clientEditCnpjStatus"));
+        if (check.complete && check.valid && check.type === "CNPJ") {
+          lookupCnpj(formatted, { statusEl: $("#clientEditCnpjStatus"), onData: fillClientDialogFromCnpj });
+        }
+      });
+    }
+    const clientEditCep = $("#clientEditCep");
+    if (clientEditCep) {
+      clientEditCep.addEventListener("input", () => {
+        const formatted = formatCep(clientEditCep.value);
+        if (clientEditCep.value !== formatted) clientEditCep.value = formatted;
+        scheduleClientCepLookup(formatted);
+      });
+      clientEditCep.addEventListener("change", () => {
+        const formatted = formatCep(clientEditCep.value);
+        clientEditCep.value = formatted;
+        scheduleClientCepLookup(formatted);
+      });
+    }
+
     setupSignaturePad();
 
     $("#draftContinueBtn").addEventListener("click", () => {
@@ -3046,7 +3415,18 @@
       const input = document.getElementById(id);
       if (!input) return;
       input.addEventListener("input", () => {
-        receipt[key] = input.value;
+        if (key === "payerCep") {
+          const formatted = formatCep(input.value);
+          if (input.value !== formatted) input.value = formatted;
+          receipt.payerCep = formatted;
+          scheduleReceiptCepLookup(formatted);
+        } else if (key === "payerDoc") {
+          const formatted = formatCpfCnpj(input.value);
+          if (input.value !== formatted) input.value = formatted;
+          receipt.payerDoc = formatted;
+        } else {
+          receipt[key] = input.value;
+        }
         input.classList.remove("invalid");
         if (key === "serviceDescription") growTextarea(input);
         renderReceipt();
@@ -3058,11 +3438,16 @@
           input.value = formatted;
           receipt.payerDoc = formatted;
           renderReceipt();
-          if (cnpjDigits(formatted).length === 14) {
+          const check = validateDocumentStatus(formatted, $("#reciboCnpjStatus"));
+          if (check.complete && check.valid && check.type === "CNPJ") {
             lookupCnpj(formatted, { statusEl: $("#reciboCnpjStatus"), onData: applyCnpjToReceipt });
-          } else {
-            cnpjStatus($("#reciboCnpjStatus"), "");
           }
+        } else if (key === "payerCep") {
+          const formatted = formatCep(input.value);
+          input.value = formatted;
+          receipt.payerCep = formatted;
+          scheduleReceiptCepLookup(formatted);
+          renderReceipt();
         } else if (key === "paymentMode") {
           updateReciboPaymentUI(input.value === "Outro");
           renderReceipt();
@@ -3135,7 +3520,7 @@
       confirmAction = null;
     });
 
-    [els.signatureDialog, els.installDialog, els.docChoiceDialog, els.companyDialog].forEach((dialog) => {
+    [els.signatureDialog, els.installDialog, els.docChoiceDialog, els.companyDialog, els.clientDialog].forEach((dialog) => {
       if (!dialog) return;
       dialog.addEventListener("click", (e) => {
         const closer = e.target.closest('button[value="close"]');
@@ -3224,6 +3609,20 @@
         e.preventDefault();
         e.stopPropagation();
         requestDeleteRecibo(delReceipt.dataset.delRecibo);
+        return;
+      }
+      const editClient = e.target.closest("[data-edit-client]");
+      if (editClient) {
+        e.preventDefault();
+        e.stopPropagation();
+        openClientDialog(editClient.dataset.editClient);
+        return;
+      }
+      const delClient = e.target.closest("[data-del-client]");
+      if (delClient) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestDeleteClient(delClient.dataset.delClient);
         return;
       }
       const use = e.target.closest("[data-use-client]");

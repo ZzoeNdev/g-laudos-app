@@ -13,7 +13,10 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 - **Recibo de pagamento** com pagador, CPF/CNPJ, endereço, valor, serviço, forma de pagamento e PDF A4.
 - Ao tocar em um cliente, o app pergunta se você quer um **laudo** ou um **recibo**, já com os dados preenchidos.
 - Cliente salvo automaticamente a cada laudo ou recibo e reaproveitado em um toque.
+- **Editar e excluir cliente** pela lista de clientes, sem perder os laudos e recibos já emitidos.
 - **Consulta de CNPJ** pela BrasilAPI: ao digitar o CNPJ, razão social, endereço, CEP, telefone e e-mail são preenchidos automaticamente.
+- **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
+- **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
 - Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
 - Campo de número da residência e CPF/CNPJ com máscara automática.
 - Campo de **identificação do imóvel / matrícula**, impresso no laudo.
@@ -21,7 +24,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 - Três fotos: **Antes**, **Depois** e **Local do reparo** (aceita HEIC do celular).
 - **Assinatura desenhada com o dedo ou o mouse**, salva no aparelho e aplicada em todos os laudos e recibos.
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
-- PDF gerado no próprio navegador, sem servidor, e enviado direto pelo **WhatsApp** (com download como alternativa).
+- PDF gerado no próprio navegador, sem servidor, e enviado pelo **WhatsApp**. Se o cliente tem telefone salvo, o app abre a conversa dele com a mensagem pronta; senão, abre o compartilhamento do celular (com download como alternativa).
 - Ao concluir um laudo, o app oferece criar o **recibo do pagamento** com os mesmos dados.
 - Layout claro premium, responsivo e pensado para uso em campo.
 - Instalável na tela inicial do Android e do iPhone.
@@ -41,8 +44,13 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 
 1. Toque no **+** da barra inferior e escolha **Recibo**, ou toque em um cliente e escolha **Recibo**.
 2. O pagador entra preenchido; toque em **Editar dados** se precisar mudar algo.
-3. Preencha o valor, o serviço, a descrição e a forma de pagamento.
-4. Confira a prévia A4 e toque em **Compartilhar**. O recibo também fica salvo em **Recibos**.
+3. CPF/CNPJ, CEP e telefone do pagador podem ser preenchidos na mão ou consultados automaticamente. O app valida o CPF/CNPJ antes de salvar.
+4. Preencha o valor, o serviço, a descrição e a forma de pagamento.
+5. Confira a prévia A4 e toque em **Compartilhar**. O recibo também fica salvo em **Recibos**.
+
+### Clientes
+
+Na aba **Clientes**, cada cartão abre o laudo ou o recibo daquele cliente. Os botões de lápis e lixeira editam ou excluem o cadastro. Excluir o cliente não apaga laudos nem recibos já salvos.
 
 ### Assinatura
 
@@ -161,7 +169,7 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
-- Ao tocar em **Compartilhar**, o PDF é gerado e aberto na folha de compartilhamento do celular (WhatsApp, e-mail etc.). Em aparelhos sem esse recurso, o PDF é baixado e o WhatsApp Web abre com uma mensagem pronta.
+- Ao tocar em **Compartilhar**, o PDF é gerado e enviado pelo WhatsApp. Com telefone salvo no cliente, a conversa dele abre direto com a mensagem pronta; sem telefone, abre a folha de compartilhamento do celular. Em aparelhos sem esse recurso, o PDF é baixado e o WhatsApp Web abre com uma mensagem pronta.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---

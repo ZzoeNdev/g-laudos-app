@@ -2132,7 +2132,7 @@ dialog.modal::backdrop {
   font-weight: 650;
 }
 .record-link .icon { width: 13px; height: 13px; }
-.record-main .record-link .icon { transform: rotate(180deg); }
+.record-main .record-link .icon { transform: none; }
 .record-del {
   position: absolute;
   top: 8px;
@@ -3158,3 +3158,62 @@ select:focus {
 .client-auto-summary .summary-meta:empty { display: none; }
 .client-auto-summary .link-btn { align-self: flex-start; margin-top: 4px; font-size: 11.5px; }
 .saved-client-field[hidden] { display: none; }
+
+/* Client management */
+.client-card { padding: 0; align-items: stretch; }
+.client-card .client-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 13px 78px 13px 13px;
+  border: 0;
+  border-radius: 15px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.client-card .client-main:hover { background: #f7fcff; }
+.client-card .record-body { flex: 1; min-width: 0; }
+.client-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 2px;
+}
+.client-action {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  background: #f0f8fc;
+  color: #5d7f90;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.client-action:hover { background: #e2f3fb; color: #087da5; }
+.client-action.danger:hover { background: #fff0f2; color: #c95368; }
+.client-action .icon { width: 14px; height: 14px; }
+.modal-actions-split {
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.modal-actions-right { display: flex; gap: 8px; margin-left: auto; }
+.btn.danger { color: #c23b55; }
+.btn.danger:hover { background: #fff0f2; }
+
+/* Bottom bar clearance (mobile): keep the last card and "Dados da empresa" above the nav */
+@media (max-width: 900px) {
+  .app-main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  body.view-home .app-main { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
+  body.view-novo .app-main,
+  body.view-recibo .app-main { padding-bottom: 24px; }
+  .home-foot { padding-bottom: 4px; }
+}
