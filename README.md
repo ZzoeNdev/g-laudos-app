@@ -24,7 +24,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 - Três fotos: **Antes**, **Depois** e **Local do reparo** (aceita HEIC do celular).
 - **Assinatura desenhada com o dedo ou o mouse**, salva no aparelho e aplicada em todos os laudos e recibos.
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
-- PDF gerado no próprio navegador, sem servidor, e enviado pelo **WhatsApp** pela folha de compartilhamento do celular (com download como alternativa).
+- PDF gerado no próprio navegador, sem servidor, e compartilhado pela **folha de compartilhamento do celular** (WhatsApp, e-mail etc.).
 - Ao concluir um laudo, o app oferece criar o **recibo do pagamento** com os mesmos dados.
 - Layout claro premium, responsivo e pensado para uso em campo.
 - Instalável na tela inicial do Android e do iPhone.
@@ -169,7 +169,7 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
-- Ao tocar em **Compartilhar**, o PDF é gerado e aberto na folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem número fixo. Em aparelhos sem esse recurso, o PDF é baixado e o WhatsApp Web abre com uma mensagem pronta.
+- Ao tocar em **Compartilhar**, o PDF é gerado e abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem número fixo e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado para o aparelho.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---

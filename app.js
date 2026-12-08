@@ -3128,7 +3128,6 @@
       }
     }
     saveBlobFile(blob, filename);
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener");
     return "downloaded";
   }
 
@@ -3161,7 +3160,7 @@
       } else if (result === "shared") {
         showToast("PDF pronto para compartilhar!");
       } else if (result === "downloaded") {
-        showToast("PDF baixado. Anexe-o no WhatsApp.");
+        showToast("PDF baixado no aparelho.");
       }
       if (result !== "cancelled") shouldOfferRecibo = true;
     } catch (err) {
@@ -3209,7 +3208,7 @@
       } else if (result === "shared") {
         showToast("Recibo pronto para compartilhar!");
       } else if (result === "downloaded") {
-        showToast("Recibo baixado. Anexe-o no WhatsApp.");
+        showToast("Recibo baixado no aparelho.");
       }
     } catch (err) {
       console.error(err);
