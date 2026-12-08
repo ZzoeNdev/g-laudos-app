@@ -425,20 +425,6 @@
     return check;
   }
 
-  function normalizeWhatsAppPhone(value) {
-    let d = String(value || "").replace(/\D/g, "");
-    if (!d) return "";
-    if (d.length === 10 || d.length === 11) d = `55${d}`;
-    if (d.length < 12 || d.length > 13) return "";
-    return d;
-  }
-
-  function clientPhoneByName(name) {
-    const key = norm(name);
-    const client = clientes.find((c) => norm(c.name) === key);
-    return client ? client.phone || "" : "";
-  }
-
   /* ---------------- company profile ---------------- */
 
   function loadCompany() {
@@ -3129,18 +3115,9 @@
     setTimeout(() => URL.revokeObjectURL(url), 6000);
   }
 
-  async function sharePdf(pdf, filename, text, phone = "") {
+  async function sharePdf(pdf, filename, text) {
     const blob = pdf.output("blob");
     const file = new File([blob], filename, { type: "application/pdf" });
-    const waPhone = normalizeWhatsAppPhone(phone);
-
-    // Direct conversation with the client: download the PDF and open the
-    // exact WhatsApp chat with a ready message.
-    if (waPhone) {
-      saveBlobFile(blob, filename);
-      window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`, "_blank", "noopener");
-      return "whatsapp";
-    }
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
@@ -3177,15 +3154,12 @@
       });
 
       const message = `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
-      const phone = state.clientPhone || clientPhoneByName(state.clientName);
-      const result = await sharePdf(pdf, filename, message, phone);
+      const result = await sharePdf(pdf, filename, message);
 
       if (overflowing) {
         showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
       } else if (result === "shared") {
         showToast("PDF pronto para compartilhar!");
-      } else if (result === "whatsapp") {
-        showToast("WhatsApp do cliente aberto. Anexe o PDF que foi baixado.");
       } else if (result === "downloaded") {
         showToast("PDF baixado. Anexe-o no WhatsApp.");
       }
@@ -3228,15 +3202,12 @@
       });
 
       const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — G Serviço e Caça Vazamentos`;
-      const phone = receipt.payerPhone || clientPhoneByName(receipt.payerName);
-      const result = await sharePdf(pdf, filename, message, phone);
+      const result = await sharePdf(pdf, filename, message);
 
       if (overflowing) {
         showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
       } else if (result === "shared") {
         showToast("Recibo pronto para compartilhar!");
-      } else if (result === "whatsapp") {
-        showToast("WhatsApp do cliente aberto. Anexe o recibo que foi baixado.");
       } else if (result === "downloaded") {
         showToast("Recibo baixado. Anexe-o no WhatsApp.");
       }
