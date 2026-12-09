@@ -1,4 +1,4 @@
-﻿/* G Laudos â€” service worker */
+﻿/* G Laudos - service worker */
 const CACHE = "glaudos-v20";
 const ASSETS = [
   "./",
