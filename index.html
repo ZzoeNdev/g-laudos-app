@@ -310,6 +310,11 @@
         <button type="button" class="btn btn-ghost btn-sm" id="agendaNotifyBtn">Ativar lembretes</button>
       </div>
 
+      <div class="toolbar agenda-list-head">
+        <span class="toolbar-count" id="agendaCount"></span>
+      </div>
+      <div class="record-grid" id="agendaList"></div>
+
       <section class="card agenda-form-card">
         <header class="card-head">
           <span class="card-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
@@ -357,8 +362,17 @@
               </select>
             </div>
             <div class="field">
+              <label for="agendaCep">CEP</label>
+              <input id="agendaCep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" />
+              <div class="cep-status" id="agendaCepStatus" role="status" aria-live="polite"></div>
+            </div>
+            <div class="field">
               <label for="agendaAddress">Endereço para o Waze</label>
               <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
+            </div>
+            <div class="field span-2" id="agendaNumberField" hidden>
+              <label for="agendaNumber">Número</label>
+              <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
             </div>
           </div>
           <div class="agenda-form-actions">
@@ -370,11 +384,6 @@
           </div>
         </form>
       </section>
-
-      <div class="toolbar agenda-list-head">
-        <span class="toolbar-count" id="agendaCount"></span>
-      </div>
-      <div class="record-grid" id="agendaList"></div>
     </section>
 
     <!-- ================= RECIBOS ================= -->

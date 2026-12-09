@@ -18,7 +18,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão.
-- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço.
+- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço, com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
 - **Lembretes** no horário e cerca de 10 minutos antes, usando a API de notificações do navegador quando permitida.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
 - **Envio do PDF do laudo pelo WhatsApp**: o app baixa o PDF e abre a conversa do telefone informado, sem texto automático e sem WhatsApp Web.
@@ -65,11 +65,12 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 
 ### Agenda e lembretes
 
-1. Abra **Agenda** na barra inferior ou no bloco do painel.
-2. Informe cliente, telefone, serviço, data, horário, duração e o endereço do atendimento.
-3. Toque em **Salvar compromisso**.
-4. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
-5. Toque em **Ativar lembretes** e permita notificações. O app avisa 10 minutos antes e na hora.
+1. Abra **Agenda** na barra inferior ou no bloco do painel. Os compromissos já salvos aparecem no topo da aba, acima do formulário.
+2. Informe cliente, telefone, serviço, data, horário e duração.
+3. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
+4. Toque em **Salvar compromisso**.
+5. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
+6. Toque em **Ativar lembretes** e permita notificações. O app avisa 10 minutos antes e na hora.
 
 Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
 

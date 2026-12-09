@@ -3263,7 +3263,7 @@ select:focus {
 .agenda-tools-text p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.45; color: #5d7f90; }
 .agenda-tools .btn { flex: none; }
 
-.agenda-form-card { margin-bottom: 18px; }
+.agenda-form-card { margin-top: 22px; margin-bottom: 18px; }
 .agenda-form-card .card-body { display: flex; flex-direction: column; gap: 0; }
 .agenda-form-actions {
   display: flex;

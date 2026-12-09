@@ -159,6 +159,9 @@
   let clientes = [];
   let agenda = [];
   let agendaEditingId = null;
+  let agendaCepTimer = null;
+  let agendaCepController = null;
+  let agendaCepData = null;
   let agendaNotifyTimer = null;
   let currentLaudoId = null;
   let currentReciboId = null;
@@ -2917,7 +2920,9 @@
     agendaDate: "date",
     agendaTime: "time",
     agendaDuration: "duration",
-    agendaAddress: "address"
+    agendaCep: "cep",
+    agendaAddress: "address",
+    agendaNumber: "number"
   };
 
   function pad2(value) {
@@ -2990,6 +2995,130 @@
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
   }
 
+  function setAgendaCepStatus(message, tone = "") {
+    const el = $("#agendaCepStatus");
+    if (!el) return;
+    el.textContent = message || "";
+    if (tone) el.dataset.state = tone;
+    else delete el.dataset.state;
+  }
+
+  function cancelAgendaCepLookup() {
+    clearTimeout(agendaCepTimer);
+    agendaCepTimer = null;
+    if (agendaCepController) {
+      agendaCepController.abort();
+      agendaCepController = null;
+    }
+  }
+
+  function toggleAgendaNumber(show) {
+    const field = $("#agendaNumberField");
+    if (!field) return;
+    field.hidden = !show;
+    if (!show) {
+      const input = $("#agendaNumber");
+      if (input) input.value = "";
+    }
+  }
+
+  function composeAgendaAddress({ address, number, cep, data }) {
+    const street = String(address || "").trim();
+    const num = String(number || "").trim();
+    const line1 = [street, num].filter(Boolean).join(", ");
+    if (!cep || !data) return line1;
+    const city = data.city ? (data.state ? `${data.city}-${data.state}` : data.city) : "";
+    const line2 = [String(data.neighborhood || "").trim(), city].filter(Boolean).join(", ");
+    return [line1, line2].filter(Boolean).join(" - ");
+  }
+
+  function applyAgendaCepData(data) {
+    agendaCepData = data;
+    const addressInput = $("#agendaAddress");
+    if (addressInput && data.street) {
+      addressInput.value = data.street;
+      addressInput.classList.remove("invalid");
+      flashCepField(addressInput);
+    }
+    toggleAgendaNumber(true);
+    const numberInput = $("#agendaNumber");
+    if (numberInput) {
+      requestAnimationFrame(() => {
+        if (!numberInput.value) numberInput.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  async function lookupAgendaCep(cep) {
+    agendaCepTimer = null;
+    setAgendaCepStatus("Buscando endereço…", "loading");
+    if (!navigator.onLine) {
+      setAgendaCepStatus("Sem conexão para buscar o CEP. Preencha o endereço manualmente.", "error");
+      return;
+    }
+    const controller = new AbortController();
+    agendaCepController = controller;
+    try {
+      const data = await requestCepData(cep, controller.signal);
+      if (agendaCepController !== controller) return;
+      agendaCepController = null;
+      if (!data) {
+        setAgendaCepStatus("CEP não encontrado. Confira o número ou preencha manualmente.", "error");
+        return;
+      }
+      writeCepCache(cep, data);
+      applyAgendaCepData(data);
+      if (data.street) {
+        setAgendaCepStatus("Endereço preenchido. Informe apenas o número.", "success");
+      } else {
+        setAgendaCepStatus("CEP localizado, mas sem rua. Complete o endereço e o número.", "error");
+      }
+    } catch (err) {
+      if (agendaCepController === controller) agendaCepController = null;
+      if (err && err.name === "AbortError") return;
+      setAgendaCepStatus("Não foi possível buscar o CEP agora.", "error");
+    }
+  }
+
+  function scheduleAgendaCepLookup(value) {
+    const cep = String(value || "").replace(/\D/g, "");
+    cancelAgendaCepLookup();
+
+    if (!cep.length) {
+      setAgendaCepStatus("");
+      if (agendaCepData) {
+        const addressInput = $("#agendaAddress");
+        const numberInput = $("#agendaNumber");
+        if (addressInput) {
+          addressInput.value = composeAgendaAddress({
+            address: addressInput.value,
+            number: numberInput ? numberInput.value : "",
+            cep: "clear",
+            data: agendaCepData
+          });
+        }
+        agendaCepData = null;
+        toggleAgendaNumber(false);
+      }
+      return;
+    }
+
+    if (cep.length < 8) {
+      setAgendaCepStatus("Digite os 8 números do CEP.");
+      return;
+    }
+
+    const cached = readCepCache(cep);
+    if (cached) {
+      applyAgendaCepData(cached);
+      setAgendaCepStatus("Endereço preenchido. Informe apenas o número.", "success");
+      return;
+    }
+
+    setAgendaCepStatus("Buscando endereço…", "loading");
+    agendaCepTimer = setTimeout(() => lookupAgendaCep(cep), 360);
+  }
+
   function agendaCardHTML(item, { compact = false } = {}) {
     const past = agendaIsPast(item);
     const phone = String(item.phone || "").trim();
@@ -3057,7 +3186,9 @@
     const past = agenda
       .filter((item) => agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
-    setText("agendaCount", `${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} próximo${upcoming.length === 1 ? "" : "s"}`);
+    const countParts = [`${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} próximo${upcoming.length === 1 ? "" : "s"}`];
+    if (past.length) countParts.push(`${past.length} já passaram`);
+    setText("agendaCount", countParts.join(" · "));
     if (!agenda.length) {
       list.innerHTML = emptyStateHTML({
         icon: "i-calendar",
@@ -3098,6 +3229,8 @@
 
   function resetAgendaForm() {
     agendaEditingId = null;
+    agendaCepData = null;
+    cancelAgendaCepLookup();
     const values = {
       agendaId: "",
       agendaName: "",
@@ -3106,12 +3239,16 @@
       agendaDate: todayISO(),
       agendaTime: defaultAgendaTime(),
       agendaDuration: "60",
-      agendaAddress: ""
+      agendaCep: "",
+      agendaAddress: "",
+      agendaNumber: ""
     };
     Object.entries(values).forEach(([id, value]) => {
       const el = document.getElementById(id);
       if (el) el.value = value;
     });
+    toggleAgendaNumber(false);
+    setAgendaCepStatus("");
     const sel = $("#agendaClientSelect");
     if (sel) sel.value = "";
     setText("agendaFormTitle", "Novo compromisso");
@@ -3122,23 +3259,58 @@
 
   function fillAgendaFormFromClient(client) {
     if (!client) return;
+    cancelAgendaCepLookup();
     const set = (id, value) => {
       const el = document.getElementById(id);
       if (el) el.value = value || "";
     };
+    const cep = formatCep(client.cep || "");
     set("agendaName", client.name);
     set("agendaPhone", client.phone);
-    set("agendaAddress", [client.address, client.number, client.neighborhood, client.city].filter(Boolean).join(", "));
+    set("agendaCep", cep);
+    set("agendaNumber", cep ? client.number || "" : "");
+    set("agendaAddress", cep
+      ? client.address || ""
+      : [client.address, client.number, client.neighborhood, client.city].filter(Boolean).join(", "));
+    agendaCepData = cep
+      ? {
+          street: client.address || "",
+          neighborhood: client.neighborhood || "",
+          city: client.city || "",
+          state: ""
+        }
+      : null;
+    toggleAgendaNumber(Boolean(cep));
+    setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
   }
 
   function editAgenda(id) {
     const item = agenda.find((entry) => entry.id === id);
     if (!item) return;
     agendaEditingId = id;
+    cancelAgendaCepLookup();
     Object.entries(AGENDA_FIELDS).forEach(([fieldId, key]) => {
       const el = document.getElementById(fieldId);
       if (el) el.value = item[key] ?? "";
     });
+    const setValue = (fieldId, value) => {
+      const el = document.getElementById(fieldId);
+      if (el) el.value = value || "";
+    };
+    const cep = formatCep(item.cep || "");
+    setValue("agendaCep", cep);
+    setValue("agendaNumber", cep ? item.number || "" : "");
+    setValue("agendaAddress", cep ? item.street || item.address || "" : item.address || "");
+    agendaCepData = cep
+      ? {
+          street: item.street || "",
+          neighborhood: item.neighborhood || "",
+          city: item.city || "",
+          state: item.state || ""
+        }
+      : null;
+    toggleAgendaNumber(Boolean(cep));
+    setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
     const idInput = $("#agendaId");
     if (idInput) idInput.value = id;
     const sel = $("#agendaClientSelect");
@@ -3166,6 +3338,17 @@
     const clientId = pick("agendaClientSelect");
     values.duration = Number(values.duration) || 60;
     values.phone = formatPhoneBR(values.phone);
+    const cep = formatCep(values.cep || "");
+    const number = String(values.number || "").trim();
+    const street = String(values.address || "").trim();
+    const cepData = cep ? agendaCepData : null;
+    values.cep = cep;
+    values.number = cep ? number : "";
+    values.address = composeAgendaAddress({ address: street, number, cep, data: cepData });
+    values.street = cep ? street : "";
+    values.neighborhood = cepData ? String(cepData.neighborhood || "").trim() : "";
+    values.city = cepData ? String(cepData.city || "").trim() : "";
+    values.state = cepData ? String(cepData.state || "").trim() : "";
     if (!values.name) {
       const input = $("#agendaName");
       if (input) {
@@ -4335,6 +4518,19 @@
       agendaClientSelect.addEventListener("change", () => {
         const client = clientes.find((c) => c.id === agendaClientSelect.value);
         if (client) fillAgendaFormFromClient(client);
+      });
+    }
+    const agendaCep = $("#agendaCep");
+    if (agendaCep) {
+      agendaCep.addEventListener("input", () => {
+        const formatted = formatCep(agendaCep.value);
+        if (agendaCep.value !== formatted) agendaCep.value = formatted;
+        scheduleAgendaCepLookup(formatted);
+      });
+      agendaCep.addEventListener("change", () => {
+        const formatted = formatCep(agendaCep.value);
+        agendaCep.value = formatted;
+        scheduleAgendaCepLookup(formatted);
       });
     }
     const agendaNotifyBtn = $("#agendaNotifyBtn");
