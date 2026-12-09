@@ -21,7 +21,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço.
 - **Lembretes** no horário e cerca de 10 minutos antes, usando a API de notificações do navegador quando permitida.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
-- **Envio do PDF do laudo pelo WhatsApp** pela folha de compartilhamento do celular, sem texto automático e sem WhatsApp Web.
+- **Envio do PDF do laudo pelo WhatsApp**: o app baixa o PDF e abre a conversa do telefone informado, sem texto automático e sem WhatsApp Web.
 - Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
 - Campo de número da residência e CPF/CNPJ com máscara automática.
 - Campo de **identificação do imóvel / matrícula**, impresso no laudo.
@@ -29,7 +29,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - Três fotos: **Antes**, **Depois** e **Local do reparo** (aceita HEIC do celular).
 - **Assinatura desenhada com o dedo ou o mouse**, salva no aparelho e aplicada em todos os laudos e recibos.
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
-- PDF gerado no próprio navegador, sem servidor, e compartilhado pela **folha de compartilhamento do celular** (WhatsApp, e-mail etc.).
+- PDF gerado no próprio navegador, sem servidor. No laudo, o PDF é baixado e o WhatsApp abre na conversa do cliente; no recibo, abre a **folha de compartilhamento do celular** (WhatsApp, e-mail etc.).
 - Ao concluir um laudo, o app oferece criar o **recibo do pagamento** com os mesmos dados.
 - Layout claro premium, responsivo e pensado para uso em campo.
 - Instalável na tela inicial do Android e do iPhone.
@@ -75,7 +75,9 @@ Os lembretes usam a API de notificações e o service worker. No iPhone, as noti
 
 ### Compartilhar o PDF no WhatsApp
 
-No passo **Revisar** do laudo, toque em **Compartilhar**. O PDF é gerado e a folha de compartilhamento do celular abre com o arquivo; escolha o **WhatsApp** e o contato do cliente. O app não envia texto automático junto do PDF e não abre o WhatsApp Web. Quando o telefone está preenchido, o aviso mostra o número que deve ser escolhido na lista de contatos.
+No passo **Revisar** do laudo, toque em **Compartilhar**. O PDF é baixado no aparelho e o WhatsApp abre direto na conversa do telefone informado no laudo. No WhatsApp, toque em **Anexar > Documento** e escolha o PDF baixado. O app não envia texto automático e não abre o WhatsApp Web.
+
+O arquivo é anexado manualmente porque o WhatsApp não permite que um site envie um arquivo para um número específico; a conversa, porém, já abre no contato certo.
 
 ### Clientes
 
@@ -199,7 +201,8 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
-- Ao tocar em **Compartilhar**, o PDF é gerado e abre a folha de compartilhamento do celular com o arquivo (WhatsApp, e-mail etc.), sem texto automático e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado para o aparelho.
+- No **laudo**, ao tocar em **Compartilhar**, o PDF é baixado e o WhatsApp abre na conversa do telefone do cliente; o arquivo é anexado em **Anexar > Documento**. Se o telefone não estiver preenchido, o PDF é apenas baixado e o app pede o número.
+- No **recibo**, ao tocar em **Compartilhar**, o PDF abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem texto automático e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---

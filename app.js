@@ -180,6 +180,7 @@
   let preparedLaudo = null;
   let prepareLaudoTimer = null;
   let prepareLaudoToken = 0;
+  let pendingLaudoAttachment = false;
   let billTarget = null;
   let billBusy = false;
   let billObjectUrl = "";
@@ -3036,6 +3037,7 @@
       .filter((item) => !agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
     setText("homeAgendaCount", String(upcoming.length));
+    setText("statAgenda", String(upcoming.length));
     box.innerHTML = upcoming.length
       ? upcoming.slice(0, 3).map((item) => agendaCardHTML(item, { compact: true })).join("")
       : emptyStateHTML({
@@ -3351,6 +3353,7 @@
     if (changed) {
       persistAgenda();
       if (body.classList.contains("view-agenda")) renderAgenda();
+      else if (body.classList.contains("view-home")) renderHomeAgenda();
     }
   }
 
@@ -4128,30 +4131,63 @@
     }
   }
 
-  function showLaudoShareResult(result, overflowing) {
-    if (overflowing) {
-      showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-    } else if (result === "shared") {
-      showToast("PDF pronto para compartilhar!");
-    } else if (result === "downloaded") {
-      showToast("PDF baixado no aparelho.");
+  function laudoWhatsAppChatUrl() {
+    let digits = String(state.clientPhone || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    if (digits.length < 12) return "";
+    return `whatsapp://send?phone=${encodeURIComponent(digits)}`;
+  }
+
+  function whatsAppAppAvailable() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  }
+
+  function downloadLaudoPdf(pdf, filename) {
+    saveBlobFile(pdf.output("blob"), filename);
+  }
+
+  function sendLaudoPdfToWhatsApp(pdf, filename, overflowing) {
+    downloadLaudoPdf(pdf, filename);
+    const url = laudoWhatsAppChatUrl();
+    const direct = !!url && whatsAppAppAvailable();
+    if (!direct) {
+      showToast(
+        url
+          ? "PDF baixado no aparelho."
+          : "PDF baixado. Informe o telefone do cliente para abrir a conversa no WhatsApp.",
+        url ? "" : "error"
+      );
+      return Promise.resolve("downloaded");
     }
+    pendingLaudoAttachment = true;
+    showToast(
+      overflowing
+        ? "PDF baixado. O conteúdo pode ter sido reduzido. Anexe no WhatsApp em Anexar > Documento."
+        : "PDF baixado. Anexe no WhatsApp em Anexar > Documento.",
+      overflowing ? "error" : ""
+    );
+    // Keep this inside the click gesture so Android and iOS allow the
+    // whatsapp:// deep link. The download above is already queued.
+    location.href = url;
+    return Promise.resolve("whatsapp");
   }
 
   function offerLaudoShare(pdf, filename, overflowing) {
     const phone = formatPhoneBR(state.clientPhone);
+    const direct = !!laudoWhatsAppChatUrl() && whatsAppAppAvailable();
     askConfirm({
       title: "PDF pronto",
       text: overflowing
-        ? "O conteúdo ficou longo e pode ter sido reduzido. Toque em Compartilhar e escolha o WhatsApp para enviar o PDF."
-        : phone
-          ? `Toque em Compartilhar, escolha o WhatsApp e o contato ${phone} para enviar o PDF.`
-          : "Toque em Compartilhar e escolha o WhatsApp para enviar o PDF.",
-      okLabel: "Compartilhar"
+        ? `O conteúdo ficou longo e pode ter sido reduzido. ${direct ? `O PDF será baixado e o WhatsApp abrirá na conversa ${phone}. Anexe em Anexar > Documento.` : "O PDF será baixado no aparelho."}`
+        : direct
+          ? `O PDF será baixado e o WhatsApp abrirá na conversa ${phone}. Anexe o PDF em Anexar > Documento.`
+          : "O PDF será baixado no aparelho.",
+      okLabel: direct ? "Abrir WhatsApp" : "Baixar PDF"
     }, async () => {
-      const result = await sharePdf(pdf, filename, "");
-      showLaudoShareResult(result, overflowing);
-      if (result !== "cancelled") offerReciboAfterLaudo();
+      const result = await sendLaudoPdfToWhatsApp(pdf, filename, overflowing);
+      if (result === "downloaded") offerReciboAfterLaudo();
     });
   }
 
@@ -4166,17 +4202,16 @@
         ? preparedLaudo
         : null;
 
-    // Fast path: the PDF was already prepared on the review step. Sharing now
-    // keeps the browser's user activation, so Android opens the share sheet.
+    // Fast path: the PDF was already prepared on the review step. Downloading
+    // now keeps the browser's user activation for the WhatsApp deep link.
     if (prepared) {
       preparedLaudo = null;
-      const sharePromise = sharePdf(prepared.pdf, prepared.filename, "");
+      const sharePromise = sendLaudoPdfToWhatsApp(prepared.pdf, prepared.filename, prepared.overflowing);
       const savePromise = saveLaudo({ silent: true });
       const result = await sharePromise;
       const saved = await savePromise;
       buttons.forEach((b) => { if (b) b.disabled = false; });
-      showLaudoShareResult(result, prepared.overflowing);
-      if (result !== "cancelled" && saved) offerReciboAfterLaudo();
+      if (result === "downloaded" && saved) offerReciboAfterLaudo();
       return;
     }
 
@@ -4781,6 +4816,11 @@
         fitPreview();
         updateAgendaNotifyStatus();
         checkAgendaReminders();
+        if (pendingLaudoAttachment) {
+          pendingLaudoAttachment = false;
+          showToast("Anexe o PDF no WhatsApp em Anexar > Documento.");
+          setTimeout(() => offerReciboAfterLaudo(), 1400);
+        }
       }
     });
 
