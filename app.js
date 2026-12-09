@@ -162,6 +162,7 @@
   let agendaCepTimer = null;
   let agendaCepController = null;
   let agendaCepData = null;
+  let agendaCepDataCep = "";
   let agendaNotifyTimer = null;
   let currentLaudoId = null;
   let currentReciboId = null;
@@ -3067,6 +3068,7 @@
         return;
       }
       writeCepCache(cep, data);
+      agendaCepDataCep = cep;
       applyAgendaCepData(data);
       if (data.street) {
         setAgendaCepStatus("Endereço preenchido. Informe apenas o número.", "success");
@@ -3098,6 +3100,7 @@
           });
         }
         agendaCepData = null;
+        agendaCepDataCep = "";
         toggleAgendaNumber(false);
       }
       return;
@@ -3110,6 +3113,7 @@
 
     const cached = readCepCache(cep);
     if (cached) {
+      agendaCepDataCep = cep;
       applyAgendaCepData(cached);
       setAgendaCepStatus("Endereço preenchido. Informe apenas o número.", "success");
       return;
@@ -3230,6 +3234,7 @@
   function resetAgendaForm() {
     agendaEditingId = null;
     agendaCepData = null;
+    agendaCepDataCep = "";
     cancelAgendaCepLookup();
     const values = {
       agendaId: "",
@@ -3280,6 +3285,7 @@
           state: ""
         }
       : null;
+    agendaCepDataCep = cep;
     toggleAgendaNumber(Boolean(cep));
     setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
   }
@@ -3309,6 +3315,7 @@
           state: item.state || ""
         }
       : null;
+    agendaCepDataCep = cep;
     toggleAgendaNumber(Boolean(cep));
     setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
     const idInput = $("#agendaId");
@@ -3341,7 +3348,7 @@
     const cep = formatCep(values.cep || "");
     const number = String(values.number || "").trim();
     const street = String(values.address || "").trim();
-    const cepData = cep ? agendaCepData : null;
+    const cepData = cep && cep === agendaCepDataCep ? agendaCepData : null;
     values.cep = cep;
     values.number = cep ? number : "";
     values.address = composeAgendaAddress({ address: street, number, cep, data: cepData });
