@@ -2,7 +2,7 @@
 
 Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
 
-O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos são emitidos em um formulário único, no mesmo padrão A4.
+O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço.
 
 ---
 
@@ -17,6 +17,11 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 - **Consulta de CNPJ** pela BrasilAPI: ao digitar o CNPJ, razão social, endereço, CEP, telefone e e-mail são preenchidos automaticamente.
 - **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
+- **Leitura de conta de água por foto**: envia a imagem para o OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão.
+- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço.
+- **Lembretes** no horário e cerca de 10 minutos antes, usando a API de notificações do navegador quando permitida.
+- Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
+- Botão para **abrir o WhatsApp direto no aplicativo** com mensagem pronta para o telefone informado no laudo (sem WhatsApp Web).
 - Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
 - Campo de número da residência e CPF/CNPJ com máscara automática.
 - Campo de **identificação do imóvel / matrícula**, impresso no laudo.
@@ -47,6 +52,30 @@ O app abre em um **painel em blocos**, com laudos, recibos, clientes e a assinat
 3. CPF/CNPJ, CEP e telefone do pagador podem ser preenchidos na mão ou consultados automaticamente. O app valida o CPF/CNPJ antes de salvar.
 4. Preencha o valor, o serviço, a descrição e a forma de pagamento.
 5. Confira a prévia A4 e toque em **Compartilhar**. O recibo também fica salvo em **Recibos**.
+
+### Conta de água por foto
+
+1. No laudo (etapa **Cliente**) ou no recibo, toque em **Ler conta de água**.
+2. Escolha ou tire uma foto da conta inteira, com nome e endereço legíveis.
+3. O app lê a imagem no próprio aparelho e preenche os campos que encontrar.
+4. Confira e corrija os dados na janela de revisão e toque em **Usar estes dados**.
+5. Se o leitor não conseguir ler a foto, os campos continuam disponíveis para preencher na mão.
+
+A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idioma português). Depois disso, o navegador guarda os arquivos em cache. Nenhuma foto é enviada para servidor.
+
+### Agenda e lembretes
+
+1. Abra **Agenda** na barra inferior ou no bloco do painel.
+2. Informe cliente, telefone, serviço, data, horário, duração e o endereço do atendimento.
+3. Toque em **Salvar compromisso**.
+4. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
+5. Toque em **Ativar lembretes** e permita notificações. O app avisa 10 minutos antes e na hora.
+
+Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
+
+### Mensagem no WhatsApp
+
+No passo **Revisar** do laudo, o cartão **Enviar mensagem ao cliente** monta uma mensagem com o nome, número do laudo, serviço e data. O botão usa o endereço `whatsapp://` para abrir o aplicativo instalado no celular, sem passar pelo WhatsApp Web. O PDF continua sendo compartilhado pela folha de compartilhamento do sistema.
 
 ### Clientes
 
@@ -132,7 +161,8 @@ laudo-gservicos/
 └─ vendor/
    ├─ html2canvas.min.js   # captura da folha
    ├─ jspdf.umd.min.js     # montagem do PDF
-   └─ heic2any.min.js      # conversão de fotos HEIC do celular
+   ├─ heic2any.min.js      # conversão de fotos HEIC do celular
+   └─ tesseract/           # OCR local da conta de água + idioma português
 ```
 
 ---
@@ -170,6 +200,7 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
 - Ao tocar em **Compartilhar**, o PDF é gerado e abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem número fixo e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado para o aparelho.
+- O botão **Abrir WhatsApp** do laudo é separado do compartilhamento do PDF: ele monta a mensagem e abre o aplicativo no telefone do cliente, sem passar pelo WhatsApp Web.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---
@@ -181,6 +212,8 @@ Tudo fica apenas no navegador do próprio dispositivo:
 - **Laudos salvos** (dados e miniatura): `localStorage`, chave `glaudos.laudos.v1`.
 - **Recibos salvos**: `localStorage`, chave `glaudos.recibos.v1`.
 - **Clientes salvos**: `localStorage`, chave `glaudos.clientes.v1`.
+- **Agenda**: `localStorage`, chave `glaudos.agenda.v1`.
+- **Preferência de notificações**: `localStorage`, chave `glaudos.notify.pref.v1`.
 - **Dados da empresa**: `localStorage`, chave `glaudos.company.v1`.
 - **Fotos de cada laudo** e **assinatura**: `IndexedDB` (banco `glaudos-db`).
 - **Rascunho em edição**: `localStorage` + `IndexedDB`.
@@ -188,6 +221,8 @@ Tudo fica apenas no navegador do próprio dispositivo:
 Ao excluir um laudo, as fotos dele também são removidas. Laudos e recibos compartilham o mesmo contador de documentos. Limpar os dados do navegador apaga tudo, então mantenha os PDFs já baixados.
 
 As consultas externas são apenas de CEP e CNPJ. Ao completar os 8 números do CEP, apenas o CEP é enviado ao **ViaCEP** (e, se necessário, à **BrasilAPI**). Ao digitar um CNPJ completo, apenas o CNPJ é enviado à **BrasilAPI** para retornar os dados públicos da empresa. Nenhum outro dado do laudo é enviado. Os resultados ficam em cache no aparelho para as próximas buscas.
+
+A leitura da conta de água acontece inteiramente no navegador: a foto é processada em memória e o OCR usa os arquivos locais de `vendor/tesseract/`. A imagem não é enviada para nenhum servidor.
 
 ---
 

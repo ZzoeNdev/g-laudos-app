@@ -52,6 +52,9 @@
     <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="1.5"/><path d="M8 6h2M14 6h2M8 10h2M14 10h2M8 14h2M14 14h2M9 22v-4h6v4"/></symbol>
     <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
     <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m11 12 9-9"/><path d="m17 3 4 4"/><path d="m14 6 4 4"/></symbol>
+    <symbol id="i-navigation" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8-8-2z"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15"/><path d="M15 6v15"/></symbol>
   </svg>
 
   <div class="page-glow" aria-hidden="true"></div>
@@ -70,6 +73,7 @@
         <button type="button" class="nav-link" data-nav="home"><svg class="icon"><use href="#i-home"/></svg><span>Início</span></button>
         <button type="button" class="nav-link" data-nav="laudos"><svg class="icon"><use href="#i-file"/></svg><span>Laudos</span></button>
         <button type="button" class="nav-link" data-nav="recibos"><svg class="icon"><use href="#i-receipt"/></svg><span>Recibos</span></button>
+        <button type="button" class="nav-link" data-nav="agenda"><svg class="icon"><use href="#i-calendar"/></svg><span>Agenda</span></button>
         <button type="button" class="nav-link" data-nav="clientes"><svg class="icon"><use href="#i-users"/></svg><span>Clientes</span></button>
       </nav>
 
@@ -140,6 +144,22 @@
       </div>
 
       <div class="block-grid">
+        <section class="block-card agenda-block">
+          <header class="block-head">
+            <span class="block-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
+            <div class="block-title">
+              <h2>Agenda</h2>
+              <p>Compromissos e lembretes</p>
+            </div>
+            <span class="block-count" id="homeAgendaCount">0</span>
+          </header>
+          <div class="record-list" id="homeAgenda"></div>
+          <footer class="block-foot">
+            <button type="button" class="link-btn" data-nav="agenda">Ver agenda <svg class="icon"><use href="#i-arrow-right"/></svg></button>
+            <button type="button" class="link-btn accent" id="homeNewAgenda"><svg class="icon"><use href="#i-plus"/></svg> Novo compromisso</button>
+          </footer>
+        </section>
+
         <section class="block-card">
           <header class="block-head">
             <span class="block-icon tone-blue"><svg class="icon"><use href="#i-file"/></svg></span>
@@ -245,7 +265,7 @@
     <section class="view" id="view-clientes" data-view="clientes" hidden>
       <div class="page-head">
         <div>
-          <span class="page-eyebrow">Agenda</span>
+          <span class="page-eyebrow">Cadastro</span>
           <h1>Clientes</h1>
           <p>Clientes salvos automaticamente a cada laudo.</p>
         </div>
@@ -262,6 +282,95 @@
         <span class="toolbar-count" id="clientesCount"></span>
       </div>
       <div class="record-grid" id="clientesList"></div>
+    </section>
+
+    <!-- ================= AGENDA ================= -->
+    <section class="view" id="view-agenda" data-view="agenda" hidden>
+      <div class="page-head">
+        <div>
+          <span class="page-eyebrow">Compromissos</span>
+          <h1>Agenda</h1>
+          <p>Salve o cliente, o horário e vá direto pelo Waze.</p>
+        </div>
+        <button type="button" class="btn btn-ghost" id="agendaNewBtn">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          <span>Novo compromisso</span>
+        </button>
+      </div>
+
+      <div class="agenda-tools">
+        <div class="agenda-tools-text">
+          <strong><svg class="icon"><use href="#i-bell"/></svg> Lembretes</strong>
+          <p id="agendaNotifyStatus">Ative para avisar 10 minutos antes e na hora.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" id="agendaNotifyBtn">Ativar lembretes</button>
+      </div>
+
+      <section class="card agenda-form-card">
+        <header class="card-head">
+          <span class="card-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
+          <div>
+            <h2 id="agendaFormTitle">Novo compromisso</h2>
+            <p>Cliente, data, horário e endereço</p>
+          </div>
+        </header>
+        <form id="agendaForm" class="card-body" novalidate>
+          <input type="hidden" id="agendaId" />
+          <div class="grid-2">
+            <div class="field span-2">
+              <label for="agendaClientSelect">Cliente já salvo</label>
+              <select id="agendaClientSelect">
+                <option value="">Novo cliente</option>
+              </select>
+            </div>
+            <div class="field span-2">
+              <label for="agendaName">Nome do cliente <span class="req">*</span></label>
+              <input id="agendaName" type="text" maxlength="80" placeholder="Ex.: Maria Oliveira" autocomplete="name" />
+            </div>
+            <div class="field">
+              <label for="agendaPhone">WhatsApp / telefone</label>
+              <input id="agendaPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
+            </div>
+            <div class="field">
+              <label for="agendaService">Serviço / observação</label>
+              <input id="agendaService" type="text" maxlength="80" placeholder="Ex.: Caça vazamento" />
+            </div>
+            <div class="field">
+              <label for="agendaDate">Data <span class="req">*</span></label>
+              <input id="agendaDate" type="date" />
+            </div>
+            <div class="field">
+              <label for="agendaTime">Horário <span class="req">*</span></label>
+              <input id="agendaTime" type="time" />
+            </div>
+            <div class="field">
+              <label for="agendaDuration">Duração</label>
+              <select id="agendaDuration">
+                <option value="30">30 minutos</option>
+                <option value="60" selected>1 hora</option>
+                <option value="90">1 hora e 30</option>
+                <option value="120">2 horas</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="agendaAddress">Endereço para o Waze</label>
+              <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
+            </div>
+          </div>
+          <div class="agenda-form-actions">
+            <button type="button" class="btn btn-ghost" id="agendaCancelEdit" hidden>Cancelar edição</button>
+            <button type="submit" class="btn btn-primary" id="agendaSave">
+              <svg class="icon"><use href="#i-check"/></svg>
+              <span>Salvar compromisso</span>
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <div class="toolbar agenda-list-head">
+        <span class="toolbar-count" id="agendaCount"></span>
+      </div>
+      <div class="record-grid" id="agendaList"></div>
     </section>
 
     <!-- ================= RECIBOS ================= -->
@@ -319,6 +428,14 @@
                 <span class="summary-meta" id="receiptPayerSummaryDoc"></span>
                 <span class="summary-meta" id="receiptPayerSummaryAddress"></span>
                 <button type="button" class="link-btn" id="receiptEditPayer">Editar dados</button>
+              </div>
+
+              <div class="scan-bill-row">
+                <button type="button" class="btn btn-ghost btn-sm" data-scan-bill="recibo">
+                  <svg class="icon"><use href="#i-camera"/></svg>
+                  <span>Ler conta de água</span>
+                </button>
+                <span class="scan-bill-hint">Preenche pagador, CPF/CNPJ, endereço e telefone pela foto.</span>
               </div>
 
               <div class="grid-2">
@@ -536,6 +653,13 @@
                     <option value="">Novo cliente</option>
                   </select>
                 </div>
+                <div class="scan-bill-row">
+                  <button type="button" class="btn btn-ghost btn-sm" data-scan-bill="laudo">
+                    <svg class="icon"><use href="#i-camera"/></svg>
+                    <span>Ler conta de água</span>
+                  </button>
+                  <span class="scan-bill-hint">Preenche nome, endereço, telefone e matrícula pela foto.</span>
+                </div>
                 <div class="grid-2" id="laudoClientFields">
                   <div class="field span-2">
                     <label for="clientName">Nome do cliente <span class="req">*</span></label>
@@ -740,6 +864,18 @@
 
                 <div class="review-box" id="reviewBox"></div>
 
+                <div class="send-message-card" id="laudoSendCard">
+                  <span class="send-message-icon"><svg class="icon"><use href="#i-whatsapp"/></svg></span>
+                  <div class="send-message-text">
+                    <strong>Enviar mensagem ao cliente</strong>
+                    <span id="laudoSendHint">O telefone informado no laudo será usado.</span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="laudoWhatsAppBtn">
+                    <svg class="icon"><use href="#i-whatsapp"/></svg>
+                    <span>Abrir WhatsApp</span>
+                  </button>
+                </div>
+
                 <div class="fixed-note">
                   <svg class="icon"><use href="#i-shield"/></svg>
                   <span>Garantia de 90 dias para o serviço executado.</span>
@@ -915,7 +1051,7 @@
     <button type="button" data-nav="home"><svg class="icon"><use href="#i-home"/></svg><span>Início</span></button>
     <button type="button" data-nav="laudos"><svg class="icon"><use href="#i-file"/></svg><span>Laudos</span></button>
     <button type="button" class="bottom-new" id="bottomNewBtn" aria-label="Criar laudo ou recibo" aria-haspopup="dialog"><span class="bottom-new-inner"><svg class="icon"><use href="#i-plus"/></svg></span><span>Novo</span></button>
-    <button type="button" data-nav="recibos"><svg class="icon"><use href="#i-receipt"/></svg><span>Recibos</span></button>
+    <button type="button" data-nav="agenda"><svg class="icon"><use href="#i-calendar"/></svg><span>Agenda</span></button>
     <button type="button" data-nav="clientes"><svg class="icon"><use href="#i-users"/></svg><span>Clientes</span></button>
   </nav>
 
@@ -1162,6 +1298,87 @@
       </div>
     </form>
   </dialog>
+
+  <dialog class="modal" id="billDialog">
+    <div class="modal-card bill-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-camera"/></svg></div>
+        <div>
+          <h3>Ler conta de água</h3>
+          <p>Fotografe a conta inteira, com nome e endereço legíveis.</p>
+        </div>
+        <button type="button" class="btn-icon" id="billDialogClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="bill-scan-grid">
+          <div class="bill-preview-wrap">
+            <img id="billPreview" alt="Conta de água escolhida" hidden />
+            <div class="bill-preview-empty" id="billPreviewEmpty">
+              <svg class="icon"><use href="#i-camera"/></svg>
+              <strong>Nenhuma foto ainda</strong>
+              <span>Escolha uma foto da conta para ler os dados.</span>
+            </div>
+          </div>
+          <div class="bill-side">
+            <div class="bill-status" id="billStatus" role="status" aria-live="polite">Escolha uma foto da conta de água.</div>
+            <button type="button" class="btn btn-ghost btn-sm" id="billRetake">
+              <svg class="icon"><use href="#i-camera"/></svg>
+              <span>Escolher outra foto</span>
+            </button>
+            <p class="field-hint">A leitura automática precisa de internet na primeira vez. Confira e corrija os campos antes de usar.</p>
+          </div>
+        </div>
+
+        <div class="bill-fields grid-2">
+          <div class="field span-2">
+            <label for="billName">Nome do cliente</label>
+            <input id="billName" type="text" maxlength="80" placeholder="Nome que aparece na conta" />
+          </div>
+          <div class="field">
+            <label for="billDoc">CPF ou CNPJ</label>
+            <input id="billDoc" type="text" inputmode="numeric" maxlength="22" placeholder="000.000.000-00" />
+          </div>
+          <div class="field">
+            <label for="billPhone">Telefone / WhatsApp</label>
+            <input id="billPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" />
+          </div>
+          <div class="field">
+            <label for="billCep">CEP</label>
+            <input id="billCep" type="text" inputmode="numeric" maxlength="12" placeholder="00000-000" />
+          </div>
+          <div class="field">
+            <label for="billProperty">Matrícula / identificação</label>
+            <input id="billProperty" type="text" maxlength="60" placeholder="Matrícula ou instalação" />
+          </div>
+          <div class="field span-2">
+            <label for="billAddress">Endereço</label>
+            <input id="billAddress" type="text" maxlength="120" placeholder="Rua, avenida..." />
+          </div>
+          <div class="field">
+            <label for="billNumber">Número</label>
+            <input id="billNumber" type="text" maxlength="12" placeholder="123" />
+          </div>
+          <div class="field">
+            <label for="billNeighborhood">Bairro</label>
+            <input id="billNeighborhood" type="text" maxlength="60" placeholder="Centro" />
+          </div>
+          <div class="field span-2">
+            <label for="billCity">Cidade / UF</label>
+            <input id="billCity" type="text" maxlength="60" placeholder="Araraquara-SP" />
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="billCancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="billApply">
+          <svg class="icon"><use href="#i-check"/></svg>
+          <span>Usar estes dados</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <input type="file" id="billFileInput" accept="image/*" hidden />
 
   <div class="busy-overlay" id="busyOverlay" hidden>
     <div class="busy-card">

@@ -3217,3 +3217,301 @@ select:focus {
   body.view-recibo .app-main { padding-bottom: 24px; }
   .home-foot { padding-bottom: 4px; }
 }
+
+/* ============================================================
+   Agenda, lembretes e leitura de conta de água
+   ============================================================ */
+
+.agenda-tools {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #cfe4f5;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f4faff, #eef8fd);
+}
+.agenda-tools-text { flex: 1; min-width: 0; }
+.agenda-tools-text strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 750;
+  color: #042c3d;
+}
+.agenda-tools-text strong .icon { width: 16px; height: 16px; color: #087da5; }
+.agenda-tools-text p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.45; color: #5d7f90; }
+.agenda-tools .btn { flex: none; }
+
+.agenda-form-card { margin-bottom: 18px; }
+.agenda-form-card .card-body { display: flex; flex-direction: column; gap: 0; }
+.agenda-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.agenda-list-head { margin-bottom: 4px; }
+.agenda-group + .agenda-group { margin-top: 20px; }
+.agenda-group-title {
+  margin: 0 0 9px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+
+.agenda-card {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) auto;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  border: 1px solid #dcebf3;
+  border-radius: 18px;
+  background: #fbfdff;
+  overflow: hidden;
+  transition: border-color 0.16s, box-shadow 0.16s, opacity 0.16s;
+}
+.agenda-card:hover { border-color: #c9e3ef; box-shadow: 0 10px 24px rgba(4, 62, 84, 0.07); }
+.agenda-card.is-past { opacity: 0.62; }
+.agenda-card.is-past:hover { opacity: 0.82; }
+.agenda-time-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 14px 6px;
+  background: linear-gradient(180deg, #eef9fe, #f7fcff);
+  border-right: 1px solid #e2eff6;
+  text-align: center;
+}
+.agenda-time-block strong { font-size: 17px; font-weight: 800; letter-spacing: -0.03em; color: #03678a; }
+.agenda-time-block span { font-size: 9.5px; font-weight: 750; letter-spacing: 0.06em; text-transform: uppercase; color: #7b96a3; }
+.agenda-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 13px 14px;
+}
+.agenda-card-kicker {
+  font-size: 9.5px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #087da5;
+}
+.agenda-card-name {
+  font-size: 14.5px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  color: #0d2d3a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agenda-card-meta { font-size: 11.5px; line-height: 1.4; color: #5d7f90; }
+.agenda-card-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #7b96a3;
+}
+.agenda-card-address .icon { width: 13px; height: 13px; margin-top: 1px; }
+.agenda-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 10px 10px 0;
+  max-width: 250px;
+}
+.agenda-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid #dcebf3;
+  border-radius: 9px;
+  background: #f4fafd;
+  color: #4c7183;
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+.agenda-action:hover { background: #e8f6fc; border-color: #b9dbe9; color: #03678a; }
+.agenda-action .icon { width: 14px; height: 14px; }
+.agenda-action.primary { background: #087da5; border-color: #087da5; color: #fff; }
+.agenda-action.primary:hover { background: #03678a; border-color: #03678a; }
+.agenda-action.whats { color: #0b8a61; }
+.agenda-action.whats:hover { background: #eafaf2; border-color: #bfe9d8; color: #08734f; }
+.agenda-action.danger:hover { background: #fff0f2; border-color: #f3ced4; color: #c23b55; }
+
+.agenda-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid #e2eff6;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+.agenda-row.is-past { opacity: 0.62; }
+.agenda-row-time {
+  flex: none;
+  min-width: 42px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #03678a;
+}
+.agenda-row-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.agenda-row-body strong { font-size: 12.5px; color: #0d2d3a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-row-body span { font-size: 10.5px; color: #6b8797; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-row-go {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #eaf7fd;
+  color: #087da5;
+}
+.agenda-row-go:hover { background: #dcf1fa; }
+.agenda-row-go .icon { width: 16px; height: 16px; }
+
+/* Enviar mensagem no laudo */
+.send-message-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid #cdeee1;
+  border-radius: 14px;
+  background: #f2fdf8;
+}
+.send-message-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 11px;
+  background: #dcf7eb;
+  color: #0b8a61;
+}
+.send-message-icon .icon { width: 18px; height: 18px; }
+.send-message-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.send-message-text strong { font-size: 13px; color: #0b4b3b; }
+.send-message-text span { font-size: 11px; line-height: 1.4; color: #5d7f90; }
+.send-message-card .btn { flex: none; }
+
+/* Leitura da conta de água */
+.scan-bill-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 9px 11px;
+  border: 1px dashed #b9dbe9;
+  border-radius: 12px;
+  background: #f7fcff;
+}
+.scan-bill-row .btn { flex: none; }
+.scan-bill-hint { font-size: 10.5px; line-height: 1.45; color: #6b8797; }
+
+.bill-modal { width: min(700px, calc(100vw - 28px)); max-height: 90vh; overflow: auto; }
+.bill-scan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 14px;
+  align-items: start;
+}
+.bill-preview-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+  max-height: 280px;
+  overflow: hidden;
+  border: 1px solid #dcebf3;
+  border-radius: 14px;
+  background: #f4fafd;
+}
+.bill-preview-wrap img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 280px;
+  object-fit: contain;
+  background: #fff;
+}
+.bill-preview-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 20px;
+  text-align: center;
+  color: #7b96a3;
+}
+.bill-preview-empty .icon { width: 30px; height: 30px; color: #9fc6d7; }
+.bill-preview-empty strong { font-size: 12.5px; color: #4c7183; }
+.bill-preview-empty span { font-size: 11px; line-height: 1.45; max-width: 210px; }
+.bill-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bill-side .field-hint { margin: 0; }
+.bill-status {
+  min-height: 34px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #5d7f90;
+}
+.bill-status.is-ok { color: #0b7a5c; font-weight: 650; }
+.bill-status.is-error { color: #c23b55; font-weight: 650; }
+.bill-fields { margin-top: 16px; }
+.bill-fields .field { min-width: 0; }
+
+@media (max-width: 720px) {
+  .agenda-tools { flex-direction: column; align-items: stretch; gap: 10px; }
+  .agenda-tools .btn { align-self: flex-start; }
+  .agenda-card { grid-template-columns: 68px minmax(0, 1fr); }
+  .agenda-card-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    max-width: none;
+    padding: 0 10px 10px;
+  }
+  .agenda-action span { display: inline; }
+  .bill-scan-grid { grid-template-columns: 1fr; }
+  .bill-preview-wrap { max-height: 220px; }
+  .bill-preview-wrap img { max-height: 220px; }
+  .send-message-card { flex-wrap: wrap; }
+  .send-message-text { flex-basis: calc(100% - 50px); }
+  .send-message-card .btn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 480px) {
+  .scan-bill-row { flex-direction: column; align-items: flex-start; gap: 5px; }
+  .agenda-action { font-size: 10px; padding: 5px 8px; }
+  .agenda-time-block strong { font-size: 15px; }
+  .agenda-card-actions { gap: 3px; }
+}
+
+/* Keep long draft metadata inside the banner on narrow phones */
+.draft-info > div { min-width: 0; flex: 1; }

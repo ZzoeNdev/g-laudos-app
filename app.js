@@ -16,6 +16,8 @@
   const SIGNATURE_KEY = "glaudos.signature.v1";
   const COMPANY_KEY = "glaudos.company.v1";
   const CNPJ_CACHE_KEY = "glaudos.cnpj.cache.v1";
+  const AGENDA_KEY = "glaudos.agenda.v1";
+  const NOTIFY_PREF_KEY = "glaudos.notify.pref.v1";
 
   const DEFAULT_COMPANY = {
     name: "G SERVIÇO E CAÇA VAZAMENTOS",
@@ -38,7 +40,7 @@
   const PDF_H = 842.25;
 
   const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
-  const VIEWS = ["home", "laudos", "recibos", "clientes", "novo", "recibo"];
+  const VIEWS = ["home", "laudos", "recibos", "agenda", "clientes", "novo", "recibo"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -64,6 +66,8 @@
     docChoiceDialog: $("#docChoiceDialog"),
     clientDialog: $("#clientDialog"),
     companyDialog: $("#companyDialog"),
+    billDialog: $("#billDialog"),
+    billFileInput: $("#billFileInput"),
     installBtn: $("#installBtn"),
     closePreviewBtn: $("#closePreviewBtn"),
     wizardBack: $("#wizardBack"),
@@ -152,6 +156,9 @@
   let laudos = [];
   let recibos = [];
   let clientes = [];
+  let agenda = [];
+  let agendaEditingId = null;
+  let agendaNotifyTimer = null;
   let currentLaudoId = null;
   let currentReciboId = null;
   let receipt = emptyReceipt();
@@ -172,6 +179,9 @@
   let preparedLaudo = null;
   let prepareLaudoTimer = null;
   let prepareLaudoToken = 0;
+  let billTarget = null;
+  let billBusy = false;
+  let billObjectUrl = "";
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
   /* ---------------- helpers ---------------- */
@@ -345,6 +355,10 @@
   }
   function persistClientes() {
     safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
+    if (typeof fillAgendaClientSelect === "function") fillAgendaClientSelect();
+  }
+  function persistAgenda() {
+    safeStorageSet(AGENDA_KEY, JSON.stringify(agenda));
   }
 
   /* ---------------- CEP ---------------- */
@@ -894,6 +908,7 @@
     updateCounters();
     fillSavedClientSelect();
     renderLaudoClientSummary();
+    renderLaudoSend();
     renderReview();
     requestAnimationFrame(growAllTextareas);
   }
@@ -922,6 +937,55 @@
     setText("laudoClientSummaryName", String(state.clientName || "").trim() || "—");
     setText("laudoClientSummaryDoc", [state.clientCnpj, state.clientPhone].filter(Boolean).join(" · "));
     setText("laudoClientSummaryAddress", [paperAddress(), state.clientCity].filter(Boolean).join(" · "));
+  }
+
+  function laudoWhatsAppUrl() {
+    let digits = String(state.clientPhone || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    if (digits.length < 12) return "";
+    const name = String(state.clientName || "").trim();
+    const number = String(state.laudoNumber || "").trim();
+    const service = String(state.serviceTitle || "").trim();
+    const date = formatDateBR(state.laudoDate);
+    const lines = [
+      `Olá${name ? `, ${name}` : ""}! Aqui é da G Serviço e Caça Vazamentos.`,
+      `Seu laudo${number ? ` nº ${number}` : ""} está pronto.`,
+      service ? `Serviço: ${service}.` : "",
+      date ? `Data: ${date}.` : "",
+      "Qualquer dúvida, é só responder esta mensagem."
+    ].filter(Boolean);
+    return `whatsapp://send?phone=${encodeURIComponent(digits)}&text=${encodeURIComponent(lines.join(" "))}`;
+  }
+
+  function renderLaudoSend() {
+    const button = $("#laudoWhatsAppBtn");
+    const hint = $("#laudoSendHint");
+    if (!button || !hint) return;
+    const url = laudoWhatsAppUrl();
+    button.disabled = !url;
+    if (url) {
+      hint.textContent = `Abrir conversa com ${formatPhoneBR(state.clientPhone)} no app do WhatsApp.`;
+    } else {
+      hint.textContent = "Informe o telefone do cliente no passo Cliente para enviar a mensagem.";
+    }
+  }
+
+  function openLaudoWhatsApp() {
+    const url = laudoWhatsAppUrl();
+    if (!url) {
+      showToast("Informe o telefone do cliente para enviar a mensagem.", "error");
+      setStep(0);
+      focusField("clientPhone");
+      return;
+    }
+    location.href = url;
+    setTimeout(() => {
+      if (!document.hidden) {
+        showToast("Se o WhatsApp não abriu, confira se o aplicativo está instalado neste aparelho.", "error");
+      }
+    }, 1800);
   }
 
   function updatePaymentUI(focus = false) {
@@ -1808,12 +1872,15 @@
     laudos = readJSON(LAUDOS_KEY, []);
     recibos = readJSON(RECIBOS_KEY, []);
     clientes = readJSON(CLIENTES_KEY, []);
+    agenda = readJSON(AGENDA_KEY, []);
     if (!Array.isArray(laudos)) laudos = [];
     if (!Array.isArray(recibos)) recibos = [];
     if (!Array.isArray(clientes)) clientes = [];
+    if (!Array.isArray(agenda)) agenda = [];
     laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     recibos = recibos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    agenda = agenda.filter((item) => item && item.id && item.date && item.time);
   }
 
   function loadImageFromSrc(src) {
@@ -2209,8 +2276,10 @@
           });
     }
 
+    renderHomeAgenda();
     renderDraftBanner();
     renderSignatureUI();
+    fillAgendaClientSelect();
   }
 
   function renderLaudos() {
@@ -2331,6 +2400,11 @@
     if (view === "home") renderHome();
     if (view === "laudos") renderLaudos();
     if (view === "recibos") renderRecibos();
+    if (view === "agenda") {
+      renderAgenda();
+      fillAgendaClientSelect();
+      updateAgendaNotifyStatus();
+    }
     if (view === "clientes") renderClientes();
     if (view === "novo") {
       requestAnimationFrame(() => {
@@ -2882,6 +2956,917 @@
     });
   }
 
+  /* ---------------- agenda ---------------- */
+
+  const AGENDA_FIELDS = {
+    agendaName: "name",
+    agendaPhone: "phone",
+    agendaService: "service",
+    agendaDate: "date",
+    agendaTime: "time",
+    agendaDuration: "duration",
+    agendaAddress: "address"
+  };
+
+  function pad2(value) {
+    return String(value).padStart(2, "0");
+  }
+
+  function agendaDateTime(item) {
+    if (!item || !item.date || !item.time) return null;
+    const date = new Date(`${item.date}T${item.time}:00`);
+    return Number.isNaN(date.getTime()) ? null : date;
+  }
+
+  function agendaEndDate(item) {
+    const date = agendaDateTime(item);
+    if (!date) return null;
+    return new Date(date.getTime() + (Number(item.duration) || 60) * 60000);
+  }
+
+  function agendaIsPast(item) {
+    const end = agendaEndDate(item);
+    return !end || end.getTime() < Date.now();
+  }
+
+  function agendaWhenText(item) {
+    const date = agendaDateTime(item);
+    if (!date) return item.date || "";
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const diff = Math.round((day - today) / 86400000);
+    let label;
+    if (diff === 0) label = "Hoje";
+    else if (diff === 1) label = "Amanhã";
+    else if (diff === -1) label = "Ontem";
+    else label = date.toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }).replace(".", "");
+    return `${label} · ${item.time}`;
+  }
+
+  function agendaPhoneDigits(phone) {
+    let digits = String(phone || "").replace(/\D/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
+    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
+    return digits;
+  }
+
+  function agendaWhatsAppUrl(item) {
+    const phone = agendaPhoneDigits(item.phone);
+    if (!phone) return "";
+    const when = `${formatDateBR(item.date)} às ${item.time}`;
+    const service = String(item.service || "").trim();
+    const text = [
+      `Olá, ${String(item.name || "").trim() || "tudo bem"}!`,
+      `Aqui é da G Serviço e Caça Vazamentos.`,
+      `Confirmando seu atendimento ${when}${service ? ` — ${service}` : ""}.`,
+      `Qualquer dúvida, é só responder esta mensagem.`
+    ].join(" ");
+    return `whatsapp://send?phone=${encodeURIComponent(phone)}&text=${encodeURIComponent(text)}`;
+  }
+
+  function agendaWazeUrl(item) {
+    const address = String(item.address || "").trim();
+    if (!address) return "";
+    return `https://waze.com/ul?q=${encodeURIComponent(address)}&navigate=yes`;
+  }
+
+  function agendaMapsUrl(item) {
+    const address = String(item.address || "").trim();
+    if (!address) return "";
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
+  }
+
+  function agendaCardHTML(item, { compact = false } = {}) {
+    const past = agendaIsPast(item);
+    const phone = String(item.phone || "").trim();
+    const waze = agendaWazeUrl(item);
+    const maps = agendaMapsUrl(item);
+    const whats = agendaWhatsAppUrl(item);
+    const meta = [item.service, phone].filter(Boolean).join(" · ");
+    if (compact) {
+      return `
+        <article class="agenda-row${past ? " is-past" : ""}">
+          <span class="agenda-row-time">${esc(item.time || "—")}</span>
+          <span class="agenda-row-body">
+            <strong>${esc(item.name || "Cliente")}</strong>
+            <span>${esc([agendaWhenText(item), item.service].filter(Boolean).join(" · "))}</span>
+          </span>
+          ${waze ? `<a class="agenda-row-go" href="${esc(waze)}" target="_blank" rel="noopener" aria-label="Abrir no Waze"><svg class="icon"><use href="#i-navigation"/></svg></a>` : ""}
+        </article>`;
+    }
+    return `
+      <article class="agenda-card${past ? " is-past" : ""}">
+        <div class="agenda-time-block">
+          <strong>${esc(item.time || "—")}</strong>
+          <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
+        </div>
+        <div class="agenda-card-body">
+          <span class="agenda-card-kicker">${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
+          <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
+          <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
+          ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
+        </div>
+        <div class="agenda-card-actions">
+          ${waze ? `<a class="agenda-action primary" href="${esc(waze)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-navigation"/></svg><span>Waze</span></a>` : ""}
+          ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps (alternativa)"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
+          ${whats ? `<a class="agenda-action whats" href="${esc(whats)}"><svg class="icon"><use href="#i-whatsapp"/></svg><span>WhatsApp</span></a>` : ""}
+          <button type="button" class="agenda-action" data-agenda-edit="${esc(item.id)}" aria-label="Editar compromisso"><svg class="icon"><use href="#i-pen"/></svg></button>
+          <button type="button" class="agenda-action danger" data-agenda-del="${esc(item.id)}" aria-label="Excluir compromisso"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </article>`;
+  }
+
+  function renderHomeAgenda() {
+    const box = $("#homeAgenda");
+    if (!box) return;
+    const upcoming = agenda
+      .filter((item) => !agendaIsPast(item))
+      .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
+    setText("homeAgendaCount", String(upcoming.length));
+    box.innerHTML = upcoming.length
+      ? upcoming.slice(0, 3).map((item) => agendaCardHTML(item, { compact: true })).join("")
+      : emptyStateHTML({
+          icon: "i-calendar",
+          title: "Nenhum compromisso",
+          text: "Agende um horário e receba lembrete com atalho para o Waze.",
+          action: false
+        });
+  }
+
+  function renderAgenda() {
+    const list = $("#agendaList");
+    if (!list) return;
+    const upcoming = agenda
+      .filter((item) => !agendaIsPast(item))
+      .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
+    const past = agenda
+      .filter((item) => agendaIsPast(item))
+      .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
+    setText("agendaCount", `${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} próximo${upcoming.length === 1 ? "" : "s"}`);
+    if (!agenda.length) {
+      list.innerHTML = emptyStateHTML({
+        icon: "i-calendar",
+        title: "Sua agenda está vazia",
+        text: "Salve o cliente, o horário e o endereço para ir direto pelo Waze.",
+        action: true,
+        actionLabel: "Novo compromisso",
+        actionAttr: "data-agenda-new"
+      });
+      return;
+    }
+    const parts = [];
+    if (upcoming.length) {
+      parts.push(`<div class="agenda-group"><h3 class="agenda-group-title">Próximos</h3>${upcoming.map((item) => agendaCardHTML(item)).join("")}</div>`);
+    }
+    if (past.length) {
+      parts.push(`<div class="agenda-group"><h3 class="agenda-group-title">Já passaram</h3>${past.map((item) => agendaCardHTML(item)).join("")}</div>`);
+    }
+    list.innerHTML = parts.join("");
+  }
+
+  function fillAgendaClientSelect() {
+    const sel = $("#agendaClientSelect");
+    if (!sel) return;
+    const current = sel.value;
+    sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
+    if (current && clientes.some((c) => c.id === current)) sel.value = current;
+  }
+
+  function defaultAgendaTime() {
+    const date = new Date();
+    date.setMinutes(0, 0, 0);
+    date.setHours(date.getHours() + 1);
+    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+  }
+
+  function resetAgendaForm() {
+    agendaEditingId = null;
+    const values = {
+      agendaId: "",
+      agendaName: "",
+      agendaPhone: "",
+      agendaService: "",
+      agendaDate: todayISO(),
+      agendaTime: defaultAgendaTime(),
+      agendaDuration: "60",
+      agendaAddress: ""
+    };
+    Object.entries(values).forEach(([id, value]) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value;
+    });
+    const sel = $("#agendaClientSelect");
+    if (sel) sel.value = "";
+    setText("agendaFormTitle", "Novo compromisso");
+    const cancel = $("#agendaCancelEdit");
+    if (cancel) cancel.hidden = true;
+    fillAgendaClientSelect();
+  }
+
+  function fillAgendaFormFromClient(client) {
+    if (!client) return;
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value || "";
+    };
+    set("agendaName", client.name);
+    set("agendaPhone", client.phone);
+    set("agendaAddress", [client.address, client.number, client.neighborhood, client.city].filter(Boolean).join(", "));
+  }
+
+  function editAgenda(id) {
+    const item = agenda.find((entry) => entry.id === id);
+    if (!item) return;
+    agendaEditingId = id;
+    Object.entries(AGENDA_FIELDS).forEach(([fieldId, key]) => {
+      const el = document.getElementById(fieldId);
+      if (el) el.value = item[key] ?? "";
+    });
+    const idInput = $("#agendaId");
+    if (idInput) idInput.value = id;
+    const sel = $("#agendaClientSelect");
+    if (sel) sel.value = item.clientId || "";
+    setText("agendaFormTitle", "Editar compromisso");
+    const cancel = $("#agendaCancelEdit");
+    if (cancel) cancel.hidden = false;
+    navigate("agenda");
+    requestAnimationFrame(() => {
+      const form = $(".agenda-form-card");
+      if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function saveAgendaForm() {
+    const values = {};
+    Object.entries(AGENDA_FIELDS).forEach(([fieldId, key]) => {
+      const el = document.getElementById(fieldId);
+      values[key] = el ? el.value.trim() : "";
+    });
+    const pick = (id) => {
+      const el = document.getElementById(id);
+      return el ? el.value : "";
+    };
+    const clientId = pick("agendaClientSelect");
+    values.duration = Number(values.duration) || 60;
+    values.phone = formatPhoneBR(values.phone);
+    if (!values.name) {
+      const input = $("#agendaName");
+      if (input) {
+        input.classList.add("invalid");
+        input.focus();
+      }
+      showToast("Informe o nome do cliente.", "error");
+      return false;
+    }
+    if (!values.date || !values.time) {
+      const input = $("#agendaDate");
+      if (input) {
+        input.classList.add("invalid");
+        input.focus();
+      }
+      showToast("Informe a data e o horário.", "error");
+      return false;
+    }
+
+    const existing = agenda.find((item) => item.id === agendaEditingId);
+    const now = new Date().toISOString();
+    const rec = {
+      id: existing ? existing.id : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      clientId: clientId || "",
+      ...values,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      notifiedBefore: null,
+      notifiedAt: null
+    };
+    if (existing) agenda = agenda.map((item) => (item.id === rec.id ? rec : item));
+    else agenda.unshift(rec);
+    persistAgenda();
+    resetAgendaForm();
+    renderAgenda();
+    renderHomeAgenda();
+    checkAgendaReminders();
+    showToast(existing ? "Compromisso atualizado." : "Compromisso salvo na agenda.");
+    return true;
+  }
+
+  function requestDeleteAgenda(id) {
+    const item = agenda.find((entry) => entry.id === id);
+    if (!item) return;
+    askConfirm({
+      title: "Excluir este compromisso?",
+      text: `${item.name || "O compromisso"} de ${formatDateBR(item.date)} às ${item.time} será removido da agenda.`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      agenda = agenda.filter((entry) => entry.id !== id);
+      persistAgenda();
+      if (agendaEditingId === id) resetAgendaForm();
+      renderAgenda();
+      renderHomeAgenda();
+      showToast("Compromisso excluído.");
+    });
+  }
+
+  function notificationSupported() {
+    return "Notification" in window;
+  }
+
+  function updateAgendaNotifyStatus() {
+    const status = $("#agendaNotifyStatus");
+    const button = $("#agendaNotifyBtn");
+    if (!status || !button) return;
+    if (!notificationSupported()) {
+      status.textContent = "Este navegador não mostra notificações. Os avisos aparecem dentro do app.";
+      button.textContent = "Somente no app";
+      button.disabled = true;
+      return;
+    }
+    button.disabled = false;
+    if (Notification.permission === "granted") {
+      status.textContent = "Lembretes ativos: 10 minutos antes e na hora do compromisso.";
+      button.textContent = "Testar lembrete";
+    } else if (Notification.permission === "denied") {
+      status.textContent = "Notificações bloqueadas. Libere nas configurações do navegador para receber os avisos.";
+      button.textContent = "Como ativar";
+    } else {
+      status.textContent = "Ative para avisar 10 minutos antes e na hora.";
+      button.textContent = "Ativar lembretes";
+    }
+  }
+
+  async function enableAgendaNotifications() {
+    if (!notificationSupported()) {
+      showToast("Seu navegador não permite notificações. Os avisos aparecem no app.", "error");
+      return;
+    }
+    if (Notification.permission === "granted") {
+      const ok = showLocalNotification("G Laudos — teste", "Os lembretes da agenda estão funcionando.", "glaudos-test");
+      if (!ok) showToast("Pedido enviado. Se não aparecer, confira as permissões do sistema.", "error");
+      else showToast("Lembrete de teste enviado.");
+      return;
+    }
+    if (Notification.permission === "denied") {
+      showToast("As notificações estão bloqueadas. Abra as configurações do site no navegador e permita notificações.", "error");
+      return;
+    }
+    try {
+      const permission = await Notification.requestPermission();
+      safeStorageSet(NOTIFY_PREF_KEY, permission);
+      updateAgendaNotifyStatus();
+      if (permission === "granted") {
+        showToast("Lembretes ativados.");
+        showLocalNotification("G Laudos — lembretes ativos", "Você será avisado 10 minutos antes e na hora dos compromissos.", "glaudos-welcome");
+        checkAgendaReminders();
+      } else {
+        showToast("Sem permissão, os avisos só aparecem com o app aberto.", "error");
+      }
+    } catch {
+      showToast("Não foi possível ativar as notificações agora.", "error");
+    }
+  }
+
+  function showLocalNotification(title, body, tag = "glaudos-agenda") {
+    if (!notificationSupported() || Notification.permission !== "granted") return false;
+    const iconUrl = new URL("assets/icons/icon-192.png", location.href).href;
+    const badgeUrl = new URL("assets/icons/favicon-32.png", location.href).href;
+    const appUrl = new URL("index.html#/agenda", location.href).href;
+    const options = {
+      body,
+      icon: iconUrl,
+      badge: badgeUrl,
+      tag,
+      renotify: true,
+      data: { url: appUrl }
+    };
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.ready
+        .then((registration) => registration.showNotification(title, options))
+        .catch(() => {
+          try { new Notification(title, options); } catch { /* ignore */ }
+        });
+      return true;
+    }
+    try {
+      new Notification(title, options);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function notifyAgendaItem(item, kind) {
+    const name = item.name || "Compromisso";
+    const time = item.time || "";
+    const service = item.service ? ` · ${item.service}` : "";
+    const title = kind === "before" ? `Em 10 minutos: ${name}` : `Agora: ${name}`;
+    const body = `${time}${service}${item.address ? ` — ${item.address}` : ""}`;
+    const shown = showLocalNotification(title, body, `glaudos-agenda-${item.id}-${kind}`);
+    if (!shown && !document.hidden) {
+      showToast(`${kind === "before" ? "Em 10 minutos" : "Agora"}: ${name} às ${time}.`);
+    } else if (shown && !document.hidden) {
+      showToast(`${kind === "before" ? "Lembrete enviado" : "Compromisso agora"}: ${name} às ${time}.`);
+    }
+  }
+
+  function checkAgendaReminders() {
+    const now = Date.now();
+    let changed = false;
+    agenda.forEach((item) => {
+      const start = agendaDateTime(item);
+      if (!start) return;
+      const startMs = start.getTime();
+      const beforeMs = startMs - 10 * 60000;
+      if (!item.notifiedBefore && now >= beforeMs && now < startMs && now - beforeMs <= 45 * 60000) {
+        item.notifiedBefore = new Date().toISOString();
+        changed = true;
+        notifyAgendaItem(item, "before");
+      }
+      if (!item.notifiedAt && now >= startMs && now - startMs <= 45 * 60000) {
+        item.notifiedAt = new Date().toISOString();
+        changed = true;
+        notifyAgendaItem(item, "at");
+      }
+      if (now - startMs > 3 * 60 * 60000 && (!item.notifiedBefore || !item.notifiedAt)) {
+        item.notifiedBefore = item.notifiedBefore || "ignorado";
+        item.notifiedAt = item.notifiedAt || "ignorado";
+        changed = true;
+      }
+    });
+    if (changed) {
+      persistAgenda();
+      if (body.classList.contains("view-agenda")) renderAgenda();
+    }
+  }
+
+  function startAgendaWatcher() {
+    clearInterval(agendaNotifyTimer);
+    agendaNotifyTimer = setInterval(checkAgendaReminders, 30000);
+    checkAgendaReminders();
+  }
+
+  /* ---------------- water bill photo import ---------------- */
+
+  const BILL_FIELD_IDS = ["billName", "billDoc", "billPhone", "billCep", "billAddress", "billNumber", "billNeighborhood", "billCity", "billProperty"];
+  const BILL_LABELS = {
+    billName: "nome",
+    billDoc: "CPF/CNPJ",
+    billPhone: "telefone",
+    billCep: "CEP",
+    billAddress: "endereço",
+    billNumber: "número",
+    billNeighborhood: "bairro",
+    billCity: "cidade",
+    billProperty: "matrícula"
+  };
+
+  function setBillField(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.value = value || "";
+  }
+
+  function getBillField(id) {
+    const el = document.getElementById(id);
+    return el ? el.value.trim() : "";
+  }
+
+  function setBillStatus(message, tone = "") {
+    const el = $("#billStatus");
+    if (!el) return;
+    el.textContent = message;
+    el.classList.toggle("is-ok", tone === "ok");
+    el.classList.toggle("is-error", tone === "error");
+  }
+
+  function setBillBusy(busy) {
+    billBusy = busy;
+    const apply = $("#billApply");
+    if (apply) apply.disabled = busy;
+    const retake = $("#billRetake");
+    if (retake) retake.disabled = busy;
+  }
+
+  function resetBillDialog(target) {
+    billTarget = target || "laudo";
+    BILL_FIELD_IDS.forEach((id) => setBillField(id, ""));
+    setBillStatus("Escolha uma foto da conta de água.");
+    setBillBusy(false);
+    const img = $("#billPreview");
+    if (img) {
+      img.hidden = true;
+      img.removeAttribute("src");
+    }
+    const empty = $("#billPreviewEmpty");
+    if (empty) empty.hidden = false;
+    if (billObjectUrl) {
+      URL.revokeObjectURL(billObjectUrl);
+      billObjectUrl = "";
+    }
+  }
+
+  function openBillPicker(target) {
+    billTarget = target || "laudo";
+    resetBillDialog(billTarget);
+    openDialog(els.billDialog);
+    if (els.billFileInput) {
+      els.billFileInput.value = "";
+      els.billFileInput.click();
+    }
+  }
+
+  function closeBillDialog() {
+    if (els.billDialog && els.billDialog.open) els.billDialog.close();
+    body.classList.remove("modal-open");
+    billTarget = null;
+    if (billObjectUrl) {
+      URL.revokeObjectURL(billObjectUrl);
+      billObjectUrl = "";
+    }
+  }
+
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector("script[data-tesseract]");
+      if (existing) {
+        existing.addEventListener("load", () => resolve(window.Tesseract), { once: true });
+        existing.addEventListener("error", () => reject(new Error("tesseract-load")), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "vendor/tesseract/tesseract.min.js";
+      script.async = true;
+      script.dataset.tesseract = "true";
+      script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error("tesseract")));
+      script.onerror = () => reject(new Error("tesseract-load"));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function prepareBillImage(file) {
+    const decoded = await decodePhoto(file);
+    try {
+      const { image, width, height } = decoded;
+      const maxSide = 2000;
+      const scale = Math.min(1, maxSide / Math.max(width, height));
+      const outW = Math.max(1, Math.round(width * scale));
+      const outH = Math.max(1, Math.round(height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = outW;
+      canvas.height = outH;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) throw new Error("no-canvas");
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(image, 0, 0, outW, outH);
+      const data = ctx.getImageData(0, 0, outW, outH);
+      const pixels = data.data;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const gray = pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114;
+        const boosted = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
+        pixels[i] = boosted;
+        pixels[i + 1] = boosted;
+        pixels[i + 2] = boosted;
+      }
+      ctx.putImageData(data, 0, 0);
+      return { canvas, dataUrl: canvas.toDataURL("image/jpeg", 0.86) };
+    } finally {
+      decoded.cleanup();
+    }
+  }
+
+  function normalizeOcrLines(text) {
+    return String(text || "")
+      .replace(/\r/g, "\n")
+      .split("\n")
+      .map((line) => line.replace(/[|]+/g, " ").replace(/\s+/g, " ").trim())
+      .filter((line) => line.length >= 2);
+  }
+
+  function titleCaseName(value) {
+    const clean = String(value || "")
+      .replace(/\s+/g, " ")
+      .replace(/^[:\-.\s]+|[:\-.\s]+$/g, "")
+      .trim();
+    if (!clean) return "";
+    if (clean === clean.toUpperCase()) {
+      return clean
+        .toLowerCase()
+        .split(" ")
+        .map((word) => (word.length > 2 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+        .join(" ");
+    }
+    return clean;
+  }
+
+  function looksLikePersonName(value) {
+    const clean = String(value || "").trim();
+    if (clean.length < 5 || clean.length > 65) return false;
+    if (!/^[A-Za-zÀ-ÿ' .-]+$/.test(clean)) return false;
+    const words = clean.split(/\s+/).filter(Boolean);
+    if (words.length < 2 || words.length > 6) return false;
+    const key = norm(clean);
+    const blocked = [
+      "agua", "aguas", "saa", "saae", "daae", "departamento", "municipal", "prefeitura",
+      "companhia", "servico", "servicos", "conta", "consumo", "total", "vencimento",
+      "leitura", "hidrometro", "matricula", "cliente", "usuario", "consumidor",
+      "endereco", "bairro", "cidade", "estado", "cep", "cpf", "cnpj", "telefone",
+      "atendimento", "central", "agencia", "banco", "pague", "valor", "tarifa",
+      "esgoto", "residencial", "comercial", "industrial", "publica"
+    ];
+    if (blocked.some((word) => key.includes(word))) return false;
+    return true;
+  }
+
+  function extractLabeledValue(lines, labels, { nextLines = 1 } = {}) {
+    const needles = labels.map((label) => norm(label));
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineNorm = norm(line);
+      const hit = needles.find((needle) => lineNorm.includes(needle));
+      if (!hit) continue;
+      const afterColon = line.match(/[:\-]\s*(.+)$/);
+      if (afterColon) {
+        const candidate = afterColon[1].replace(/\s+/g, " ").trim();
+        if (candidate.length >= 2 && !needles.some((needle) => norm(candidate) === needle)) return candidate;
+      }
+      for (let j = 1; j <= nextLines; j++) {
+        const next = lines[i + j];
+        if (!next) break;
+        const nextNorm = norm(next);
+        if (!nextNorm || needles.some((needle) => nextNorm === needle)) continue;
+        if (/^(cpf|cnpj|cep|telefone|tel|endereco|bairro|cidade|uf|matricula|cliente|nome)\b/.test(nextNorm)) continue;
+        return next;
+      }
+    }
+    return "";
+  }
+
+  function extractCep(text) {
+    const matches = String(text || "").match(/\b\d{2}\.?\d{3}-?\d{3}\b/g) || [];
+    for (const match of matches) {
+      const formatted = formatCep(match);
+      if (formatted.length === 9) return formatted;
+    }
+    return "";
+  }
+
+  function extractDocument(text) {
+    const source = String(text || "");
+    const labeled = source.split("\n").filter((line) => /cpf|cnpj|documento/i.test(line));
+    const candidates = [];
+    const cpfRegex = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g;
+    const cnpjRegex = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g;
+    labeled.forEach((line) => {
+      (line.match(cpfRegex) || []).forEach((item) => candidates.push({ value: item, type: "CPF" }));
+      (line.match(cnpjRegex) || []).forEach((item) => candidates.push({ value: item, type: "CNPJ" }));
+    });
+    if (!candidates.length) {
+      (source.match(cpfRegex) || []).forEach((item) => candidates.push({ value: item, type: "CPF" }));
+      (source.match(cnpjRegex) || []).forEach((item) => candidates.push({ value: item, type: "CNPJ" }));
+    }
+    const formatted = candidates.map((item) => ({ ...item, formatted: formatCpfCnpj(item.value) }));
+    const valid = formatted.find((item) => documentCheck(item.formatted).valid);
+    const chosen = valid || formatted[0];
+    return chosen ? chosen.formatted : "";
+  }
+
+  function extractPhone(text) {
+    const source = String(text || "");
+    const matches = source.match(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4}[-.\s]?\d{4}/g) || [];
+    const cleaned = matches
+      .map((item) => item.replace(/[^\d+()\s-]/g, "").trim())
+      .filter((item) => {
+        const digits = item.replace(/\D/g, "");
+        return digits.length >= 10 && digits.length <= 13 && !digits.startsWith("0800") && !digits.startsWith("0300");
+      });
+    if (!cleaned.length) return "";
+    return formatPhoneBR(cleaned[0].replace(/^\+?55/, "").replace(/\D/g, ""));
+  }
+
+  function extractAddress(lines, text) {
+    const streetRegex = /\b(rua|avenida|av\.?|travessa|trav\.?|alameda|estrada|rodovia|praca|praça|largo|viela|beco)\b/i;
+    const ufRegex = /\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/;
+    const streetLine = lines.find((line) => streetRegex.test(line) && !/conta|vencimento|leitura|total/i.test(line));
+    const raw = streetLine || extractLabeledValue(lines, ["endereco", "endereço", "logradouro"], { nextLines: 1 });
+    let address = String(raw || "").replace(/\bcep\b[:\s-]*\d{5}-?\d{3}/i, "").replace(/\s+/g, " ").trim();
+    address = address.replace(/^.*?(?:endereco|endereço|logradouro)\s*[:\-]?\s*/i, "").trim();
+
+    let number = "";
+    const numberMatch = address.match(/,\s*(?:n[ºo°.]?\s*)?(\d{1,6}[A-Za-z]?)\b/i)
+      || address.match(/\b(?:n[ºo°.]?|numero|número)\s*[:\-]?\s*(\d{1,6}[A-Za-z]?)\b/i)
+      || address.match(/\s+(\d{1,6}[A-Za-z]?)\s*(?:,|$)/);
+    if (numberMatch) number = numberMatch[1];
+
+    const parts = address.split(/\s*[-,]\s*/).map((part) => part.trim()).filter(Boolean);
+    let street = parts[0] || address;
+    if (number && street.endsWith(number)) {
+      street = street.slice(0, -number.length).replace(/[\s,.-]+$/, "").trim();
+    }
+    street = street.replace(/\s*,\s*$/, "").trim();
+    if (street.length > 90) street = street.slice(0, 90).trim();
+
+    let neighborhood = "";
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const partNorm = norm(part);
+      if (!part || part === street || part === number) continue;
+      if (/^\d{5}-?\d{3}$/.test(part)) continue;
+      if (ufRegex.test(part) && /[-/]/.test(part)) continue;
+      if (part.length >= 3 && part.length <= 45 && /[A-Za-zÀ-ÿ]/.test(part) && !/\d{3,}/.test(part)) {
+        neighborhood = part;
+        break;
+      }
+    }
+
+    let city = "";
+    const cityMatches = String(text || "").match(/\b([A-ZÀ-Ÿ][A-Za-zÀ-ÿ.'-]+(?:\s+[A-ZÀ-Ÿ][A-Za-zÀ-ÿ.'-]+){0,3})\s*[-\/]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/g) || [];
+    if (cityMatches.length) {
+      const chosen = cityMatches.find((item) => streetLine && Math.abs(norm(text).indexOf(norm(item)) - norm(text).indexOf(norm(streetLine))) < 260) || cityMatches[0];
+      city = chosen.replace(/\s+/g, " ").trim();
+      city = titleCaseName(city).replace(/\b([a-z]{2})$/, (m) => m.toUpperCase());
+    }
+    if (!city) {
+      const cityLine = lines.find((line) => /\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b/.test(line) && !streetRegex.test(line) && line.length < 60);
+      if (cityLine) city = cityLine.replace(/\s+/g, " ").trim();
+    }
+
+    return { address, street, number, neighborhood, city };
+  }
+
+  function extractPropertyId(text) {
+    const source = String(text || "");
+    const lines = normalizeOcrLines(source);
+    const value = extractLabeledValue(lines, ["matricula", "matrícula", "instalacao", "instalação", "hidrometro", "hidrômetro", "registro"], { nextLines: 1 });
+    const match = String(value || "").match(/\b\d{5,15}\b/) || source.match(/\b(?:matricula|matrícula|instalacao|instalação|hidrometro|hidrômetro)\D{0,12}(\d{5,15})\b/i);
+    return match ? (match[1] || match[0]).replace(/\D/g, "") : "";
+  }
+
+  function parseBillText(text) {
+    const lines = normalizeOcrLines(text);
+    let name = extractLabeledValue(lines, [
+      "nome do cliente", "nome do consumidor", "nome do usuario", "nome do usuário",
+      "cliente", "consumidor", "usuario", "usuário", "proprietario", "proprietário", "responsavel", "responsável"
+    ], { nextLines: 2 });
+    name = titleCaseName(name);
+    if (!looksLikePersonName(name)) {
+      name = lines.map(titleCaseName).find(looksLikePersonName) || name;
+    }
+    const doc = extractDocument(text);
+    const phone = extractPhone(text);
+    const cep = extractCep(text);
+    const addressParts = extractAddress(lines, text);
+    const propertyId = extractPropertyId(text);
+    return {
+      name: name || "",
+      doc,
+      phone,
+      cep,
+      address: addressParts.street || addressParts.address || "",
+      number: addressParts.number,
+      neighborhood: addressParts.neighborhood,
+      city: addressParts.city,
+      propertyId
+    };
+  }
+
+  function fillBillFields(data) {
+    setBillField("billName", data.name);
+    setBillField("billDoc", data.doc);
+    setBillField("billPhone", data.phone);
+    setBillField("billCep", data.cep);
+    setBillField("billAddress", data.address);
+    setBillField("billNumber", data.number);
+    setBillField("billNeighborhood", data.neighborhood);
+    setBillField("billCity", data.city);
+    setBillField("billProperty", data.propertyId);
+    const found = Object.entries(BILL_LABELS)
+      .filter(([id]) => getBillField(id))
+      .map(([, label]) => label);
+    if (!found.length) {
+      setBillStatus("Não encontrei os dados automaticamente. Confira a foto e preencha os campos abaixo.", "error");
+    } else {
+      setBillStatus(`Encontrei: ${found.join(", ")}. Confira e corrija antes de usar.`, "ok");
+    }
+  }
+
+  async function runBillOcr(canvas) {
+    const Tesseract = await loadTesseract();
+    const base = new URL("vendor/tesseract/", location.href).href;
+    const result = await Tesseract.recognize(canvas, "por", {
+      workerPath: `${base}worker.min.js`,
+      corePath: `${base}core`,
+      langPath: `${base}lang`,
+      logger: (message) => {
+        if (!message) return;
+        const progress = Number.isFinite(message.progress) ? Math.round(message.progress * 100) : 0;
+        if (message.status === "recognizing text") {
+          setBillStatus(`Lendo a conta… ${progress}%`);
+        } else if (message.status && message.status !== "done") {
+          const labels = {
+            "loading tesseract core": "Preparando leitor…",
+            "initializing tesseract": "Iniciando leitor…",
+            "loading language traineddata": "Carregando português…",
+            "initializing api": "Quase lá…"
+          };
+          setBillStatus(labels[message.status] || "Preparando leitura…");
+        }
+      }
+    });
+    return result && result.data ? String(result.data.text || "") : "";
+  }
+
+  async function handleBillFile(file) {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) {
+      setBillStatus("A foto é muito grande. Use uma imagem com menos de 25 MB.", "error");
+      return;
+    }
+    setBillBusy(true);
+    setBillStatus("Preparando a foto…");
+    try {
+      const prepared = await prepareBillImage(file);
+      const img = $("#billPreview");
+      if (img) {
+        img.src = prepared.dataUrl;
+        img.hidden = false;
+      }
+      const empty = $("#billPreviewEmpty");
+      if (empty) empty.hidden = true;
+      setBillStatus("Lendo a conta… isso pode levar alguns segundos.");
+      let ocrText = "";
+      try {
+        ocrText = await runBillOcr(prepared.canvas);
+      } catch {
+        setBillStatus("Não consegui usar o leitor automático agora. Preencha os campos abaixo pela foto.", "error");
+      }
+      if (ocrText) fillBillFields(parseBillText(ocrText));
+      else if (!ocrText) setBillStatus("Não consegui ler os dados. Confira a foto e preencha os campos abaixo.", "error");
+    } catch {
+      setBillStatus("Não foi possível abrir esta foto. Tente outra imagem ou digite os dados.", "error");
+    } finally {
+      setBillBusy(false);
+    }
+  }
+
+  function applyBillData() {
+    if (billBusy) return;
+    const data = {
+      name: getBillField("billName"),
+      doc: formatCpfCnpj(getBillField("billDoc")),
+      phone: formatPhoneBR(getBillField("billPhone")),
+      cep: formatCep(getBillField("billCep")),
+      address: getBillField("billAddress"),
+      number: getBillField("billNumber"),
+      neighborhood: getBillField("billNeighborhood"),
+      city: getBillField("billCity"),
+      propertyId: getBillField("billProperty")
+    };
+    const hasData = Object.values(data).some(Boolean);
+    if (!hasData) {
+      showToast("Preencha ou leia os dados da conta antes de usar.", "error");
+      return;
+    }
+
+    if (billTarget === "recibo") {
+      if (data.name) receipt.payerName = data.name;
+      if (data.doc) receipt.payerDoc = data.doc;
+      if (data.phone) receipt.payerPhone = data.phone;
+      if (data.cep) receipt.payerCep = data.cep;
+      const fullAddress = [data.address, data.number, data.neighborhood, data.city].filter(Boolean).join(", ");
+      if (fullAddress) receipt.payerAddress = fullAddress;
+      payerCollapsed = false;
+      bindReceiptForm();
+      renderReceipt();
+      if (data.cep) scheduleReceiptCepLookup(data.cep);
+    } else {
+      if (data.name) state.clientName = data.name;
+      if (data.doc) state.clientCnpj = data.doc;
+      if (data.phone) state.clientPhone = data.phone;
+      if (data.cep) state.clientCep = data.cep;
+      if (data.address) state.clientAddress = data.address;
+      if (data.number) state.clientNumber = data.number;
+      if (data.neighborhood) state.clientNeighborhood = data.neighborhood;
+      if (data.city) state.clientCity = data.city;
+      if (data.propertyId) state.propertyId = data.propertyId;
+      state.fromClient = false;
+      draftDirty = true;
+      bindForm();
+      renderPaper();
+      renderReview();
+      saveDraft();
+      if (data.cep) scheduleCepLookup(data.cep);
+      if (data.doc) validateDocumentStatus(data.doc, $("#cnpjStatus"));
+    }
+
+    closeBillDialog();
+    showToast("Dados da conta aplicados. Confira antes de salvar.");
+  }
+
   /* ---------------- form events ---------------- */
 
   function wireForm() {
@@ -2921,6 +3906,7 @@
       }
       draftDirty = true;
       renderPaper();
+      renderLaudoSend();
       renderDraftBanner();
       scheduleSave();
     });
@@ -3323,6 +4309,89 @@
     const bottomNew = $("#bottomNewBtn");
     if (bottomNew) bottomNew.addEventListener("click", () => openDocChoice());
 
+    const agendaForm = $("#agendaForm");
+    if (agendaForm) {
+      agendaForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        saveAgendaForm();
+      });
+    }
+    const agendaNewBtn = $("#agendaNewBtn");
+    if (agendaNewBtn) {
+      agendaNewBtn.addEventListener("click", () => {
+        resetAgendaForm();
+        navigate("agenda");
+        requestAnimationFrame(() => {
+          const input = $("#agendaName");
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+    const homeNewAgenda = $("#homeNewAgenda");
+    if (homeNewAgenda) {
+      homeNewAgenda.addEventListener("click", () => {
+        resetAgendaForm();
+        navigate("agenda");
+        requestAnimationFrame(() => {
+          const input = $("#agendaName");
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+    const agendaCancelEdit = $("#agendaCancelEdit");
+    if (agendaCancelEdit) {
+      agendaCancelEdit.addEventListener("click", () => {
+        resetAgendaForm();
+        showToast("Edição cancelada.");
+      });
+    }
+    const agendaClientSelect = $("#agendaClientSelect");
+    if (agendaClientSelect) {
+      agendaClientSelect.addEventListener("change", () => {
+        const client = clientes.find((c) => c.id === agendaClientSelect.value);
+        if (client) fillAgendaFormFromClient(client);
+      });
+    }
+    const agendaNotifyBtn = $("#agendaNotifyBtn");
+    if (agendaNotifyBtn) agendaNotifyBtn.addEventListener("click", enableAgendaNotifications);
+
+    const billFileInput = $("#billFileInput");
+    if (billFileInput) {
+      billFileInput.addEventListener("change", async () => {
+        const file = billFileInput.files && billFileInput.files[0];
+        if (file) await handleBillFile(file);
+        billFileInput.value = "";
+      });
+    }
+    const billApply = $("#billApply");
+    if (billApply) billApply.addEventListener("click", applyBillData);
+    const billCancel = $("#billCancel");
+    if (billCancel) billCancel.addEventListener("click", closeBillDialog);
+    const billDialogClose = $("#billDialogClose");
+    if (billDialogClose) billDialogClose.addEventListener("click", closeBillDialog);
+    const billRetake = $("#billRetake");
+    if (billRetake) {
+      billRetake.addEventListener("click", () => {
+        if (els.billFileInput) {
+          els.billFileInput.value = "";
+          els.billFileInput.click();
+        }
+      });
+    }
+    if (els.billDialog) {
+      els.billDialog.addEventListener("click", (e) => {
+        if (e.target === els.billDialog) closeBillDialog();
+      });
+      els.billDialog.addEventListener("close", () => body.classList.remove("modal-open"));
+      els.billDialog.addEventListener("cancel", () => {
+        body.classList.remove("modal-open");
+        billTarget = null;
+      });
+    }
+
+    const laudoWhatsAppBtn = $("#laudoWhatsAppBtn");
+    if (laudoWhatsAppBtn) laudoWhatsAppBtn.addEventListener("click", openLaudoWhatsApp);
+
     const chooseLaudo = $("#chooseLaudo");
     if (chooseLaudo) {
       chooseLaudo.addEventListener("click", () => {
@@ -3650,6 +4719,37 @@
         startNewRecibo();
         return;
       }
+      const scanBill = e.target.closest("[data-scan-bill]");
+      if (scanBill) {
+        e.preventDefault();
+        openBillPicker(scanBill.dataset.scanBill);
+        return;
+      }
+      const agendaNew = e.target.closest("[data-agenda-new]");
+      if (agendaNew) {
+        e.preventDefault();
+        resetAgendaForm();
+        navigate("agenda");
+        requestAnimationFrame(() => {
+          const input = $("#agendaName");
+          if (input) input.focus({ preventScroll: true });
+        });
+        return;
+      }
+      const agendaEdit = e.target.closest("[data-agenda-edit]");
+      if (agendaEdit) {
+        e.preventDefault();
+        e.stopPropagation();
+        editAgenda(agendaEdit.dataset.agendaEdit);
+        return;
+      }
+      const agendaDel = e.target.closest("[data-agenda-del]");
+      if (agendaDel) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestDeleteAgenda(agendaDel.dataset.agendaDel);
+        return;
+      }
       const open = e.target.closest("[data-open-laudo]");
       if (open) {
         e.preventDefault();
@@ -3721,7 +4821,11 @@
     syncHeaderState();
 
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) fitPreview();
+      if (!document.hidden) {
+        fitPreview();
+        updateAgendaNotifyStatus();
+        checkAgendaReminders();
+      }
     });
 
     window.addEventListener("hashchange", () => {
@@ -3782,6 +4886,10 @@
     wirePhotoCards();
     wireUI();
     bindReceiptForm();
+    resetAgendaForm();
+    fillAgendaClientSelect();
+    updateAgendaNotifyStatus();
+    startAgendaWatcher();
     setStep(draftStep);
 
     if (!isStandalone()) els.installBtn.hidden = false;

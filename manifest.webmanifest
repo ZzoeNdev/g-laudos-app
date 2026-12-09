@@ -1,7 +1,7 @@
 {
   "name": "G Laudos — G Serviço e Caça Vazamentos",
   "short_name": "G Laudos",
-  "description": "Gere laudos técnicos da G Serviço e Caça Vazamentos direto do celular. Preencha os dados, anexe fotos e baixe o PDF.",
+  "description": "Gere laudos e recibos da G Serviço e Caça Vazamentos direto do celular, com agenda, lembretes, Waze e leitura de conta de água por foto.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./index.html",
