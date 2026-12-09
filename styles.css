@@ -2718,11 +2718,29 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 14px 16px;
   background: #fff;
   border: 1px solid #dcebf3;
   border-radius: 18px;
   box-shadow: 0 12px 28px rgba(4, 62, 84, 0.05);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+.stat-card:hover {
+  border-color: #b9dbe9;
+  box-shadow: 0 16px 32px rgba(4, 62, 84, 0.09);
+  transform: translateY(-1px);
+}
+.stat-card:active { transform: translateY(0); box-shadow: 0 8px 20px rgba(4, 62, 84, 0.07); }
+.stat-card:focus-visible {
+  outline: 3px solid rgba(8, 125, 165, 0.35);
+  outline-offset: 2px;
 }
 .stat-icon {
   width: 40px;
