@@ -864,18 +864,6 @@
 
                 <div class="review-box" id="reviewBox"></div>
 
-                <div class="send-message-card" id="laudoSendCard">
-                  <span class="send-message-icon"><svg class="icon"><use href="#i-whatsapp"/></svg></span>
-                  <div class="send-message-text">
-                    <strong>Enviar mensagem ao cliente</strong>
-                    <span id="laudoSendHint">O telefone informado no laudo será usado.</span>
-                  </div>
-                  <button type="button" class="btn btn-ghost btn-sm" id="laudoWhatsAppBtn">
-                    <svg class="icon"><use href="#i-whatsapp"/></svg>
-                    <span>Abrir WhatsApp</span>
-                  </button>
-                </div>
-
                 <div class="fixed-note">
                   <svg class="icon"><use href="#i-shield"/></svg>
                   <span>Garantia de 90 dias para o serviço executado.</span>
@@ -1305,7 +1293,7 @@
         <div class="modal-icon"><svg class="icon"><use href="#i-camera"/></svg></div>
         <div>
           <h3>Ler conta de água</h3>
-          <p>Fotografe a conta inteira, com nome e endereço legíveis.</p>
+          <p>Tire uma foto ou escolha uma imagem da conta inteira, com nome e endereço legíveis.</p>
         </div>
         <button type="button" class="btn-icon" id="billDialogClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>
@@ -1316,15 +1304,21 @@
             <div class="bill-preview-empty" id="billPreviewEmpty">
               <svg class="icon"><use href="#i-camera"/></svg>
               <strong>Nenhuma foto ainda</strong>
-              <span>Escolha uma foto da conta para ler os dados.</span>
+              <span>Tire uma foto na hora ou escolha uma imagem da galeria.</span>
             </div>
           </div>
           <div class="bill-side">
-            <div class="bill-status" id="billStatus" role="status" aria-live="polite">Escolha uma foto da conta de água.</div>
-            <button type="button" class="btn btn-ghost btn-sm" id="billRetake">
-              <svg class="icon"><use href="#i-camera"/></svg>
-              <span>Escolher outra foto</span>
-            </button>
+            <div class="bill-status" id="billStatus" role="status" aria-live="polite">Tire uma foto ou escolha uma imagem da galeria.</div>
+            <div class="bill-source-row">
+              <button type="button" class="btn btn-primary btn-sm" id="billCameraBtn">
+                <svg class="icon"><use href="#i-camera"/></svg>
+                <span>Tirar foto</span>
+              </button>
+              <button type="button" class="btn btn-ghost btn-sm" id="billPickBtn">
+                <svg class="icon"><use href="#i-image"/></svg>
+                <span>Escolher foto</span>
+              </button>
+            </div>
             <p class="field-hint">A leitura automática precisa de internet na primeira vez. Confira e corrija os campos antes de usar.</p>
           </div>
         </div>
@@ -1379,6 +1373,7 @@
   </dialog>
 
   <input type="file" id="billFileInput" accept="image/*" hidden />
+  <input type="file" id="billCameraInput" accept="image/*" capture="environment" hidden />
 
   <div class="busy-overlay" id="busyOverlay" hidden>
     <div class="busy-card">

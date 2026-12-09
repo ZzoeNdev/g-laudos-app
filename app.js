@@ -68,6 +68,7 @@
     companyDialog: $("#companyDialog"),
     billDialog: $("#billDialog"),
     billFileInput: $("#billFileInput"),
+    billCameraInput: $("#billCameraInput"),
     installBtn: $("#installBtn"),
     closePreviewBtn: $("#closePreviewBtn"),
     wizardBack: $("#wizardBack"),
@@ -908,7 +909,6 @@
     updateCounters();
     fillSavedClientSelect();
     renderLaudoClientSummary();
-    renderLaudoSend();
     renderReview();
     requestAnimationFrame(growAllTextareas);
   }
@@ -937,55 +937,6 @@
     setText("laudoClientSummaryName", String(state.clientName || "").trim() || "—");
     setText("laudoClientSummaryDoc", [state.clientCnpj, state.clientPhone].filter(Boolean).join(" · "));
     setText("laudoClientSummaryAddress", [paperAddress(), state.clientCity].filter(Boolean).join(" · "));
-  }
-
-  function laudoWhatsAppUrl() {
-    let digits = String(state.clientPhone || "").replace(/\D/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
-    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
-    if (digits.length < 12) return "";
-    const name = String(state.clientName || "").trim();
-    const number = String(state.laudoNumber || "").trim();
-    const service = String(state.serviceTitle || "").trim();
-    const date = formatDateBR(state.laudoDate);
-    const lines = [
-      `Olá${name ? `, ${name}` : ""}! Aqui é da G Serviço e Caça Vazamentos.`,
-      `Seu laudo${number ? ` nº ${number}` : ""} está pronto.`,
-      service ? `Serviço: ${service}.` : "",
-      date ? `Data: ${date}.` : "",
-      "Qualquer dúvida, é só responder esta mensagem."
-    ].filter(Boolean);
-    return `whatsapp://send?phone=${encodeURIComponent(digits)}&text=${encodeURIComponent(lines.join(" "))}`;
-  }
-
-  function renderLaudoSend() {
-    const button = $("#laudoWhatsAppBtn");
-    const hint = $("#laudoSendHint");
-    if (!button || !hint) return;
-    const url = laudoWhatsAppUrl();
-    button.disabled = !url;
-    if (url) {
-      hint.textContent = `Abrir conversa com ${formatPhoneBR(state.clientPhone)} no app do WhatsApp.`;
-    } else {
-      hint.textContent = "Informe o telefone do cliente no passo Cliente para enviar a mensagem.";
-    }
-  }
-
-  function openLaudoWhatsApp() {
-    const url = laudoWhatsAppUrl();
-    if (!url) {
-      showToast("Informe o telefone do cliente para enviar a mensagem.", "error");
-      setStep(0);
-      focusField("clientPhone");
-      return;
-    }
-    location.href = url;
-    setTimeout(() => {
-      if (!document.hidden) {
-        showToast("Se o WhatsApp não abriu, confira se o aplicativo está instalado neste aparelho.", "error");
-      }
-    }, 1800);
   }
 
   function updatePaymentUI(focus = false) {
@@ -3446,14 +3397,16 @@
     billBusy = busy;
     const apply = $("#billApply");
     if (apply) apply.disabled = busy;
-    const retake = $("#billRetake");
-    if (retake) retake.disabled = busy;
+    const camera = $("#billCameraBtn");
+    if (camera) camera.disabled = busy;
+    const pick = $("#billPickBtn");
+    if (pick) pick.disabled = busy;
   }
 
   function resetBillDialog(target) {
     billTarget = target || "laudo";
     BILL_FIELD_IDS.forEach((id) => setBillField(id, ""));
-    setBillStatus("Escolha uma foto da conta de água.");
+    setBillStatus("Tire uma foto ou escolha uma imagem da galeria.");
     setBillBusy(false);
     const img = $("#billPreview");
     if (img) {
@@ -3472,10 +3425,8 @@
     billTarget = target || "laudo";
     resetBillDialog(billTarget);
     openDialog(els.billDialog);
-    if (els.billFileInput) {
-      els.billFileInput.value = "";
-      els.billFileInput.click();
-    }
+    if (els.billFileInput) els.billFileInput.value = "";
+    if (els.billCameraInput) els.billCameraInput.value = "";
   }
 
   function closeBillDialog() {
@@ -3906,7 +3857,6 @@
       }
       draftDirty = true;
       renderPaper();
-      renderLaudoSend();
       renderDraftBanner();
       scheduleSave();
     });
@@ -4117,7 +4067,9 @@
 
     if (navigator.share) {
       try {
-        await navigator.share({ files: [file], title: filename, text });
+        const payload = { files: [file], title: filename };
+        if (text) payload.text = text;
+        await navigator.share(payload);
         return "shared";
       } catch (err) {
         if (err && err.name === "AbortError") return "cancelled";
@@ -4176,10 +4128,6 @@
     }
   }
 
-  function laudoShareMessage() {
-    return `Laudo técnico${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
-  }
-
   function showLaudoShareResult(result, overflowing) {
     if (overflowing) {
       showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
@@ -4191,14 +4139,17 @@
   }
 
   function offerLaudoShare(pdf, filename, overflowing) {
+    const phone = formatPhoneBR(state.clientPhone);
     askConfirm({
       title: "PDF pronto",
       text: overflowing
-        ? "O conteúdo ficou longo e pode ter sido reduzido. Toque em Compartilhar para abrir os aplicativos."
-        : "Toque em Compartilhar para abrir o WhatsApp, e-mail ou outro aplicativo.",
+        ? "O conteúdo ficou longo e pode ter sido reduzido. Toque em Compartilhar e escolha o WhatsApp para enviar o PDF."
+        : phone
+          ? `Toque em Compartilhar, escolha o WhatsApp e o contato ${phone} para enviar o PDF.`
+          : "Toque em Compartilhar e escolha o WhatsApp para enviar o PDF.",
       okLabel: "Compartilhar"
     }, async () => {
-      const result = await sharePdf(pdf, filename, laudoShareMessage());
+      const result = await sharePdf(pdf, filename, "");
       showLaudoShareResult(result, overflowing);
       if (result !== "cancelled") offerReciboAfterLaudo();
     });
@@ -4210,7 +4161,6 @@
     const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
 
-    const message = laudoShareMessage();
     const prepared =
       preparedLaudo && preparedLaudo.fingerprint === laudoShareFingerprint()
         ? preparedLaudo
@@ -4220,7 +4170,7 @@
     // keeps the browser's user activation, so Android opens the share sheet.
     if (prepared) {
       preparedLaudo = null;
-      const sharePromise = sharePdf(prepared.pdf, prepared.filename, message);
+      const sharePromise = sharePdf(prepared.pdf, prepared.filename, "");
       const savePromise = saveLaudo({ silent: true });
       const result = await sharePromise;
       const saved = await savePromise;
@@ -4355,23 +4305,32 @@
     const agendaNotifyBtn = $("#agendaNotifyBtn");
     if (agendaNotifyBtn) agendaNotifyBtn.addEventListener("click", enableAgendaNotifications);
 
-    const billFileInput = $("#billFileInput");
-    if (billFileInput) {
-      billFileInput.addEventListener("change", async () => {
-        const file = billFileInput.files && billFileInput.files[0];
+    [els.billFileInput, els.billCameraInput].forEach((input) => {
+      if (!input) return;
+      input.addEventListener("change", async () => {
+        const file = input.files && input.files[0];
         if (file) await handleBillFile(file);
-        billFileInput.value = "";
+        input.value = "";
       });
-    }
+    });
     const billApply = $("#billApply");
     if (billApply) billApply.addEventListener("click", applyBillData);
     const billCancel = $("#billCancel");
     if (billCancel) billCancel.addEventListener("click", closeBillDialog);
     const billDialogClose = $("#billDialogClose");
     if (billDialogClose) billDialogClose.addEventListener("click", closeBillDialog);
-    const billRetake = $("#billRetake");
-    if (billRetake) {
-      billRetake.addEventListener("click", () => {
+    const billCameraBtn = $("#billCameraBtn");
+    if (billCameraBtn) {
+      billCameraBtn.addEventListener("click", () => {
+        if (els.billCameraInput) {
+          els.billCameraInput.value = "";
+          els.billCameraInput.click();
+        }
+      });
+    }
+    const billPickBtn = $("#billPickBtn");
+    if (billPickBtn) {
+      billPickBtn.addEventListener("click", () => {
         if (els.billFileInput) {
           els.billFileInput.value = "";
           els.billFileInput.click();
@@ -4388,9 +4347,6 @@
         billTarget = null;
       });
     }
-
-    const laudoWhatsAppBtn = $("#laudoWhatsAppBtn");
-    if (laudoWhatsAppBtn) laudoWhatsAppBtn.addEventListener("click", openLaudoWhatsApp);
 
     const chooseLaudo = $("#chooseLaudo");
     if (chooseLaudo) {

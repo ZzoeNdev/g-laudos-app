@@ -3413,33 +3413,6 @@ select:focus {
 .agenda-row-go:hover { background: #dcf1fa; }
 .agenda-row-go .icon { width: 16px; height: 16px; }
 
-/* Enviar mensagem no laudo */
-.send-message-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 14px;
-  padding: 12px 14px;
-  border: 1px solid #cdeee1;
-  border-radius: 14px;
-  background: #f2fdf8;
-}
-.send-message-icon {
-  width: 36px;
-  height: 36px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border-radius: 11px;
-  background: #dcf7eb;
-  color: #0b8a61;
-}
-.send-message-icon .icon { width: 18px; height: 18px; }
-.send-message-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.send-message-text strong { font-size: 13px; color: #0b4b3b; }
-.send-message-text span { font-size: 11px; line-height: 1.4; color: #5d7f90; }
-.send-message-card .btn { flex: none; }
-
 /* Leitura da conta de água */
 .scan-bill-row {
   display: flex;
@@ -3493,6 +3466,8 @@ select:focus {
 .bill-preview-empty strong { font-size: 12.5px; color: #4c7183; }
 .bill-preview-empty span { font-size: 11px; line-height: 1.45; max-width: 210px; }
 .bill-side { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.bill-source-row { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.bill-source-row .btn { flex: 1 1 auto; justify-content: center; }
 .bill-side .field-hint { margin: 0; }
 .bill-status {
   min-height: 34px;
@@ -3519,9 +3494,6 @@ select:focus {
   .bill-scan-grid { grid-template-columns: 1fr; }
   .bill-preview-wrap { max-height: 220px; }
   .bill-preview-wrap img { max-height: 220px; }
-  .send-message-card { flex-wrap: wrap; }
-  .send-message-text { flex-basis: calc(100% - 50px); }
-  .send-message-card .btn { width: 100%; justify-content: center; }
 }
 
 @media (max-width: 480px) {

@@ -17,11 +17,11 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Consulta de CNPJ** pela BrasilAPI: ao digitar o CNPJ, razão social, endereço, CEP, telefone e e-mail são preenchidos automaticamente.
 - **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
-- **Leitura de conta de água por foto**: envia a imagem para o OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão.
+- **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão.
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço.
 - **Lembretes** no horário e cerca de 10 minutos antes, usando a API de notificações do navegador quando permitida.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
-- Botão para **abrir o WhatsApp direto no aplicativo** com mensagem pronta para o telefone informado no laudo (sem WhatsApp Web).
+- **Envio do PDF do laudo pelo WhatsApp** pela folha de compartilhamento do celular, sem texto automático e sem WhatsApp Web.
 - Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
 - Campo de número da residência e CPF/CNPJ com máscara automática.
 - Campo de **identificação do imóvel / matrícula**, impresso no laudo.
@@ -56,7 +56,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 ### Conta de água por foto
 
 1. No laudo (etapa **Cliente**) ou no recibo, toque em **Ler conta de água**.
-2. Escolha ou tire uma foto da conta inteira, com nome e endereço legíveis.
+2. Escolha **Tirar foto** para abrir a câmera na hora ou **Escolher foto** para usar uma imagem da galeria. Enquadre a conta inteira, com nome e endereço legíveis.
 3. O app lê a imagem no próprio aparelho e preenche os campos que encontrar.
 4. Confira e corrija os dados na janela de revisão e toque em **Usar estes dados**.
 5. Se o leitor não conseguir ler a foto, os campos continuam disponíveis para preencher na mão.
@@ -73,9 +73,9 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 
 Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
 
-### Mensagem no WhatsApp
+### Compartilhar o PDF no WhatsApp
 
-No passo **Revisar** do laudo, o cartão **Enviar mensagem ao cliente** monta uma mensagem com o nome, número do laudo, serviço e data. O botão usa o endereço `whatsapp://` para abrir o aplicativo instalado no celular, sem passar pelo WhatsApp Web. O PDF continua sendo compartilhado pela folha de compartilhamento do sistema.
+No passo **Revisar** do laudo, toque em **Compartilhar**. O PDF é gerado e a folha de compartilhamento do celular abre com o arquivo; escolha o **WhatsApp** e o contato do cliente. O app não envia texto automático junto do PDF e não abre o WhatsApp Web. Quando o telefone está preenchido, o aviso mostra o número que deve ser escolhido na lista de contatos.
 
 ### Clientes
 
@@ -199,8 +199,7 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
-- Ao tocar em **Compartilhar**, o PDF é gerado e abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem número fixo e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado para o aparelho.
-- O botão **Abrir WhatsApp** do laudo é separado do compartilhamento do PDF: ele monta a mensagem e abre o aplicativo no telefone do cliente, sem passar pelo WhatsApp Web.
+- Ao tocar em **Compartilhar**, o PDF é gerado e abre a folha de compartilhamento do celular com o arquivo (WhatsApp, e-mail etc.), sem texto automático e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado para o aparelho.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---
