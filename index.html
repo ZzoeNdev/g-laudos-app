@@ -187,51 +187,40 @@
           </footer>
         </section>
 
-        <section class="block-card">
-          <header class="block-head">
+        <section class="block-card home-collection-card">
+          <button type="button" class="home-collection-btn" data-home-collection="laudos" aria-label="Abrir todos os laudos">
             <span class="block-icon tone-blue"><svg class="icon"><use href="#i-file"/></svg></span>
-            <div class="block-title">
-              <h2>Laudos</h2>
-              <p>Laudos técnicos salvos</p>
-            </div>
+            <span class="home-collection-copy">
+              <strong>Laudos</strong>
+              <span>Laudos técnicos salvos</span>
+            </span>
             <span class="block-count" id="homeLaudosCount">0</span>
-          </header>
-          <div class="record-list" id="homeLaudos"></div>
-          <footer class="block-foot">
-            <button type="button" class="link-btn" data-nav="laudos">Ver todos <svg class="icon"><use href="#i-arrow-right"/></svg></button>
-            <button type="button" class="link-btn accent" data-new-laudo><svg class="icon"><use href="#i-plus"/></svg> Novo laudo</button>
-          </footer>
+            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>
         </section>
 
-        <section class="block-card">
-          <header class="block-head">
+        <section class="block-card home-collection-card">
+          <button type="button" class="home-collection-btn" data-home-collection="recibos" aria-label="Abrir todos os recibos">
             <span class="block-icon tone-teal"><svg class="icon"><use href="#i-receipt"/></svg></span>
-            <div class="block-title">
-              <h2>Recibos</h2>
-              <p>Comprovantes de pagamento</p>
-            </div>
+            <span class="home-collection-copy">
+              <strong>Recibos</strong>
+              <span>Comprovantes de pagamento</span>
+            </span>
             <span class="block-count" id="homeRecibosCount">0</span>
-          </header>
-          <div class="record-list" id="homeRecibos"></div>
-          <footer class="block-foot">
-            <button type="button" class="link-btn" data-nav="recibos">Ver todos <svg class="icon"><use href="#i-arrow-right"/></svg></button>
-            <button type="button" class="link-btn accent" data-new-receipt><svg class="icon"><use href="#i-plus"/></svg> Novo recibo</button>
-          </footer>
+            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>
         </section>
 
-        <section class="block-card">
-          <header class="block-head">
+        <section class="block-card home-collection-card">
+          <button type="button" class="home-collection-btn" data-home-collection="clientes" aria-label="Abrir todos os clientes">
             <span class="block-icon tone-sky"><svg class="icon"><use href="#i-users"/></svg></span>
-            <div class="block-title">
-              <h2>Clientes</h2>
-              <p>Quem você já atendeu</p>
-            </div>
+            <span class="home-collection-copy">
+              <strong>Clientes</strong>
+              <span>Quem você já atendeu</span>
+            </span>
             <span class="block-count" id="homeClientesCount">0</span>
-          </header>
-          <div class="record-list" id="homeClientes"></div>
-          <footer class="block-foot">
-            <button type="button" class="link-btn" data-nav="clientes">Ver todos <svg class="icon"><use href="#i-arrow-right"/></svg></button>
-          </footer>
+            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>
         </section>
 
         <section class="block-card signature-panel">
@@ -1578,6 +1567,26 @@
         </button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="modal" id="homeCollectionDialog">
+    <div class="modal-card home-collection-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use id="homeCollectionIcon" href="#i-file"/></svg></div>
+        <div>
+          <h3 id="homeCollectionTitle">Laudos</h3>
+          <p id="homeCollectionText">Todos os laudos salvos</p>
+        </div>
+        <button type="button" class="btn-icon" id="homeCollectionClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="record-list home-collection-list" id="homeCollectionList"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="homeCollectionArea">Abrir área completa</button>
+        <button type="button" class="btn btn-primary" id="homeCollectionDone">Fechar</button>
+      </div>
+    </div>
   </dialog>
 
   <dialog class="modal" id="agendaArchiveDialog">

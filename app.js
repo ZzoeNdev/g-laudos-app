@@ -168,6 +168,7 @@
   let agendaCepDataCep = "";
   let agendaNotifyTimer = null;
   let agendaDetailId = null;
+  let homeCollectionKind = "";
   let finances = [];
   let financeEditingId = null;
   let financeGroupSelectedKey = "";
@@ -2218,40 +2219,8 @@
     setText("homeRecibosCount", String(recibos.length));
     setText("homeClientesCount", String(clientes.length));
 
-    const homeLaudos = $("#homeLaudos");
-    if (homeLaudos) {
-      homeLaudos.innerHTML = laudos.length
-        ? laudos.slice(0, 3).map(laudoCardHTML).join("")
-        : emptyStateHTML({
-            icon: "i-file",
-            title: "Nenhum laudo ainda",
-            text: "Crie o primeiro laudo e ele aparece aqui, salvo neste aparelho.",
-            action: false
-          });
-    }
-
-    const homeRecibos = $("#homeRecibos");
-    if (homeRecibos) {
-      homeRecibos.innerHTML = recibos.length
-        ? recibos.slice(0, 3).map(reciboCardHTML).join("")
-        : emptyStateHTML({
-            icon: "i-receipt",
-            title: "Nenhum recibo ainda",
-            text: "Emita um recibo de pagamento em poucos campos.",
-            action: false
-          });
-    }
-
-    const homeClientes = $("#homeClientes");
-    if (homeClientes) {
-      homeClientes.innerHTML = clientes.length
-        ? clientes.slice(0, 4).map(clienteCardHTML).join("")
-        : emptyStateHTML({
-            icon: "i-users",
-            title: "Nenhum cliente salvo",
-            text: "O cliente é salvo automaticamente quando você salva um laudo.",
-            action: false
-          });
+    if (homeCollectionKind && $("#homeCollectionDialog") && $("#homeCollectionDialog").open) {
+      renderHomeCollectionDialog();
     }
 
     renderHomeAgenda();
@@ -2259,6 +2228,85 @@
     renderDraftBanner();
     renderSignatureUI();
     fillAgendaClientSelect();
+  }
+
+  function renderHomeCollectionDialog() {
+    const configs = {
+      laudos: {
+        title: "Laudos",
+        icon: "i-file",
+        one: "laudo",
+        many: "laudos",
+        items: laudos,
+        card: laudoCardHTML,
+        emptyTitle: "Nenhum laudo ainda",
+        emptyText: "Crie o primeiro laudo e ele aparece aqui, salvo neste aparelho."
+      },
+      recibos: {
+        title: "Recibos",
+        icon: "i-receipt",
+        one: "recibo",
+        many: "recibos",
+        items: recibos,
+        card: reciboCardHTML,
+        emptyTitle: "Nenhum recibo ainda",
+        emptyText: "Emita um recibo de pagamento em poucos campos."
+      },
+      clientes: {
+        title: "Clientes",
+        icon: "i-users",
+        one: "cliente",
+        many: "clientes",
+        items: clientes,
+        card: clienteCardHTML,
+        emptyTitle: "Nenhum cliente salvo",
+        emptyText: "O cliente é salvo automaticamente quando você salva um laudo."
+      }
+    };
+    const config = configs[homeCollectionKind];
+    if (!config) return;
+    const total = config.items.length;
+    setText("homeCollectionTitle", config.title);
+    setText("homeCollectionText", total
+      ? `${total} ${total === 1 ? config.one : config.many} ${total === 1 ? "salvo" : "salvos"} neste aparelho.`
+      : `Nenhum ${config.one} salvo neste aparelho.`);
+    const icon = $("#homeCollectionIcon");
+    if (icon) icon.setAttribute("href", `#${config.icon}`);
+    const list = $("#homeCollectionList");
+    if (list) {
+      list.innerHTML = total
+        ? config.items.map((item) => config.card(item)).join("")
+        : emptyStateHTML({
+            icon: config.icon,
+            title: config.emptyTitle,
+            text: config.emptyText,
+            action: false
+          });
+    }
+    const area = $("#homeCollectionArea");
+    if (area) {
+      area.innerHTML = `<span>Abrir área de ${config.many}</span><svg class="icon"><use href="#i-arrow-right"/></svg>`;
+    }
+  }
+
+  function openHomeCollection(kind) {
+    if (!["laudos", "recibos", "clientes"].includes(kind)) return;
+    homeCollectionKind = kind;
+    renderHomeCollectionDialog();
+    openDialog($("#homeCollectionDialog"));
+  }
+
+  function closeHomeCollection() {
+    const dialog = $("#homeCollectionDialog");
+    if (dialog && dialog.open) dialog.close();
+    homeCollectionKind = "";
+    body.classList.remove("modal-open");
+  }
+
+  function openHomeCollectionArea() {
+    const kind = homeCollectionKind;
+    closeHomeCollection();
+    if (kind) navigate(kind);
   }
 
   function renderLaudos() {
@@ -3251,26 +3299,26 @@
     return groups;
   }
 
-  function agendaArchiveBreakdown(groups) {
+  function agendaArchiveBreakdownHTML(groups) {
     return [
-      [groups.concluido.length, "concluído", "concluídos"],
-      [groups.reagendado.length, "reagendado", "reagendados"],
-      [groups.cancelado.length, "cancelado", "cancelados"]
+      [groups.concluido.length, "concluído", "concluídos", "is-done"],
+      [groups.reagendado.length, "reagendado", "reagendados", ""],
+      [groups.cancelado.length, "cancelado", "cancelados", ""]
     ].filter(([count]) => count > 0)
-      .map(([count, singular, plural]) => `${count} ${count === 1 ? singular : plural}`)
-      .join(" · ");
+      .map(([count, singular, plural, className]) => `<span class="agenda-archive-count ${className}">${count} ${count === 1 ? singular : plural}</span>`)
+      .join('<span class="agenda-archive-sep"> · </span>');
   }
 
   function agendaArchiveSummaryHTML(groups) {
     const total = groups.concluido.length + groups.reagendado.length + groups.cancelado.length;
     if (!total) return "";
-    const breakdown = agendaArchiveBreakdown(groups);
+    const breakdown = agendaArchiveBreakdownHTML(groups);
     return `
       <button type="button" class="agenda-archive-card" data-agenda-archive-open aria-label="Abrir ${total} compromisso${total === 1 ? "" : "s"} arquivado${total === 1 ? "" : "s"}">
         <span class="agenda-archive-icon"><svg class="icon"><use href="#i-list"/></svg></span>
         <span class="agenda-archive-copy">
           <strong>${total} arquivado${total === 1 ? "" : "s"}</strong>
-          <span>${esc(breakdown)}</span>
+          <span>${breakdown}</span>
         </span>
         <span class="agenda-archive-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
       </button>`;
@@ -3298,7 +3346,11 @@
   function renderAgendaArchiveDialog() {
     const groups = agendaArchivedGroups();
     const total = groups.concluido.length + groups.reagendado.length + groups.cancelado.length;
-    setText("agendaArchiveText", total ? agendaArchiveBreakdown(groups) : "Nenhum compromisso arquivado.");
+    const text = $("#agendaArchiveText");
+    if (text) {
+      if (total) text.innerHTML = agendaArchiveBreakdownHTML(groups);
+      else text.textContent = "Nenhum compromisso arquivado.";
+    }
     const list = $("#agendaArchiveList");
     if (!list) return;
     if (!total) {
@@ -3311,11 +3363,11 @@
       return;
     }
     list.innerHTML = [
-      ["Concluídos", groups.concluido],
-      ["Reagendados", groups.reagendado],
-      ["Cancelados", groups.cancelado]
-    ].filter(([, items]) => items.length).map(([title, items]) => `
-      <section class="agenda-archive-section">
+      ["Concluídos", groups.concluido, "is-done"],
+      ["Reagendados", groups.reagendado, ""],
+      ["Cancelados", groups.cancelado, ""]
+    ].filter(([, items]) => items.length).map(([title, items, className]) => `
+      <section class="agenda-archive-section ${className}">
         <h4 class="agenda-archive-section-title"><span>${title}</span><span>${items.length}</span></h4>
         <div class="agenda-archive-items">${items.map(agendaArchiveItemHTML).join("")}</div>
       </section>`).join("");
@@ -5417,6 +5469,26 @@
         body.classList.remove("modal-open");
       });
     }
+    const homeCollectionClose = $("#homeCollectionClose");
+    if (homeCollectionClose) homeCollectionClose.addEventListener("click", closeHomeCollection);
+    const homeCollectionDone = $("#homeCollectionDone");
+    if (homeCollectionDone) homeCollectionDone.addEventListener("click", closeHomeCollection);
+    const homeCollectionArea = $("#homeCollectionArea");
+    if (homeCollectionArea) homeCollectionArea.addEventListener("click", openHomeCollectionArea);
+    const homeCollectionDialog = $("#homeCollectionDialog");
+    if (homeCollectionDialog) {
+      homeCollectionDialog.addEventListener("click", (e) => {
+        if (e.target === homeCollectionDialog) closeHomeCollection();
+      });
+      homeCollectionDialog.addEventListener("close", () => {
+        homeCollectionKind = "";
+        body.classList.remove("modal-open");
+      });
+      homeCollectionDialog.addEventListener("cancel", () => {
+        homeCollectionKind = "";
+        body.classList.remove("modal-open");
+      });
+    }
     const agendaArchiveClose = $("#agendaArchiveClose");
     if (agendaArchiveClose) agendaArchiveClose.addEventListener("click", closeAgendaArchive);
     const agendaArchiveDone = $("#agendaArchiveDone");
@@ -5899,10 +5971,19 @@
     });
 
     document.addEventListener("click", (e) => {
+      const closeHomeDialog = () => {
+        if ($("#homeCollectionDialog") && $("#homeCollectionDialog").open) closeHomeCollection();
+      };
       const nav = e.target.closest("[data-nav]");
       if (nav) {
         e.preventDefault();
         navigate(nav.dataset.nav);
+        return;
+      }
+      const homeCollection = e.target.closest("[data-home-collection]");
+      if (homeCollection) {
+        e.preventDefault();
+        openHomeCollection(homeCollection.dataset.homeCollection);
         return;
       }
       const newBtn = e.target.closest("[data-new-laudo]");
@@ -5989,12 +6070,14 @@
       const open = e.target.closest("[data-open-laudo]");
       if (open) {
         e.preventDefault();
+        closeHomeDialog();
         openLaudo(open.dataset.openLaudo);
         return;
       }
       const openReceipt = e.target.closest("[data-open-recibo]");
       if (openReceipt) {
         e.preventDefault();
+        closeHomeDialog();
         openRecibo(openReceipt.dataset.openRecibo);
         return;
       }
@@ -6002,6 +6085,7 @@
       if (del) {
         e.preventDefault();
         e.stopPropagation();
+        closeHomeDialog();
         requestDeleteLaudo(del.dataset.delLaudo);
         return;
       }
@@ -6009,6 +6093,7 @@
       if (delReceipt) {
         e.preventDefault();
         e.stopPropagation();
+        closeHomeDialog();
         requestDeleteRecibo(delReceipt.dataset.delRecibo);
         return;
       }
@@ -6016,6 +6101,7 @@
       if (editClient) {
         e.preventDefault();
         e.stopPropagation();
+        closeHomeDialog();
         openClientDialog(editClient.dataset.editClient);
         return;
       }
@@ -6023,12 +6109,14 @@
       if (delClient) {
         e.preventDefault();
         e.stopPropagation();
+        closeHomeDialog();
         requestDeleteClient(delClient.dataset.delClient);
         return;
       }
       const use = e.target.closest("[data-use-client]");
       if (use) {
         e.preventDefault();
+        closeHomeDialog();
         openDocChoice(use.dataset.useClient);
         return;
       }

@@ -8,7 +8,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 
 ## O que ele faz
 
-- Painel em blocos com laudos, recibos, clientes e assinatura.
+- Painel com agenda, assinatura e cartões compactos de **laudos, recibos e clientes**, que mostram apenas as quantidades e abrem a lista completa ao tocar.
 - Laudo em etapas, com opção de **pular** qualquer etapa e voltar depois.
 - **Recibo de pagamento** com pagador, CPF/CNPJ, endereço, valor, serviço, forma de pagamento e PDF A4.
 - Ao tocar em um cliente, o app pergunta se você quer um **laudo** ou um **recibo**, já com os dados preenchidos.

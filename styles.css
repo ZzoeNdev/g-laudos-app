@@ -2869,6 +2869,44 @@ select:focus {
 .link-btn.accent { color: #087da5; font-weight: 700; }
 .link-btn .icon { width: 14px; height: 14px; }
 
+.home-collection-card { padding: 16px 18px; transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s; }
+.home-collection-card:hover { border-color: #b9dbe9; box-shadow: 0 16px 32px rgba(4, 62, 84, 0.09); transform: translateY(-1px); }
+.home-collection-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.home-collection-btn:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: 4px; border-radius: 10px; }
+.home-collection-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.home-collection-copy strong { font-size: 15.5px; font-weight: 750; letter-spacing: -0.02em; color: #042c3d; }
+.home-collection-copy > span { font-size: 11px; color: #6b8797; }
+.home-collection-go { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 9px; color: #a9bcc6; transition: color 0.15s, transform 0.15s, background 0.15s; }
+.home-collection-go .icon { width: 15px; height: 15px; }
+.home-collection-btn:hover .home-collection-go { color: #087da5; background: #eef8fc; transform: translateX(1px); }
+
+.home-collection-modal {
+  width: min(760px, calc(100vw - 30px));
+  max-height: calc(100vh - 34px);
+  display: flex;
+  flex-direction: column;
+}
+.home-collection-modal .modal-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.home-collection-list { gap: 9px; }
+
 .block-grid .signature-panel {
   grid-column: 1 / -1;
   display: flex;
@@ -3336,6 +3374,7 @@ select:focus {
 .agenda-archive-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
 .agenda-archive-copy strong { font-size: 13px; font-weight: 750; color: #0d2d3a; }
 .agenda-archive-copy > span { font-size: 10.5px; line-height: 1.45; color: #7b96a3; }
+.agenda-archive-count.is-done { color: #0c8f6a; font-weight: 750; }
 .agenda-archive-go { width: 30px; flex: none; display: grid; place-items: center; color: #a9bcc6; transition: color 0.15s, transform 0.15s; }
 .agenda-archive-go .icon { width: 16px; height: 16px; }
 .agenda-archive-card:hover .agenda-archive-go { color: #087da5; transform: translateX(1px); }
@@ -3375,6 +3414,8 @@ select:focus {
   text-align: center;
   letter-spacing: 0;
 }
+.agenda-archive-section.is-done .agenda-archive-section-title { color: #0c8f6a; }
+.agenda-archive-section.is-done .agenda-archive-section-title span:last-child { background: #e6f7ee; color: #0c8f6a; }
 .agenda-archive-items { display: flex; flex-direction: column; gap: 8px; }
 .agenda-archive-item {
   display: flex;
@@ -3827,7 +3868,7 @@ select:focus {
 .agenda-status.is-agendado { background: #eaf5fb; color: #087da5; }
 .agenda-status.is-confirmado { background: #e6f7ee; color: #0c8f6a; }
 .agenda-status.is-reagendado { background: #fff4e2; color: #b5761f; }
-.agenda-status.is-concluido { background: #e9eef2; color: #4f6b79; }
+.agenda-status.is-concluido { background: #e6f7ee; color: #0c8f6a; }
 .agenda-status.is-cancelado { background: #fdeceb; color: #c0433a; }
 .agenda-row .agenda-status { flex: none; margin-right: 2px; }
 .agenda-card-kicker .agenda-status { margin-right: 5px; }
