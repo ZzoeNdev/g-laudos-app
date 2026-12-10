@@ -20,7 +20,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
 - **Lembretes** no horário e **1 hora antes**, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
-- **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz ou oferecidos ao concluir um laudo ou recibo.
+- **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz (inclusive pelo microfone da tela inicial) ou oferecidos ao concluir um laudo ou recibo.
 - **Categorização automática** dos lançamentos (ex.: “gasolina 100” vira Transporte; “pagamento Enzzo 100” vira Pagamentos), com aviso quando um gasto ou entrada parecido já existe na mesma categoria.
 - **Lucro do dia e do mês** comparando entradas e gastos, com os totais mensais recomeçando quando o mês vira.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
@@ -81,7 +81,7 @@ Os lembretes usam a API de notificações e o service worker. No iPhone, as noti
 
 1. No painel, toque em **Lançamentos**, acima dos blocos de resumo. A aba mostra entradas, gastos, lucro do mês, o resumo de hoje e a lista do mês.
 2. Toque em **Novo lançamento** e escolha **Gasto** ou **Entrada**.
-3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar.
+3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar. Na tela inicial, o **microfone ao lado de Lançamentos** já abre o cadastro ouvindo: comece falando “gasto” ou “entrada” e o tipo é escolhido sozinho.
 4. Confira data, categoria, descrição e toque em **Salvar lançamento**.
 5. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.
 6. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.

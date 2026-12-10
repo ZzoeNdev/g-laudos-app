@@ -3695,8 +3695,19 @@
       .replace(/r\$\s*/gi, " ")
       .replace(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?/g, " ")
       .replace(/\b(reais|real|conto|pila|mil)\b/gi, " ")
+      .replace(/^\s*(?:gasto|gastei|despesa|entrada|receita)\b\s*(?:de|do|da|em|no|na|com)?\s*/i, "")
       .replace(/\s+/g, " ")
       .trim();
+  }
+
+  function detectFinanceType(text) {
+    const key = norm(text);
+    if (!key) return "";
+    const income = /\b(entrada|entrou|recebi|recebimento|receita|ganhei|vendi|venda|faturei|cliente pagou)\b/.test(key);
+    const expense = /\b(gasto|gastei|despesa|paguei|comprei|compra|custo|saida)\b/.test(key);
+    if (income && !expense) return "income";
+    if (expense && !income) return "expense";
+    return "";
   }
 
   function financeCategoryOptions(type, selected) {
@@ -3803,6 +3814,8 @@
       updateFinanceQuickHint("");
       return;
     }
+    const detectedType = detectFinanceType(text);
+    if (detectedType && detectedType !== financeType) setFinanceType(detectedType);
     const amount = extractFinanceAmount(text);
     const category = categorizeFinance(text, financeType);
     const description = financeDescriptionFromText(text);
@@ -3818,7 +3831,10 @@
       sel.value = category;
     }
     const descEl = $("#financeDesc");
-    if (descEl) descEl.value = description || text;
+    if (descEl) {
+      const fallback = detectedType === "income" ? "Entrada" : detectedType === "expense" ? "Gasto" : text;
+      descEl.value = description || fallback;
+    }
     updateFinanceQuickHint(text, amount, category);
   }
 
@@ -3973,7 +3989,8 @@
 
   function startFinanceVoice() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const btn = $("#financeMic");
+    const buttons = [$("#financeMic"), $("#homeFinanceMic")].filter(Boolean);
+    const setListening = (on) => buttons.forEach((btn) => btn.classList.toggle("is-listening", on));
     if (!SR) {
       showToast("Este navegador não tem ditado por voz. Escreva o lançamento.", "error");
       return;
@@ -3989,7 +4006,7 @@
     recognition.maxAlternatives = 1;
     financeRecognition = recognition;
     financeVoiceActive = true;
-    if (btn) btn.classList.add("is-listening");
+    setListening(true);
     recognition.onresult = (event) => {
       let transcript = "";
       for (let i = 0; i < event.results.length; i++) {
@@ -4005,15 +4022,22 @@
     recognition.onend = () => {
       financeVoiceActive = false;
       financeRecognition = null;
-      if (btn) btn.classList.remove("is-listening");
+      setListening(false);
     };
     try {
       recognition.start();
-      showToast("Pode falar. Ex.: gasolina 100.");
+      showToast("Pode falar. Ex.: gasolina 100 ou entrada 500.");
     } catch {
       financeVoiceActive = false;
-      if (btn) btn.classList.remove("is-listening");
+      setListening(false);
     }
+  }
+
+  function startHomeFinanceVoice() {
+    openFinanceDialog({ type: "expense" });
+    setTimeout(() => {
+      if (els.financeDialog && els.financeDialog.open) startFinanceVoice();
+    }, 220);
   }
 
   function offerFinanceAfterRecibo(rec) {
@@ -5177,6 +5201,8 @@
     }
     const financeMic = $("#financeMic");
     if (financeMic) financeMic.addEventListener("click", startFinanceVoice);
+    const homeFinanceMic = $("#homeFinanceMic");
+    if (homeFinanceMic) homeFinanceMic.addEventListener("click", startHomeFinanceVoice);
     if (els.financeDialog) {
       els.financeDialog.addEventListener("click", (e) => {
         if (e.target === els.financeDialog) closeFinanceDialog();

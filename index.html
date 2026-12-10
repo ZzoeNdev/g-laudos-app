@@ -119,18 +119,23 @@
         </div>
       </div>
 
-      <button type="button" class="finance-strip" data-nav="financeiro" aria-label="Abrir lançamentos financeiros">
-        <span class="finance-strip-icon"><svg class="icon"><use href="#i-wallet"/></svg></span>
-        <span class="finance-strip-text">
-          <strong>Lançamentos</strong>
-          <span>Gastos, entradas e lucro deste mês</span>
-        </span>
-        <span class="finance-strip-value">
-          <strong id="homeFinanceNet">R$ 0,00</strong>
-          <span id="homeFinanceLabel">Lucro do mês</span>
-        </span>
-        <svg class="icon finance-strip-arrow"><use href="#i-arrow-right"/></svg>
-      </button>
+      <div class="finance-strip-row">
+        <button type="button" class="finance-strip" data-nav="financeiro" aria-label="Abrir lançamentos financeiros">
+          <span class="finance-strip-icon"><svg class="icon"><use href="#i-wallet"/></svg></span>
+          <span class="finance-strip-text">
+            <strong>Lançamentos</strong>
+            <span>Gastos, entradas e lucro deste mês</span>
+          </span>
+          <span class="finance-strip-value">
+            <strong id="homeFinanceNet">R$ 0,00</strong>
+            <span id="homeFinanceLabel">Lucro do mês</span>
+          </span>
+          <svg class="icon finance-strip-arrow"><use href="#i-arrow-right"/></svg>
+        </button>
+        <button type="button" class="finance-strip-mic" id="homeFinanceMic" aria-label="Falar um gasto ou uma entrada">
+          <svg class="icon"><use href="#i-mic"/></svg>
+        </button>
+      </div>
 
       <div class="stat-row">
         <button type="button" class="stat-card" data-nav="laudos" aria-label="Ver laudos">
