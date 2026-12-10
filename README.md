@@ -2,7 +2,7 @@
 
 Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
 
-O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço.
+O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço. O módulo **Lançamentos** controla gastos e recebimentos do mês e mostra o lucro do dia e do mês.
 
 ---
 
@@ -17,9 +17,12 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Consulta de CNPJ** pela BrasilAPI: ao digitar o CNPJ, razão social, endereço, CEP, telefone e e-mail são preenchidos automaticamente.
 - **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
-- **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão.
-- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração e endereço, com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
-- **Lembretes** no horário e cerca de 10 minutos antes, usando a API de notificações do navegador quando permitida.
+- **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
+- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
+- **Lembretes** no horário e **1 hora antes**, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
+- **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz ou oferecidos ao concluir um laudo ou recibo.
+- **Categorização automática** dos lançamentos (ex.: “gasolina 100” vira Transporte; “pagamento Enzzo 100” vira Pagamentos), com aviso quando um gasto ou entrada parecido já existe na mesma categoria.
+- **Lucro do dia e do mês** comparando entradas e gastos, com os totais mensais recomeçando quando o mês vira.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
 - **Envio do PDF do laudo pelo WhatsApp**: o app baixa o PDF e abre a conversa do telefone informado, sem texto automático e sem WhatsApp Web.
 - Endereço preenchido pela busca de CEP (ViaCEP, com BrasilAPI como reserva).
@@ -66,13 +69,24 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 ### Agenda e lembretes
 
 1. Abra **Agenda** na barra inferior ou no bloco do painel. Os compromissos já salvos aparecem no topo da aba, acima do formulário.
-2. Informe cliente, telefone, serviço, data, horário e duração.
+2. Informe cliente, telefone, serviço, data, horário e duração e escolha o **status** (Agendado, Confirmado, Reagendado, Concluído ou Cancelado).
 3. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
-4. Toque em **Salvar compromisso**.
+4. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.
 5. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
-6. Toque em **Ativar lembretes** e permita notificações. O app avisa 10 minutos antes e na hora.
+6. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e na hora.
 
 Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
+
+### Financeiro / Lançamentos
+
+1. No painel, toque em **Lançamentos**, acima dos blocos de resumo. A aba mostra entradas, gastos, lucro do mês, o resumo de hoje e a lista do mês.
+2. Toque em **Novo lançamento** e escolha **Gasto** ou **Entrada**.
+3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar.
+4. Confira data, categoria, descrição e toque em **Salvar lançamento**.
+5. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.
+6. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.
+
+Os totais são sempre do mês atual: ao virar o mês, o lucro e os gastos começam zerados, e os lançamentos antigos continuam guardados.
 
 ### Compartilhar o PDF no WhatsApp
 
@@ -154,7 +168,7 @@ No computador, use o ícone de instalação na barra de endereço do Chrome ou E
 laudo-gservicos/
 ├─ index.html              # painel, laudo, recibo e folhas do PDF
 ├─ styles.css              # tema claro da interface + estilos do PDF
-├─ app.js                  # laudos, recibos, clientes, assinatura, fotos e PDF
+├─ app.js                  # laudos, recibos, clientes, agenda, financeiro, assinatura, fotos e PDF
 ├─ manifest.webmanifest    # configuração do PWA
 ├─ sw.js                   # cache offline
 ├─ assets/
@@ -216,6 +230,7 @@ Tudo fica apenas no navegador do próprio dispositivo:
 - **Recibos salvos**: `localStorage`, chave `glaudos.recibos.v1`.
 - **Clientes salvos**: `localStorage`, chave `glaudos.clientes.v1`.
 - **Agenda**: `localStorage`, chave `glaudos.agenda.v1`.
+- **Lançamentos financeiros**: `localStorage`, chave `glaudos.finance.v1`.
 - **Preferência de notificações**: `localStorage`, chave `glaudos.notify.pref.v1`.
 - **Dados da empresa**: `localStorage`, chave `glaudos.company.v1`.
 - **Fotos de cada laudo** e **assinatura**: `IndexedDB` (banco `glaudos-db`).

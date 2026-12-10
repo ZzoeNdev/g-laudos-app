@@ -17,6 +17,7 @@
   const COMPANY_KEY = "glaudos.company.v1";
   const CNPJ_CACHE_KEY = "glaudos.cnpj.cache.v1";
   const AGENDA_KEY = "glaudos.agenda.v1";
+  const FINANCE_KEY = "glaudos.finance.v1";
   const NOTIFY_PREF_KEY = "glaudos.notify.pref.v1";
 
   const DEFAULT_COMPANY = {
@@ -40,7 +41,7 @@
   const PDF_H = 842.25;
 
   const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
-  const VIEWS = ["home", "laudos", "recibos", "agenda", "clientes", "novo", "recibo"];
+  const VIEWS = ["home", "laudos", "recibos", "agenda", "clientes", "financeiro", "novo", "recibo"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -67,6 +68,7 @@
     clientDialog: $("#clientDialog"),
     companyDialog: $("#companyDialog"),
     billDialog: $("#billDialog"),
+    financeDialog: $("#financeDialog"),
     billFileInput: $("#billFileInput"),
     billCameraInput: $("#billCameraInput"),
     installBtn: $("#installBtn"),
@@ -164,6 +166,12 @@
   let agendaCepData = null;
   let agendaCepDataCep = "";
   let agendaNotifyTimer = null;
+  let finances = [];
+  let financeEditingId = null;
+  let financeType = "expense";
+  let financeSource = "manual";
+  let financeRecognition = null;
+  let financeVoiceActive = false;
   let currentLaudoId = null;
   let currentReciboId = null;
   let receipt = emptyReceipt();
@@ -181,6 +189,7 @@
   let receiptCepTimer = null;
   let receiptCepController = null;
   let confirmAction = null;
+  let confirmCancelAction = null;
   let preparedLaudo = null;
   let prepareLaudoTimer = null;
   let prepareLaudoToken = 0;
@@ -365,6 +374,9 @@
   }
   function persistAgenda() {
     safeStorageSet(AGENDA_KEY, JSON.stringify(agenda));
+  }
+  function persistFinances() {
+    safeStorageSet(FINANCE_KEY, JSON.stringify(finances));
   }
 
   /* ---------------- CEP ---------------- */
@@ -1360,7 +1372,7 @@
     }
   }
 
-  function askConfirm({ title, text, okLabel = "Confirmar", danger = false }, action) {
+  function askConfirm({ title, text, okLabel = "Confirmar", cancelLabel = "Cancelar", danger = false }, action, onCancel = null) {
     setText("confirmTitle", title);
     setText("confirmText", text);
     const ok = $("#confirmOk");
@@ -1368,7 +1380,10 @@
       ok.textContent = okLabel;
       ok.classList.toggle("btn-danger", !!danger);
     }
+    const cancel = $("#confirmCancel");
+    if (cancel) cancel.textContent = cancelLabel;
     confirmAction = action;
+    confirmCancelAction = onCancel;
     openDialog(els.confirmDialog);
   }
 
@@ -1829,14 +1844,18 @@
     recibos = readJSON(RECIBOS_KEY, []);
     clientes = readJSON(CLIENTES_KEY, []);
     agenda = readJSON(AGENDA_KEY, []);
+    finances = readJSON(FINANCE_KEY, []);
     if (!Array.isArray(laudos)) laudos = [];
     if (!Array.isArray(recibos)) recibos = [];
     if (!Array.isArray(clientes)) clientes = [];
     if (!Array.isArray(agenda)) agenda = [];
+    if (!Array.isArray(finances)) finances = [];
     laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     recibos = recibos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     agenda = agenda.filter((item) => item && item.id && item.date && item.time);
+    finances = finances.filter((item) => item && item.id && item.amount);
+    finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
   }
 
   function loadImageFromSrc(src) {
@@ -2233,6 +2252,7 @@
     }
 
     renderHomeAgenda();
+    renderHomeFinance();
     renderDraftBanner();
     renderSignatureUI();
     fillAgendaClientSelect();
@@ -2362,6 +2382,7 @@
       updateAgendaNotifyStatus();
     }
     if (view === "clientes") renderClientes();
+    if (view === "financeiro") renderFinance();
     if (view === "novo") {
       requestAnimationFrame(() => {
         fitPreview();
@@ -2623,8 +2644,9 @@
     askConfirm({
       title: "Laudo concluído!",
       text: `Quer emitir um recibo de pagamento para ${state.clientName || "este cliente"} agora?`,
-      okLabel: "Criar recibo"
-    }, startReciboFromLaudo);
+      okLabel: "Criar recibo",
+      cancelLabel: "Agora não"
+    }, startReciboFromLaudo, offerFinanceAfterLaudo);
   }
 
   function openDocChoice(clientId = null) {
@@ -2921,6 +2943,7 @@
     agendaDate: "date",
     agendaTime: "time",
     agendaDuration: "duration",
+    agendaStatus: "status",
     agendaCep: "cep",
     agendaAddress: "address",
     agendaNumber: "number"
@@ -3123,6 +3146,19 @@
     agendaCepTimer = setTimeout(() => lookupAgendaCep(cep), 360);
   }
 
+  function agendaStatusInfo(item) {
+    const label = String((item && item.status) || "Agendado").trim() || "Agendado";
+    const key = norm(label);
+    const map = {
+      agendado: "is-agendado",
+      confirmado: "is-confirmado",
+      reagendado: "is-reagendado",
+      concluido: "is-concluido",
+      cancelado: "is-cancelado"
+    };
+    return { label, className: map[key] || "is-agendado", key };
+  }
+
   function agendaCardHTML(item, { compact = false } = {}) {
     const past = agendaIsPast(item);
     const phone = String(item.phone || "").trim();
@@ -3130,6 +3166,7 @@
     const maps = agendaMapsUrl(item);
     const whats = agendaWhatsAppUrl(item);
     const meta = [item.service, phone].filter(Boolean).join(" · ");
+    const status = agendaStatusInfo(item);
     if (compact) {
       return `
         <article class="agenda-row${past ? " is-past" : ""}">
@@ -3138,6 +3175,7 @@
             <strong>${esc(item.name || "Cliente")}</strong>
             <span>${esc([agendaWhenText(item), item.service].filter(Boolean).join(" · "))}</span>
           </span>
+          <span class="agenda-status ${status.className}">${esc(status.label)}</span>
           ${waze ? `<a class="agenda-row-go" href="${esc(waze)}" target="_blank" rel="noopener" aria-label="Abrir no Waze"><svg class="icon"><use href="#i-navigation"/></svg></a>` : ""}
         </article>`;
     }
@@ -3148,7 +3186,7 @@
           <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
         </div>
         <div class="agenda-card-body">
-          <span class="agenda-card-kicker">${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
+          <span class="agenda-card-kicker"><span class="agenda-status ${status.className}">${esc(status.label)}</span> ${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
           <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
           <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
           ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
@@ -3244,6 +3282,7 @@
       agendaDate: todayISO(),
       agendaTime: defaultAgendaTime(),
       agendaDuration: "60",
+      agendaStatus: "Agendado",
       agendaCep: "",
       agendaAddress: "",
       agendaNumber: ""
@@ -3299,6 +3338,8 @@
       const el = document.getElementById(fieldId);
       if (el) el.value = item[key] ?? "";
     });
+    const statusSelect = $("#agendaStatus");
+    if (statusSelect) statusSelect.value = item.status || "Agendado";
     const setValue = (fieldId, value) => {
       const el = document.getElementById(fieldId);
       if (el) el.value = value || "";
@@ -3431,13 +3472,13 @@
     }
     button.disabled = false;
     if (Notification.permission === "granted") {
-      status.textContent = "Lembretes ativos: 10 minutos antes e na hora do compromisso.";
+      status.textContent = "Lembretes ativos: 1 hora antes e na hora do compromisso.";
       button.textContent = "Testar lembrete";
     } else if (Notification.permission === "denied") {
       status.textContent = "Notificações bloqueadas. Libere nas configurações do navegador para receber os avisos.";
       button.textContent = "Como ativar";
     } else {
-      status.textContent = "Ative para avisar 10 minutos antes e na hora.";
+      status.textContent = "Ative para avisar 1 hora antes e na hora.";
       button.textContent = "Ativar lembretes";
     }
   }
@@ -3463,7 +3504,7 @@
       updateAgendaNotifyStatus();
       if (permission === "granted") {
         showToast("Lembretes ativados.");
-        showLocalNotification("G Laudos — lembretes ativos", "Você será avisado 10 minutos antes e na hora dos compromissos.", "glaudos-welcome");
+        showLocalNotification("G Laudos — lembretes ativos", "Você será avisado 1 hora antes e na hora dos compromissos.", "glaudos-welcome");
         checkAgendaReminders();
       } else {
         showToast("Sem permissão, os avisos só aparecem com o app aberto.", "error");
@@ -3502,15 +3543,16 @@
     }
   }
 
-  function notifyAgendaItem(item, kind) {
+  function notifyAgendaItem(item, kind, minutesLeft = 60) {
     const name = item.name || "Compromisso";
     const time = item.time || "";
     const service = item.service ? ` · ${item.service}` : "";
-    const title = kind === "before" ? `Em 10 minutos: ${name}` : `Agora: ${name}`;
+    const beforeLabel = minutesLeft >= 50 ? "Em 1 hora" : `Em ${minutesLeft} min`;
+    const title = kind === "before" ? `${beforeLabel}: ${name}` : `Agora: ${name}`;
     const body = `${time}${service}${item.address ? ` — ${item.address}` : ""}`;
     const shown = showLocalNotification(title, body, `glaudos-agenda-${item.id}-${kind}`);
     if (!shown && !document.hidden) {
-      showToast(`${kind === "before" ? "Em 10 minutos" : "Agora"}: ${name} às ${time}.`);
+      showToast(`${kind === "before" ? beforeLabel : "Agora"}: ${name} às ${time}.`);
     } else if (shown && !document.hidden) {
       showToast(`${kind === "before" ? "Lembrete enviado" : "Compromisso agora"}: ${name} às ${time}.`);
     }
@@ -3520,14 +3562,16 @@
     const now = Date.now();
     let changed = false;
     agenda.forEach((item) => {
+      const statusKey = agendaStatusInfo(item).key;
+      if (statusKey === "cancelado" || statusKey === "concluido") return;
       const start = agendaDateTime(item);
       if (!start) return;
       const startMs = start.getTime();
-      const beforeMs = startMs - 10 * 60000;
-      if (!item.notifiedBefore && now >= beforeMs && now < startMs && now - beforeMs <= 45 * 60000) {
+      const beforeMs = startMs - 60 * 60000;
+      if (!item.notifiedBefore && now >= beforeMs && now < startMs) {
         item.notifiedBefore = new Date().toISOString();
         changed = true;
-        notifyAgendaItem(item, "before");
+        notifyAgendaItem(item, "before", Math.max(1, Math.round((startMs - now) / 60000)));
       }
       if (!item.notifiedAt && now >= startMs && now - startMs <= 45 * 60000) {
         item.notifiedAt = new Date().toISOString();
@@ -3551,6 +3595,456 @@
     clearInterval(agendaNotifyTimer);
     agendaNotifyTimer = setInterval(checkAgendaReminders, 30000);
     checkAgendaReminders();
+  }
+
+  /* ---------------- financeiro ---------------- */
+
+  const FINANCE_CATEGORIES = {
+    expense: ["Transporte", "Materiais", "Alimentação", "Ferramentas", "Pagamentos", "Serviços", "Outros"],
+    income: ["Serviços", "Recebimento de cliente", "Venda", "Pagamentos", "Outros"]
+  };
+
+  const FINANCE_CATEGORY_RULES = [
+    {
+      category: "Pagamentos",
+      words: ["pagamento", "paguei", "pagar", "salario", "comissao", "diaria", "aula", "enzo", "reembolso", "repasse", "adiantamento"]
+    },
+    {
+      category: "Transporte",
+      words: ["gasolina", "combustivel", "diesel", "etanol", "alcool", "posto", "uber", "taxi", "onibus", "passagem", "pedagio", "estacionamento", "lavagem", "manutencao", "mecanico", "carro", "pneu", "oleo", "revisao", "moto", "van", "caminhao", "guincho"]
+    },
+    {
+      category: "Materiais",
+      words: ["material", "materiais", "tubo", "cano", "conexao", "joelho", "registro", "cola", "adesivo", "fita", "tinta", "cimento", "areia", "brita", "ferragem", "parafuso", "vedante", "mangueira", "valvula", "luva", "reducao", "torneira", "caixa", "água", "esgoto"]
+    },
+    {
+      category: "Alimentação",
+      words: ["almoco", "janta", "jantar", "lanche", "mercado", "padaria", "restaurante", "cafe", "comida", "ifood", "refeicao", "suco", "marmita", "pizza", "acougue"]
+    },
+    {
+      category: "Ferramentas",
+      words: ["ferramenta", "bomba", "maquina", "equipamento", "detector", "martelo", "chave", "furadeira", "serra", "esmerilhadeira", "compressor"]
+    },
+    {
+      category: "Serviços",
+      words: ["servico", "servicos", "laudo", "vistoria", "conserto", "mano", "ajudante", "terceirizado", "frete", "instalacao", "reparo"]
+    }
+  ];
+
+  const FINANCE_MONTHS = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+  ];
+
+  function financeMonthKey(value) {
+    return String(value || todayISO()).slice(0, 7);
+  }
+
+  function financeCurrentMonthKey() {
+    return todayISO().slice(0, 7);
+  }
+
+  function financeMonthLabel(key) {
+    const [year, month] = String(key || financeCurrentMonthKey()).split("-");
+    const name = FINANCE_MONTHS[Number(month) - 1];
+    return name ? `${name} de ${year}` : "Este mês";
+  }
+
+  function financeMonthEntries() {
+    const key = financeCurrentMonthKey();
+    return finances.filter((item) => financeMonthKey(item.date) === key);
+  }
+
+  function financeTotals(entries) {
+    let income = 0;
+    let expense = 0;
+    entries.forEach((item) => {
+      const amount = Number(item.amount) || 0;
+      if (item.type === "income") income += amount;
+      else expense += amount;
+    });
+    return { income, expense, net: income - expense };
+  }
+
+  function financeTypeLabel(type) {
+    return type === "income" ? "Entrada" : "Gasto";
+  }
+
+  function categorizeFinance(text, type = "expense") {
+    const key = norm(text);
+    if (key) {
+      const rule = FINANCE_CATEGORY_RULES.find((item) => item.words.some((word) => key.includes(word)));
+      if (rule) return rule.category;
+    }
+    return type === "income" ? "Serviços" : "Outros";
+  }
+
+  function extractFinanceAmount(text) {
+    const source = String(text || "").replace(/r\$\s*/gi, " ");
+    const matches = [...source.matchAll(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?/g)];
+    if (!matches.length) return null;
+    const last = matches[matches.length - 1];
+    const intPart = last[1].replace(/\./g, "");
+    const dec = last[2] ? `.${last[2]}` : "";
+    const value = Number(`${intPart}${dec}`);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  }
+
+  function financeDescriptionFromText(text) {
+    return String(text || "")
+      .replace(/r\$\s*/gi, " ")
+      .replace(/(\d{1,3}(?:\.\d{3})+|\d+)(?:,\d{1,2})?/g, " ")
+      .replace(/\b(reais|real|conto|pila|mil)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function financeCategoryOptions(type, selected) {
+    const list = FINANCE_CATEGORIES[type] || FINANCE_CATEGORIES.expense;
+    const categories = selected && !list.includes(selected) ? [selected, ...list] : list;
+    return categories
+      .map((category) => `<option value="${esc(category)}"${category === selected ? " selected" : ""}>${esc(category)}</option>`)
+      .join("");
+  }
+
+  function updateFinanceQuickHint(raw, amount, category) {
+    const hint = $("#financeQuickHint");
+    if (!hint) return;
+    const text = String(raw || "").trim();
+    if (!text) {
+      hint.textContent = "A categoria e o valor são preenchidos automaticamente. Você pode ajustar abaixo.";
+      hint.classList.remove("is-ok");
+      return;
+    }
+    const bits = [];
+    if (amount !== null && amount !== undefined) bits.push(formatBRL(amount));
+    if (category) bits.push(category);
+    hint.textContent = bits.length
+      ? `Entendi: ${bits.join(" · ")}. Ajuste se precisar.`
+      : "Não identifiquei o valor. Informe abaixo.";
+    hint.classList.toggle("is-ok", bits.length > 0);
+  }
+
+  function setFinanceType(type) {
+    financeType = type === "income" ? "income" : "expense";
+    $$(".finance-type-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.financeType === financeType);
+    });
+    const quick = $("#financeQuick");
+    if (quick) {
+      quick.placeholder = financeType === "income" ? "Ex.: recebimento cliente 500" : "Ex.: gasolina 100";
+    }
+    const sel = $("#financeCategory");
+    if (sel) {
+      const list = FINANCE_CATEGORIES[financeType] || FINANCE_CATEGORIES.expense;
+      const current = sel.value;
+      let next = list.includes(current) ? current : (financeType === "income" ? "Serviços" : "Outros");
+      if (!next || !list.includes(next)) next = list[0];
+      sel.innerHTML = financeCategoryOptions(financeType, next);
+      sel.value = next;
+    }
+    updateFinanceDialogCopy();
+  }
+
+  function updateFinanceDialogCopy() {
+    const isIncome = financeType === "income";
+    setText("financeDialogTitle", financeEditingId ? "Editar lançamento" : (isIncome ? "Nova entrada" : "Novo gasto"));
+    setText("financeDialogText", isIncome ? "Registre um recebimento deste mês." : "Registre um gasto deste mês.");
+    const save = $("#financeSave span");
+    if (save) save.textContent = financeEditingId ? "Salvar alterações" : "Salvar lançamento";
+  }
+
+  function resetFinanceForm(data = {}) {
+    financeEditingId = data.id || null;
+    financeType = data.type === "income" ? "income" : "expense";
+    $$(".finance-type-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.financeType === financeType);
+    });
+    const set = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.value = value ?? "";
+    };
+    set("financeQuick", "");
+    set("financeAmount", data.amount ? formatBRL(data.amount) : "");
+    set("financeDate", data.date || todayISO());
+    set("financeDesc", data.description || "");
+    const sel = $("#financeCategory");
+    if (sel) {
+      const defaultCategory = data.category || (financeType === "income" ? "Serviços" : "Outros");
+      sel.innerHTML = financeCategoryOptions(financeType, defaultCategory);
+      sel.value = defaultCategory;
+    }
+    const quick = $("#financeQuick");
+    if (quick) quick.placeholder = financeType === "income" ? "Ex.: recebimento cliente 500" : "Ex.: gasolina 100";
+    updateFinanceQuickHint("");
+    updateFinanceDialogCopy();
+  }
+
+  function openFinanceDialog(options = {}) {
+    const entry = options.id ? finances.find((item) => item.id === options.id) : null;
+    const data = entry ? { ...entry } : { ...options };
+    financeSource = entry ? entry.source || "manual" : (options.source || "manual");
+    resetFinanceForm({ ...data, id: entry ? entry.id : null });
+    openDialog(els.financeDialog);
+    requestAnimationFrame(() => {
+      const target = data.amount ? $("#financeCategory") : $("#financeQuick");
+      if (target) target.focus({ preventScroll: true });
+    });
+  }
+
+  function closeFinanceDialog() {
+    if (els.financeDialog && els.financeDialog.open) els.financeDialog.close();
+    body.classList.remove("modal-open");
+  }
+
+  function applyFinanceQuick(raw) {
+    const text = String(raw || "").trim();
+    if (!text) {
+      updateFinanceQuickHint("");
+      return;
+    }
+    const amount = extractFinanceAmount(text);
+    const category = categorizeFinance(text, financeType);
+    const description = financeDescriptionFromText(text);
+    if (amount !== null) {
+      const amountEl = $("#financeAmount");
+      if (amountEl) amountEl.value = formatBRL(amount);
+    }
+    const sel = $("#financeCategory");
+    if (sel) {
+      if (![...sel.options].some((option) => option.value === category)) {
+        sel.innerHTML = financeCategoryOptions(financeType, category);
+      }
+      sel.value = category;
+    }
+    const descEl = $("#financeDesc");
+    if (descEl) descEl.value = description || text;
+    updateFinanceQuickHint(text, amount, category);
+  }
+
+  function findFinanceDuplicate(entry) {
+    return finances.find((item) => {
+      if (!item || item.id === entry.id) return false;
+      if (item.type !== entry.type) return false;
+      if (financeMonthKey(item.date) !== financeMonthKey(entry.date)) return false;
+      const sameDescription = norm(item.description) && norm(item.description) === norm(entry.description);
+      const sameCategoryAmount = item.category === entry.category
+        && Number(item.amount) === Number(entry.amount);
+      return sameDescription || sameCategoryAmount;
+    });
+  }
+
+  function saveFinanceEntry({ force = false } = {}) {
+    const amount = parseAmount($("#financeAmount") ? $("#financeAmount").value : "");
+    if (!amount || amount <= 0) {
+      const input = $("#financeAmount");
+      if (input) {
+        input.classList.add("invalid");
+        input.focus();
+      }
+      showToast("Informe um valor maior que zero.", "error");
+      return false;
+    }
+    const date = $("#financeDate") && $("#financeDate").value ? $("#financeDate").value : todayISO();
+    const category = ($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros");
+    const description = (($("#financeDesc") && $("#financeDesc").value) || "").trim();
+    const existing = financeEditingId ? finances.find((item) => item.id === financeEditingId) : null;
+    const now = new Date().toISOString();
+    const entry = {
+      id: existing ? existing.id : `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      type: financeType,
+      amount,
+      category,
+      description,
+      date,
+      source: existing ? existing.source || "manual" : financeSource,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now
+    };
+
+    if (!force && !existing) {
+      const duplicate = findFinanceDuplicate(entry);
+      if (duplicate) {
+        askConfirm({
+          title: "Lançamento parecido",
+          text: `Já existe ${financeTypeLabel(duplicate.type).toLowerCase()} de ${formatBRL(duplicate.amount)} em ${formatDateBR(duplicate.date)} (${duplicate.category}). É engano ou deseja registrar de novo?`,
+          okLabel: "Registrar mesmo assim"
+        }, () => saveFinanceEntry({ force: true }));
+        return false;
+      }
+    }
+
+    if (existing) finances = finances.map((item) => (item.id === entry.id ? entry : item));
+    else finances.unshift(entry);
+    finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    persistFinances();
+    financeEditingId = null;
+    closeFinanceDialog();
+    renderFinance();
+    renderHomeFinance();
+    showToast(existing ? "Lançamento atualizado." : (financeType === "income" ? "Entrada registrada." : "Gasto registrado."));
+    return true;
+  }
+
+  function financeCardHTML(item) {
+    const isIncome = item.type === "income";
+    const amount = formatBRL(item.amount) || "R$ 0,00";
+    return `
+      <article class="finance-item ${isIncome ? "income" : "expense"}">
+        <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
+        <button type="button" class="finance-item-body" data-finance-edit="${esc(item.id)}">
+          <span class="finance-item-top">
+            <span class="finance-item-cat">${esc(item.category || "Outros")}</span>
+            <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
+          </span>
+          <strong class="finance-item-desc">${esc(item.description || item.category || "Lançamento")}</strong>
+        </button>
+        <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
+        <button type="button" class="finance-item-del" data-finance-del="${esc(item.id)}" aria-label="Excluir lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </article>`;
+  }
+
+  function renderFinance() {
+    const list = $("#financeList");
+    if (!list) return;
+    const entries = financeMonthEntries()
+      .slice()
+      .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    const totals = financeTotals(entries);
+    const todayKey = todayISO();
+    const todayEntries = entries.filter((item) => item.date === todayKey);
+    const todayTotals = financeTotals(todayEntries);
+
+    setText("financeIncome", formatBRL(totals.income) || "R$ 0,00");
+    setText("financeExpense", formatBRL(totals.expense) || "R$ 0,00");
+    setText("financeProfit", formatBRL(totals.net) || "R$ 0,00");
+    setText("financeProfitLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
+    setText("financeProfitNote", totals.net < 0 ? "Gastos maiores que entradas" : "Entradas menos gastos");
+    setText("financeIncomeCount", `${entries.filter((i) => i.type === "income").length} lançamentos`);
+    setText("financeExpenseCount", `${entries.filter((i) => i.type === "expense").length} lançamentos`);
+
+    setText("financeTodayIncome", formatBRL(todayTotals.income) || "R$ 0,00");
+    setText("financeTodayExpense", formatBRL(todayTotals.expense) || "R$ 0,00");
+    setText("financeTodayNet", formatBRL(todayTotals.net) || "R$ 0,00");
+    setText("financeTodayLabel", todayEntries.length ? `${todayEntries.length} lançamento${todayEntries.length === 1 ? "" : "s"}` : "Sem lançamentos");
+
+    setText("financeMonthLabel", financeMonthLabel(financeCurrentMonthKey()));
+    setText("financeCount", `${entries.length} lançamento${entries.length === 1 ? "" : "s"} neste mês`);
+
+    list.innerHTML = entries.length
+      ? entries.map(financeCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-wallet",
+          title: "Nenhum lançamento neste mês",
+          text: "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
+          action: false
+        });
+  }
+
+  function renderHomeFinance() {
+    const entries = financeMonthEntries();
+    const totals = financeTotals(entries);
+    const valueEl = $("#homeFinanceNet");
+    if (valueEl) {
+      valueEl.textContent = formatBRL(Math.abs(totals.net)) || "R$ 0,00";
+      valueEl.classList.toggle("is-negative", totals.net < 0);
+    }
+    setText("homeFinanceLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
+    const strip = $(".finance-strip");
+    if (strip) strip.classList.toggle("is-negative", totals.net < 0);
+  }
+
+  function requestDeleteFinance(id) {
+    const item = finances.find((entry) => entry.id === id);
+    if (!item) return;
+    askConfirm({
+      title: "Excluir este lançamento?",
+      text: `${financeTypeLabel(item.type)} de ${formatBRL(item.amount)} (${item.category}) será removido do financeiro.`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      finances = finances.filter((entry) => entry.id !== id);
+      persistFinances();
+      renderFinance();
+      renderHomeFinance();
+      showToast("Lançamento excluído.");
+    });
+  }
+
+  function startFinanceVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const btn = $("#financeMic");
+    if (!SR) {
+      showToast("Este navegador não tem ditado por voz. Escreva o lançamento.", "error");
+      return;
+    }
+    if (financeVoiceActive) {
+      if (financeRecognition) financeRecognition.stop();
+      return;
+    }
+    const recognition = new SR();
+    recognition.lang = "pt-BR";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.maxAlternatives = 1;
+    financeRecognition = recognition;
+    financeVoiceActive = true;
+    if (btn) btn.classList.add("is-listening");
+    recognition.onresult = (event) => {
+      let transcript = "";
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      const quick = $("#financeQuick");
+      if (quick) quick.value = transcript.trim();
+      applyFinanceQuick(transcript);
+    };
+    recognition.onerror = () => {
+      showToast("Não consegui ouvir. Tente falar mais perto do microfone.", "error");
+    };
+    recognition.onend = () => {
+      financeVoiceActive = false;
+      financeRecognition = null;
+      if (btn) btn.classList.remove("is-listening");
+    };
+    try {
+      recognition.start();
+      showToast("Pode falar. Ex.: gasolina 100.");
+    } catch {
+      financeVoiceActive = false;
+      if (btn) btn.classList.remove("is-listening");
+    }
+  }
+
+  function offerFinanceAfterRecibo(rec) {
+    const amount = parseAmount(rec && rec.amount) || 0;
+    if (amount <= 0) return;
+    askConfirm({
+      title: "Registrar no financeiro?",
+      text: `Quer lançar o recebimento de ${formatBRL(amount)} de ${rec.payerName || "cliente"} como entrada deste mês?`,
+      okLabel: "Lançar entrada",
+      cancelLabel: "Agora não"
+    }, () => openFinanceDialog({
+      type: "income",
+      amount,
+      description: [rec.payerName, rec.serviceTitle].filter(Boolean).join(" · ") || "Recebimento de serviço",
+      date: rec.date || todayISO(),
+      source: "recibo"
+    }));
+  }
+
+  function offerFinanceAfterLaudo() {
+    askConfirm({
+      title: "Registrar o serviço no financeiro?",
+      text: `Quer lançar o valor recebido de ${state.clientName || "este cliente"}? Você informa o valor na próxima tela.`,
+      okLabel: "Lançar valor",
+      cancelLabel: "Agora não"
+    }, () => openFinanceDialog({
+      type: "income",
+      description: [state.clientName, state.serviceTitle].filter(Boolean).join(" · ") || "Serviço executado",
+      date: state.laudoDate || todayISO(),
+      source: "laudo"
+    }));
   }
 
   /* ---------------- water bill photo import ---------------- */
@@ -3698,10 +4192,17 @@
       .trim();
     if (!clean) return "";
     if (clean === clean.toUpperCase()) {
+      const connectors = new Set(["de", "da", "do", "dos", "das", "e", "a", "o", "as", "os"]);
+      const abbreviations = new Set(["jd", "av", "al", "tv", "pq", "vl", "qd", "lt", "r", "rua", "sp", "br"]);
       return clean
         .toLowerCase()
         .split(" ")
-        .map((word) => (word.length > 2 ? word.charAt(0).toUpperCase() + word.slice(1) : word))
+        .map((word, index) => {
+          if (/^(ii|iii|iv|vi|vii|viii|ix|x)$/.test(word)) return word.toUpperCase();
+          if (abbreviations.has(word)) return word.toUpperCase();
+          if (index > 0 && connectors.has(word)) return word;
+          return word.charAt(0).toUpperCase() + word.slice(1);
+        })
         .join(" ");
     }
     return clean;
@@ -3728,6 +4229,9 @@
 
   function extractLabeledValue(lines, labels, { nextLines = 1 } = {}) {
     const needles = labels.map((label) => norm(label));
+    const labelPatterns = labels.map((label) => (
+      new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*[:\\-]?\\s+(.+)$`, "i")
+    ));
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineNorm = norm(line);
@@ -3737,6 +4241,14 @@
       if (afterColon) {
         const candidate = afterColon[1].replace(/\s+/g, " ").trim();
         if (candidate.length >= 2 && !needles.some((needle) => norm(candidate) === needle)) return candidate;
+      }
+      // Label and value on the same line without a colon ("ENDERECO AV JAYME...").
+      for (const pattern of labelPatterns) {
+        const match = line.match(pattern);
+        if (match) {
+          const candidate = match[1].replace(/\s+/g, " ").trim();
+          if (candidate.length >= 2 && !needles.some((needle) => norm(candidate) === needle)) return candidate;
+        }
       }
       for (let j = 1; j <= nextLines; j++) {
         const next = lines[i + j];
@@ -3817,13 +4329,21 @@
     let neighborhood = "";
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
-      const partNorm = norm(part);
       if (!part || part === street || part === number) continue;
       if (/^\d{5}-?\d{3}$/.test(part)) continue;
       if (ufRegex.test(part) && /[-/]/.test(part)) continue;
       if (part.length >= 3 && part.length <= 45 && /[A-Za-zÀ-ÿ]/.test(part) && !/\d{3,}/.test(part)) {
-        neighborhood = part;
+        neighborhood = titleCaseName(part);
         break;
+      }
+    }
+    if (!neighborhood && number) {
+      const idx = address.indexOf(number);
+      if (idx >= 0) {
+        const rest = address.slice(idx + number.length).replace(/^[\s,\-]+/, "").trim();
+        if (rest && rest.length >= 3 && rest.length <= 45 && /[A-Za-zÀ-ÿ]/.test(rest) && !/\d{3,}/.test(rest)) {
+          neighborhood = titleCaseName(rest);
+        }
       }
     }
 
@@ -3853,9 +4373,11 @@
   function parseBillText(text) {
     const lines = normalizeOcrLines(text);
     let name = extractLabeledValue(lines, [
+      "nome/razao social", "nome/razão social", "razao social", "razão social",
       "nome do cliente", "nome do consumidor", "nome do usuario", "nome do usuário",
-      "cliente", "consumidor", "usuario", "usuário", "proprietario", "proprietário", "responsavel", "responsável"
-    ], { nextLines: 2 });
+      "proprietario", "proprietário", "consumidor", "cliente", "usuario", "usuário",
+      "responsavel", "responsável", "nome"
+    ], { nextLines: 3 });
     name = titleCaseName(name);
     if (!looksLikePersonName(name)) {
       name = lines.map(titleCaseName).find(looksLikePersonName) || name;
@@ -3863,7 +4385,24 @@
     const doc = extractDocument(text);
     const phone = extractPhone(text);
     const cep = extractCep(text);
-    const addressParts = extractAddress(lines, text);
+
+    const addressRaw = extractLabeledValue(lines, ["endereco", "endereço", "logradouro"], { nextLines: 2 });
+    const addressParts = extractAddress(addressRaw ? [addressRaw, ...lines] : lines, text);
+
+    let neighborhood = addressParts.neighborhood;
+    if (!neighborhood) {
+      const labeled = extractLabeledValue(lines, ["bairro"], { nextLines: 1 });
+      neighborhood = titleCaseName(labeled);
+    }
+
+    let city = addressParts.city;
+    if (!city) {
+      const labeledCity = extractLabeledValue(lines, ["cidade", "municipio", "município"], { nextLines: 1 });
+      if (labeledCity) {
+        city = titleCaseName(labeledCity).replace(/\s*[-\/]\s*([a-z]{2})$/i, (m, uf) => `-${uf.toUpperCase()}`);
+      }
+    }
+
     const propertyId = extractPropertyId(text);
     return {
       name: name || "",
@@ -3872,8 +4411,8 @@
       cep,
       address: addressParts.street || addressParts.address || "",
       number: addressParts.number,
-      neighborhood: addressParts.neighborhood,
-      city: addressParts.city,
+      neighborhood,
+      city,
       propertyId
     };
   }
@@ -3888,6 +4427,23 @@
     setBillField("billNeighborhood", data.neighborhood);
     setBillField("billCity", data.city);
     setBillField("billProperty", data.propertyId);
+    // Complete bairro/cidade from the CEP when the bill text did not show them.
+    if (data.cep && (!data.neighborhood || !data.city) && navigator.onLine) {
+      const digits = String(data.cep).replace(/\D/g, "");
+      if (digits.length === 8) {
+        requestCepData(digits).then((info) => {
+          if (!info) return;
+          if (!getBillField("billNeighborhood") && info.neighborhood) setBillField("billNeighborhood", info.neighborhood);
+          if (!getBillField("billCity") && info.city) setBillField("billCity", info.state ? `${info.city}-${info.state}` : info.city);
+          if (!getBillField("billAddress") && info.street) setBillField("billAddress", info.street);
+          updateBillStatusSummary();
+        }).catch(() => {});
+      }
+    }
+    updateBillStatusSummary();
+  }
+
+  function updateBillStatusSummary() {
     const found = Object.entries(BILL_LABELS)
       .filter(([id]) => getBillField(id))
       .map(([, label]) => label);
@@ -4447,6 +5003,7 @@
     try {
       const saved = await saveRecibo({ silent: true });
       if (!saved) return;
+      const financeSnapshot = { ...receipt };
 
       const { overflowing, pdf, filename } = await exportPaper(els.receiptPaper, {
         filename: reciboPdfFilename(),
@@ -4466,6 +5023,7 @@
       } else if (result === "downloaded") {
         showToast("Recibo baixado no aparelho.");
       }
+      if (result !== "cancelled") setTimeout(() => offerFinanceAfterRecibo(financeSnapshot), 400);
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
@@ -4586,6 +5144,49 @@
       });
     }
 
+    // Financeiro
+    const financeForm = $("#financeForm");
+    if (financeForm) {
+      financeForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        saveFinanceEntry();
+      });
+    }
+    const financeNewBtn = $("#financeNewBtn");
+    if (financeNewBtn) financeNewBtn.addEventListener("click", () => openFinanceDialog({ type: "expense" }));
+    const financeCancel = $("#financeCancel");
+    if (financeCancel) financeCancel.addEventListener("click", closeFinanceDialog);
+    const financeDialogClose = $("#financeDialogClose");
+    if (financeDialogClose) financeDialogClose.addEventListener("click", closeFinanceDialog);
+    $$(".finance-type-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setFinanceType(btn.dataset.financeType);
+        const quick = $("#financeQuick");
+        if (quick && quick.value.trim()) applyFinanceQuick(quick.value);
+      });
+    });
+    const financeQuick = $("#financeQuick");
+    if (financeQuick) {
+      financeQuick.addEventListener("change", () => applyFinanceQuick(financeQuick.value));
+      financeQuick.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          applyFinanceQuick(financeQuick.value);
+        }
+      });
+    }
+    const financeMic = $("#financeMic");
+    if (financeMic) financeMic.addEventListener("click", startFinanceVoice);
+    if (els.financeDialog) {
+      els.financeDialog.addEventListener("click", (e) => {
+        if (e.target === els.financeDialog) closeFinanceDialog();
+      });
+      els.financeDialog.addEventListener("close", () => {
+        body.classList.remove("modal-open");
+        financeEditingId = null;
+      });
+    }
+
     const chooseLaudo = $("#chooseLaudo");
     if (chooseLaudo) {
       chooseLaudo.addEventListener("click", () => {
@@ -4603,6 +5204,21 @@
         const client = clientes.find((c) => c.id === id);
         if (client) startReciboForClient(client);
         else startNewRecibo();
+      });
+    }
+    const chooseAgenda = $("#chooseAgenda");
+    if (chooseAgenda) {
+      chooseAgenda.addEventListener("click", () => {
+        const id = pendingClientId;
+        closeDocChoice();
+        resetAgendaForm();
+        const client = clientes.find((c) => c.id === id);
+        if (client) fillAgendaFormFromClient(client);
+        navigate("agenda");
+        requestAnimationFrame(() => {
+          const input = $("#agendaName");
+          if (input && !input.value) input.focus({ preventScroll: true });
+        });
       });
     }
     const docChoiceClose = $("#docChoiceClose");
@@ -4798,8 +5414,12 @@
     $("#reciboDownload").addEventListener("click", downloadReciboPdf);
     $("#reciboPreviewDownloadBtn").addEventListener("click", downloadReciboPdf);
     $("#reciboSave").addEventListener("click", async () => {
+      const snapshot = { ...receipt };
       const saved = await saveRecibo();
-      if (saved) navigate("recibos");
+      if (saved) {
+        navigate("recibos");
+        offerFinanceAfterRecibo(snapshot);
+      }
     });
 
     const openSignature = () => {
@@ -4828,24 +5448,30 @@
       e.preventDefault();
       const action = confirmAction;
       confirmAction = null;
+      confirmCancelAction = null;
       body.classList.remove("modal-open");
       if (els.confirmDialog.open) els.confirmDialog.close("confirm");
       if (action) action();
     });
     $("#confirmCancel").addEventListener("click", (e) => {
       e.preventDefault();
+      const action = confirmCancelAction;
       confirmAction = null;
+      confirmCancelAction = null;
       body.classList.remove("modal-open");
       if (els.confirmDialog.open) els.confirmDialog.close("cancel");
+      if (action) action();
     });
     els.confirmDialog.addEventListener("close", () => {
       body.classList.remove("modal-open");
       confirmAction = null;
+      confirmCancelAction = null;
       els.confirmDialog.returnValue = "";
     });
     els.confirmDialog.addEventListener("cancel", () => {
       body.classList.remove("modal-open");
       confirmAction = null;
+      confirmCancelAction = null;
     });
 
     [els.signatureDialog, els.installDialog, els.docChoiceDialog, els.companyDialog, els.clientDialog].forEach((dialog) => {
@@ -4942,6 +5568,20 @@
         e.preventDefault();
         e.stopPropagation();
         requestDeleteAgenda(agendaDel.dataset.agendaDel);
+        return;
+      }
+      const financeEdit = e.target.closest("[data-finance-edit]");
+      if (financeEdit) {
+        e.preventDefault();
+        e.stopPropagation();
+        openFinanceDialog({ id: financeEdit.dataset.financeEdit });
+        return;
+      }
+      const financeDel = e.target.closest("[data-finance-del]");
+      if (financeDel) {
+        e.preventDefault();
+        e.stopPropagation();
+        requestDeleteFinance(financeDel.dataset.financeDel);
         return;
       }
       const open = e.target.closest("[data-open-laudo]");
@@ -5135,4 +5775,5 @@
   } else {
     init();
   }
+
 })();
