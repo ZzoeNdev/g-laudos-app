@@ -1543,6 +1543,66 @@
     </form>
   </dialog>
 
+  <dialog class="modal" id="agendaDetailDialog">
+    <form class="modal-card agenda-detail-modal" id="agendaDetailForm" method="dialog">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
+        <div>
+          <h3 id="agendaDetailTitle">Compromisso</h3>
+          <p id="agendaDetailText">Data, horário e serviço</p>
+        </div>
+        <button type="button" class="btn-icon" id="agendaDetailClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="agendaDetailStatus">Status do compromisso</label>
+          <select id="agendaDetailStatus">
+            <option value="Agendado">Agendado</option>
+            <option value="Confirmado">Confirmado</option>
+            <option value="Reagendado">Reagendado</option>
+            <option value="Concluído">Concluído</option>
+            <option value="Cancelado">Cancelado</option>
+          </select>
+        </div>
+        <p class="field-hint">Ao mudar o status, o compromisso vai para a lista correspondente.</p>
+      </div>
+      <div class="modal-actions agenda-detail-actions">
+        <button type="button" class="btn btn-ghost agenda-detail-delete" id="agendaDetailDelete">
+          <svg class="icon"><use href="#i-trash"/></svg><span>Apagar</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="agendaDetailEdit">
+          <svg class="icon"><use href="#i-pen"/></svg><span>Editar dados</span>
+        </button>
+        <button type="submit" class="btn btn-primary" id="agendaDetailSave">
+          <svg class="icon"><use href="#i-check"/></svg><span>Salvar status</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="financeGroupDialog">
+    <div class="modal-card finance-group-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-wallet"/></svg></div>
+        <div>
+          <h3 id="financeGroupTitle">Extrato do lançamento</h3>
+          <p id="financeGroupText">Lançamentos separados</p>
+        </div>
+        <button type="button" class="btn-icon" id="financeGroupClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="finance-group-total">
+          <span>Total somado</span>
+          <strong id="financeGroupTotal">R$ 0,00</strong>
+        </div>
+        <div class="finance-extract" id="financeGroupList"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="financeGroupDone">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
   <input type="file" id="billFileInput" accept="image/*" hidden />
   <input type="file" id="billCameraInput" accept="image/*" capture="environment" hidden />
 

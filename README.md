@@ -19,8 +19,10 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
+- Compromissos **concluídos, reagendados ou cancelados saem da agenda principal** e ficam em listas próprias; toque no compromisso para trocar o status, editar os dados ou apagar.
 - **Lembretes** no horário e **1 hora antes**, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
 - **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz (inclusive pelo microfone da tela inicial) ou oferecidos ao concluir um laudo ou recibo.
+- **Lançamentos iguais são somados em uma única linha** (ex.: dois “pagamento do Enzzo” de R$ 150 viram um de R$ 300); ao tocar na linha, o **extrato** mostra cada lançamento separado para editar ou excluir.
 - **Categorização automática** dos lançamentos (ex.: “gasolina 100” vira Transporte; “pagamento Enzzo 100” vira Pagamentos), com aviso quando um gasto ou entrada parecido já existe na mesma categoria.
 - **Lucro do dia e do mês** comparando entradas e gastos, com os totais mensais recomeçando quando o mês vira.
 - Atalho **Waze** para o endereço do compromisso, com o **Google Maps** como alternativa.
@@ -70,10 +72,12 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 
 1. Abra **Agenda** na barra inferior ou no bloco do painel. Os compromissos já salvos aparecem no topo da aba, acima do formulário.
 2. Informe cliente, telefone, serviço, data, horário e duração e escolha o **status** (Agendado, Confirmado, Reagendado, Concluído ou Cancelado).
-3. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
-4. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.
-5. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
-6. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e na hora.
+3. Compromissos com status **Concluído**, **Reagendado** ou **Cancelado** saem da lista principal e aparecem nas listas **Concluídos**, **Reagendados** e **Cancelados**.
+4. Toque no compromisso (nome/data) para abrir o status: ali você troca o status, edita os dados ou apaga.
+5. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
+6. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.
+7. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
+8. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e na hora.
 
 Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
 
@@ -84,7 +88,8 @@ Os lembretes usam a API de notificações e o service worker. No iPhone, as noti
 3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar. Na tela inicial, o **microfone ao lado de Lançamentos** já abre o cadastro ouvindo: comece falando “gasto” ou “entrada” e o tipo é escolhido sozinho.
 4. Confira data, categoria, descrição e toque em **Salvar lançamento**.
 5. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.
-6. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.
+6. Lançamentos iguais (mesmo tipo, categoria e descrição) aparecem somados em uma única linha com o total e a quantidade. Toque nessa linha para abrir o **extrato**, com cada lançamento separado, e editar ou excluir individualmente.
+7. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.
 
 Os totais são sempre do mês atual: ao virar o mês, o lucro e os gastos começam zerados, e os lançamentos antigos continuam guardados.
 

@@ -3336,7 +3336,16 @@ select:focus {
   gap: 3px;
   min-width: 0;
   padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
+.agenda-card-body:hover .agenda-card-name { color: #087da5; }
+.agenda-card-body:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: -3px; border-radius: 12px; }
 .agenda-card-kicker {
   font-size: 9.5px;
   font-weight: 750;
@@ -3415,7 +3424,9 @@ select:focus {
   font-weight: 800;
   color: #03678a;
 }
-.agenda-row-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.agenda-row-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; border: 0; background: transparent; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.agenda-row-body:hover strong { color: #087da5; }
+.agenda-row-body:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: 2px; border-radius: 8px; }
 .agenda-row-body strong { font-size: 12.5px; color: #0d2d3a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-row-body span { font-size: 10.5px; color: #6b8797; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agenda-row-go {
@@ -3652,6 +3663,32 @@ select:focus {
 .finance-item-del { width: 32px; height: 32px; flex: none; display: grid; place-items: center; border: 0; border-radius: 9px; background: transparent; color: #a9bcc6; cursor: pointer; }
 .finance-item-del:hover { background: #fdeceb; color: #c0433a; }
 .finance-item-del .icon { width: 16px; height: 16px; }
+.finance-item.is-group .finance-item-open { width: 30px; height: 30px; flex: none; display: grid; place-items: center; color: #a9bcc6; transition: color 0.15s, transform 0.15s; }
+.finance-item.is-group .finance-item-open .icon { width: 16px; height: 16px; }
+.finance-item.is-group:hover .finance-item-open { color: #087da5; transform: translateX(1px); }
+.finance-item-body:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.3); outline-offset: 2px; border-radius: 8px; }
+
+.finance-group-modal { max-width: 560px; }
+.finance-group-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid #dcebf3; border-radius: 14px; background: #f5fbfe; margin-bottom: 12px; }
+.finance-group-total span { font-size: 10.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: #7b96a3; }
+.finance-group-total strong { font-size: 21px; font-weight: 800; letter-spacing: -0.03em; color: #c0433a; font-variant-numeric: tabular-nums; }
+.finance-group-total strong.is-income { color: #0c8f6a; }
+.finance-extract { display: flex; flex-direction: column; gap: 8px; }
+.finance-extract-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 10px; padding: 10px 12px; border: 1px solid #e2eef4; border-radius: 12px; background: #fbfdff; }
+.finance-extract-info { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.finance-extract-info strong { font-size: 15px; font-weight: 800; color: #0d2d3a; font-variant-numeric: tabular-nums; }
+.finance-extract-info span { font-size: 11px; color: #8aa3af; white-space: nowrap; }
+.finance-extract-desc { grid-column: 1; font-size: 12px; color: #5d7f90; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finance-extract-actions { grid-row: 1 / span 2; grid-column: 2; display: flex; align-items: center; gap: 4px; }
+.finance-extract-btn { width: 30px; height: 30px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #8aa3af; cursor: pointer; }
+.finance-extract-btn .icon { width: 15px; height: 15px; }
+.finance-extract-btn:hover { background: #eaf5fb; color: #087da5; }
+.finance-extract-btn.danger:hover { background: #fdeceb; color: #c0433a; }
+
+.agenda-detail-modal { max-width: 480px; }
+.agenda-detail-actions { flex-wrap: wrap; }
+.agenda-detail-delete { margin-right: auto; color: #c0433a; }
+.agenda-detail-delete:hover { background: #fdeceb; }
 
 .finance-modal { max-width: 560px; }
 .finance-type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 5px; border: 1px solid #dcebf3; border-radius: 14px; background: #f4fafd; margin-bottom: 16px; }

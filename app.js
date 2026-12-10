@@ -166,8 +166,10 @@
   let agendaCepData = null;
   let agendaCepDataCep = "";
   let agendaNotifyTimer = null;
+  let agendaDetailId = null;
   let finances = [];
   let financeEditingId = null;
+  let financeGroupSelectedKey = "";
   let financeType = "expense";
   let financeSource = "manual";
   let financeRecognition = null;
@@ -3159,6 +3161,23 @@
     return { label, className: map[key] || "is-agendado", key };
   }
 
+  const AGENDA_ACTIVE_STATUSES = new Set(["agendado", "confirmado"]);
+
+  function agendaIsActive(item) {
+    return AGENDA_ACTIVE_STATUSES.has(agendaStatusInfo(item).key);
+  }
+
+  function agendaStatusValue(item) {
+    const map = {
+      agendado: "Agendado",
+      confirmado: "Confirmado",
+      reagendado: "Reagendado",
+      concluido: "Concluído",
+      cancelado: "Cancelado"
+    };
+    return map[agendaStatusInfo(item).key] || "Agendado";
+  }
+
   function agendaCardHTML(item, { compact = false } = {}) {
     const past = agendaIsPast(item);
     const phone = String(item.phone || "").trim();
@@ -3169,28 +3188,28 @@
     const status = agendaStatusInfo(item);
     if (compact) {
       return `
-        <article class="agenda-row${past ? " is-past" : ""}">
+        <article class="agenda-row${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
           <span class="agenda-row-time">${esc(item.time || "—")}</span>
-          <span class="agenda-row-body">
+          <button type="button" class="agenda-row-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
             <strong>${esc(item.name || "Cliente")}</strong>
             <span>${esc([agendaWhenText(item), item.service].filter(Boolean).join(" · "))}</span>
-          </span>
+          </button>
           <span class="agenda-status ${status.className}">${esc(status.label)}</span>
           ${waze ? `<a class="agenda-row-go" href="${esc(waze)}" target="_blank" rel="noopener" aria-label="Abrir no Waze"><svg class="icon"><use href="#i-navigation"/></svg></a>` : ""}
         </article>`;
     }
     return `
-      <article class="agenda-card${past ? " is-past" : ""}">
+      <article class="agenda-card${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
         <div class="agenda-time-block">
           <strong>${esc(item.time || "—")}</strong>
           <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
         </div>
-        <div class="agenda-card-body">
+        <button type="button" class="agenda-card-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
           <span class="agenda-card-kicker"><span class="agenda-status ${status.className}">${esc(status.label)}</span> ${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
           <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
           <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
           ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
-        </div>
+        </button>
         <div class="agenda-card-actions">
           ${waze ? `<a class="agenda-action primary" href="${esc(waze)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-navigation"/></svg><span>Waze</span></a>` : ""}
           ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps (alternativa)"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
@@ -3205,7 +3224,7 @@
     const box = $("#homeAgenda");
     if (!box) return;
     const upcoming = agenda
-      .filter((item) => !agendaIsPast(item))
+      .filter((item) => agendaIsActive(item) && !agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
     setText("homeAgendaCount", String(upcoming.length));
     setText("statAgenda", String(upcoming.length));
@@ -3222,15 +3241,27 @@
   function renderAgenda() {
     const list = $("#agendaList");
     if (!list) return;
-    const upcoming = agenda
+    const active = agenda.filter(agendaIsActive);
+    const upcoming = active
       .filter((item) => !agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
-    const past = agenda
+    const past = active
       .filter((item) => agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
-    const countParts = [`${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} próximo${upcoming.length === 1 ? "" : "s"}`];
+    const archived = (key) => agenda
+      .filter((item) => agendaStatusInfo(item).key === key)
+      .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
+    const concluded = archived("concluido");
+    const rescheduled = archived("reagendado");
+    const cancelled = archived("cancelado");
+
+    const countParts = [`${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} ativo${upcoming.length === 1 ? "" : "s"}`];
     if (past.length) countParts.push(`${past.length} já passaram`);
+    if (concluded.length) countParts.push(`${concluded.length} concluído${concluded.length === 1 ? "" : "s"}`);
+    if (rescheduled.length) countParts.push(`${rescheduled.length} reagendado${rescheduled.length === 1 ? "" : "s"}`);
+    if (cancelled.length) countParts.push(`${cancelled.length} cancelado${cancelled.length === 1 ? "" : "s"}`);
     setText("agendaCount", countParts.join(" · "));
+
     if (!agenda.length) {
       list.innerHTML = emptyStateHTML({
         icon: "i-calendar",
@@ -3242,6 +3273,7 @@
       });
       return;
     }
+
     const parts = [];
     if (upcoming.length) {
       parts.push(`<div class="agenda-group"><h3 class="agenda-group-title">Próximos</h3>${upcoming.map((item) => agendaCardHTML(item)).join("")}</div>`);
@@ -3249,7 +3281,26 @@
     if (past.length) {
       parts.push(`<div class="agenda-group"><h3 class="agenda-group-title">Já passaram</h3>${past.map((item) => agendaCardHTML(item)).join("")}</div>`);
     }
-    list.innerHTML = parts.join("");
+    [
+      ["Concluídos", concluded],
+      ["Reagendados", rescheduled],
+      ["Cancelados", cancelled]
+    ].forEach(([title, items]) => {
+      if (!items.length) return;
+      parts.push(`<div class="agenda-group agenda-group-archived"><h3 class="agenda-group-title">${title}</h3>${items.map((item) => agendaCardHTML(item)).join("")}</div>`);
+    });
+    if (!parts.length) {
+      list.innerHTML = emptyStateHTML({
+        icon: "i-calendar",
+        title: "Nenhum compromisso ativo",
+        text: "Concluídos, reagendados e cancelados ficam nas listas abaixo.",
+        action: true,
+        actionLabel: "Novo compromisso",
+        actionAttr: "data-agenda-new"
+      });
+    } else {
+      list.innerHTML = parts.join("");
+    }
   }
 
   function fillAgendaClientSelect() {
@@ -3371,6 +3422,54 @@
       const form = $(".agenda-form-card");
       if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+  }
+
+  function openAgendaDetail(id) {
+    const item = agenda.find((entry) => entry.id === id);
+    if (!item) return;
+    agendaDetailId = id;
+    setText("agendaDetailTitle", item.name || "Compromisso");
+    const when = [formatDateBR(item.date), item.time].filter(Boolean).join(" às ");
+    setText("agendaDetailText", [when, item.service].filter(Boolean).join(" · ") || "Data, horário e serviço");
+    const statusSelect = $("#agendaDetailStatus");
+    if (statusSelect) statusSelect.value = agendaStatusValue(item);
+    openDialog($("#agendaDetailDialog"));
+  }
+
+  function closeAgendaDetail() {
+    const dialog = $("#agendaDetailDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+  }
+
+  function saveAgendaStatus() {
+    const item = agenda.find((entry) => entry.id === agendaDetailId);
+    if (!item) {
+      closeAgendaDetail();
+      return;
+    }
+    const statusSelect = $("#agendaDetailStatus");
+    const status = (statusSelect && statusSelect.value) || "Agendado";
+    agenda = agenda.map((entry) => (entry.id === item.id ? { ...entry, status, updatedAt: new Date().toISOString() } : entry));
+    persistAgenda();
+    closeAgendaDetail();
+    renderAgenda();
+    renderHomeAgenda();
+    showToast(status === "Agendado" || status === "Confirmado" ? "Compromisso de volta à agenda ativa." : `Compromisso movido para ${status.toLowerCase()}.`);
+  }
+
+  function editAgendaFromDetail() {
+    const id = agendaDetailId;
+    if (!id) return;
+    closeAgendaDetail();
+    editAgenda(id);
+  }
+
+  function deleteAgendaFromDetail() {
+    const id = agendaDetailId;
+    if (!id) return;
+    closeAgendaDetail();
+    requestDeleteAgenda(id);
   }
 
   function saveAgendaForm() {
@@ -3920,12 +4019,66 @@
       </article>`;
   }
 
+  function financeGroupKey(item) {
+    return [item.type, norm(item.category || ""), norm(item.description || "")].join("|");
+  }
+
+  function financeGroupedEntries(entries) {
+    const map = new Map();
+    entries.forEach((item) => {
+      const key = financeGroupKey(item);
+      let group = map.get(key);
+      if (!group) {
+        group = {
+          key,
+          type: item.type,
+          category: item.category || "Outros",
+          description: item.description || "",
+          items: [],
+          total: 0
+        };
+        map.set(key, group);
+      }
+      group.items.push(item);
+      group.total += Number(item.amount) || 0;
+    });
+    return [...map.values()]
+      .map((group) => {
+        group.items.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+        group.count = group.items.length;
+        group.latest = group.items[0];
+        return group;
+      })
+      .sort((a, b) => `${b.latest.date}${b.latest.createdAt || ""}`.localeCompare(`${a.latest.date}${a.latest.createdAt || ""}`));
+  }
+
+  function financeGroupCardHTML(group) {
+    const isIncome = group.type === "income";
+    const amount = formatBRL(group.total) || "R$ 0,00";
+    const description = group.description || group.category || "Lançamento";
+    const dateText = `${group.count} lançamentos · ${formatDateShort(group.latest.date)}`;
+    return `
+      <article class="finance-item is-group ${isIncome ? "income" : "expense"}">
+        <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
+        <button type="button" class="finance-item-body" data-finance-group="${esc(group.key)}" aria-label="Ver extrato de ${esc(description)}">
+          <span class="finance-item-top">
+            <span class="finance-item-cat">${esc(group.category)}</span>
+            <span class="finance-item-date">${esc(dateText)}</span>
+          </span>
+          <strong class="finance-item-desc">${esc(description)}</strong>
+        </button>
+        <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
+        <span class="finance-item-open"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+      </article>`;
+  }
+
   function renderFinance() {
     const list = $("#financeList");
     if (!list) return;
     const entries = financeMonthEntries()
       .slice()
       .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    const groups = financeGroupedEntries(entries);
     const totals = financeTotals(entries);
     const todayKey = todayISO();
     const todayEntries = entries.filter((item) => item.date === todayKey);
@@ -3947,14 +4100,59 @@
     setText("financeMonthLabel", financeMonthLabel(financeCurrentMonthKey()));
     setText("financeCount", `${entries.length} lançamento${entries.length === 1 ? "" : "s"} neste mês`);
 
-    list.innerHTML = entries.length
-      ? entries.map(financeCardHTML).join("")
+    list.innerHTML = groups.length
+      ? groups.map((group) => (group.count > 1 ? financeGroupCardHTML(group) : financeCardHTML(group.latest))).join("")
       : emptyStateHTML({
           icon: "i-wallet",
           title: "Nenhum lançamento neste mês",
           text: "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
           action: false
         });
+  }
+
+  function financeExtractItemHTML(item) {
+    return `
+      <article class="finance-extract-item">
+        <div class="finance-extract-info">
+          <strong>${esc(formatBRL(item.amount) || "R$ 0,00")}</strong>
+          <span>${esc(formatDateBR(item.date))}</span>
+        </div>
+        <span class="finance-extract-desc">${esc(item.description || item.category || "Lançamento")}</span>
+        <div class="finance-extract-actions">
+          <button type="button" class="finance-extract-btn" data-finance-edit="${esc(item.id)}" aria-label="Editar este lançamento"><svg class="icon"><use href="#i-pen"/></svg></button>
+          <button type="button" class="finance-extract-btn danger" data-finance-del="${esc(item.id)}" aria-label="Excluir este lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+      </article>`;
+  }
+
+  function renderFinanceGroupDialog() {
+    const group = financeGroupedEntries(financeMonthEntries()).find((item) => item.key === financeGroupSelectedKey);
+    if (!group || group.count < 2) {
+      closeFinanceGroupDialog();
+      return;
+    }
+    const isIncome = group.type === "income";
+    setText("financeGroupTitle", group.description || group.category || "Extrato do lançamento");
+    setText("financeGroupText", `${group.category} · ${group.count} lançamentos`);
+    setText("financeGroupTotal", formatBRL(group.total) || "R$ 0,00");
+    const total = $("#financeGroupTotal");
+    if (total) total.classList.toggle("is-income", isIncome);
+    const list = $("#financeGroupList");
+    if (list) list.innerHTML = group.items.map(financeExtractItemHTML).join("");
+  }
+
+  function openFinanceGroup(key) {
+    financeGroupSelectedKey = key;
+    renderFinanceGroupDialog();
+    if (!financeGroupSelectedKey) return;
+    openDialog($("#financeGroupDialog"));
+  }
+
+  function closeFinanceGroupDialog() {
+    const dialog = $("#financeGroupDialog");
+    if (dialog && dialog.open) dialog.close();
+    financeGroupSelectedKey = "";
+    body.classList.remove("modal-open");
   }
 
   function renderHomeFinance() {
@@ -5102,6 +5300,33 @@
         showToast("Edição cancelada.");
       });
     }
+    const agendaDetailForm = $("#agendaDetailForm");
+    if (agendaDetailForm) {
+      agendaDetailForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        saveAgendaStatus();
+      });
+    }
+    const agendaDetailClose = $("#agendaDetailClose");
+    if (agendaDetailClose) agendaDetailClose.addEventListener("click", closeAgendaDetail);
+    const agendaDetailEdit = $("#agendaDetailEdit");
+    if (agendaDetailEdit) agendaDetailEdit.addEventListener("click", editAgendaFromDetail);
+    const agendaDetailDelete = $("#agendaDetailDelete");
+    if (agendaDetailDelete) agendaDetailDelete.addEventListener("click", deleteAgendaFromDetail);
+    const agendaDetailDialog = $("#agendaDetailDialog");
+    if (agendaDetailDialog) {
+      agendaDetailDialog.addEventListener("click", (e) => {
+        if (e.target === agendaDetailDialog) closeAgendaDetail();
+      });
+      agendaDetailDialog.addEventListener("close", () => {
+        agendaDetailId = null;
+        body.classList.remove("modal-open");
+      });
+      agendaDetailDialog.addEventListener("cancel", () => {
+        agendaDetailId = null;
+        body.classList.remove("modal-open");
+      });
+    }
     const agendaClientSelect = $("#agendaClientSelect");
     if (agendaClientSelect) {
       agendaClientSelect.addEventListener("change", () => {
@@ -5213,6 +5438,24 @@
       els.financeDialog.addEventListener("close", () => {
         body.classList.remove("modal-open");
         financeEditingId = null;
+      });
+    }
+    const financeGroupClose = $("#financeGroupClose");
+    if (financeGroupClose) financeGroupClose.addEventListener("click", closeFinanceGroupDialog);
+    const financeGroupDone = $("#financeGroupDone");
+    if (financeGroupDone) financeGroupDone.addEventListener("click", closeFinanceGroupDialog);
+    const financeGroupDialog = $("#financeGroupDialog");
+    if (financeGroupDialog) {
+      financeGroupDialog.addEventListener("click", (e) => {
+        if (e.target === financeGroupDialog) closeFinanceGroupDialog();
+      });
+      financeGroupDialog.addEventListener("close", () => {
+        financeGroupSelectedKey = "";
+        body.classList.remove("modal-open");
+      });
+      financeGroupDialog.addEventListener("cancel", () => {
+        financeGroupSelectedKey = "";
+        body.classList.remove("modal-open");
       });
     }
 
@@ -5599,10 +5842,26 @@
         requestDeleteAgenda(agendaDel.dataset.agendaDel);
         return;
       }
+      const agendaOpen = e.target.closest("[data-agenda-open]");
+      if (agendaOpen) {
+        const action = e.target.closest("a[href], button:not([data-agenda-open])");
+        if (!action) {
+          e.preventDefault();
+          openAgendaDetail(agendaOpen.dataset.agendaOpen);
+        }
+        return;
+      }
+      const financeGroup = e.target.closest("[data-finance-group]");
+      if (financeGroup) {
+        e.preventDefault();
+        openFinanceGroup(financeGroup.dataset.financeGroup);
+        return;
+      }
       const financeEdit = e.target.closest("[data-finance-edit]");
       if (financeEdit) {
         e.preventDefault();
         e.stopPropagation();
+        if ($("#financeGroupDialog") && $("#financeGroupDialog").open) closeFinanceGroupDialog();
         openFinanceDialog({ id: financeEdit.dataset.financeEdit });
         return;
       }
@@ -5610,6 +5869,7 @@
       if (financeDel) {
         e.preventDefault();
         e.stopPropagation();
+        if ($("#financeGroupDialog") && $("#financeGroupDialog").open) closeFinanceGroupDialog();
         requestDeleteFinance(financeDel.dataset.financeDel);
         return;
       }
