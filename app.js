@@ -243,6 +243,11 @@
   }
 
   function parseAmount(value) {
+
+    if (typeof value === "number") {
+    return Number.isFinite(value) ? value : null;
+  }
+
     let raw = String(value ?? "").replace(/[^\d,.-]/g, "").trim();
     if (!raw) return null;
     if (raw.includes(",") && raw.includes(".")) {
