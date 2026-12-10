@@ -19,6 +19,7 @@
   const AGENDA_KEY = "glaudos.agenda.v1";
   const FINANCE_KEY = "glaudos.finance.v1";
   const NOTIFY_PREF_KEY = "glaudos.notify.pref.v1";
+  const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
   const DEFAULT_COMPANY = {
     name: "G SERVIÇO E CAÇA VAZAMENTOS",
@@ -3523,8 +3524,7 @@
       ...values,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
-      notifiedBefore: null,
-      notifiedAt: null
+      notifiedReminders: []
     };
     if (existing) agenda = agenda.map((item) => (item.id === rec.id ? rec : item));
     else agenda.unshift(rec);
@@ -3571,13 +3571,13 @@
     }
     button.disabled = false;
     if (Notification.permission === "granted") {
-      status.textContent = "Lembretes ativos: 1 hora antes e na hora do compromisso.";
+      status.textContent = "Lembretes ativos: 1 hora antes e a cada 10 minutos até o horário.";
       button.textContent = "Testar lembrete";
     } else if (Notification.permission === "denied") {
       status.textContent = "Notificações bloqueadas. Libere nas configurações do navegador para receber os avisos.";
       button.textContent = "Como ativar";
     } else {
-      status.textContent = "Ative para avisar 1 hora antes e na hora.";
+      status.textContent = "Ative para avisar 1 hora antes e a cada 10 minutos.";
       button.textContent = "Ativar lembretes";
     }
   }
@@ -3603,7 +3603,7 @@
       updateAgendaNotifyStatus();
       if (permission === "granted") {
         showToast("Lembretes ativados.");
-        showLocalNotification("G Laudos — lembretes ativos", "Você será avisado 1 hora antes e na hora dos compromissos.", "glaudos-welcome");
+        showLocalNotification("G Laudos — lembretes ativos", "Você será avisado 1 hora antes e a cada 10 minutos até o horário do compromisso.", "glaudos-welcome");
         checkAgendaReminders();
       } else {
         showToast("Sem permissão, os avisos só aparecem com o app aberto.", "error");
@@ -3646,15 +3646,24 @@
     const name = item.name || "Compromisso";
     const time = item.time || "";
     const service = item.service ? ` · ${item.service}` : "";
-    const beforeLabel = minutesLeft >= 50 ? "Em 1 hora" : `Em ${minutesLeft} min`;
-    const title = kind === "before" ? `${beforeLabel}: ${name}` : `Agora: ${name}`;
+    const beforeLabel = minutesLeft >= 60 ? "Em 1 hora" : `Em ${Math.max(1, minutesLeft)} min`;
+    const title = kind === "at" ? `Agora: ${name}` : `${beforeLabel}: ${name}`;
     const body = `${time}${service}${item.address ? ` — ${item.address}` : ""}`;
     const shown = showLocalNotification(title, body, `glaudos-agenda-${item.id}-${kind}`);
     if (!shown && !document.hidden) {
-      showToast(`${kind === "before" ? beforeLabel : "Agora"}: ${name} às ${time}.`);
+      showToast(`${kind === "at" ? "Agora" : beforeLabel}: ${name} às ${time}.`);
     } else if (shown && !document.hidden) {
-      showToast(`${kind === "before" ? "Lembrete enviado" : "Compromisso agora"}: ${name} às ${time}.`);
+      showToast(`${kind === "at" ? "Compromisso agora" : "Lembrete enviado"}: ${name} às ${time}.`);
     }
+  }
+
+  function agendaReminderSlot(startMs, now) {
+    let slot = null;
+    for (const minutes of AGENDA_REMINDER_OFFSETS) {
+      if (now >= startMs - minutes * 60000) slot = minutes;
+      else break;
+    }
+    return slot;
   }
 
   function checkAgendaReminders() {
@@ -3666,22 +3675,22 @@
       const start = agendaDateTime(item);
       if (!start) return;
       const startMs = start.getTime();
-      const beforeMs = startMs - 60 * 60000;
-      if (!item.notifiedBefore && now >= beforeMs && now < startMs) {
-        item.notifiedBefore = new Date().toISOString();
-        changed = true;
-        notifyAgendaItem(item, "before", Math.max(1, Math.round((startMs - now) / 60000)));
-      }
-      if (!item.notifiedAt && now >= startMs && now - startMs <= 45 * 60000) {
-        item.notifiedAt = new Date().toISOString();
-        changed = true;
-        notifyAgendaItem(item, "at");
-      }
-      if (now - startMs > 3 * 60 * 60000 && (!item.notifiedBefore || !item.notifiedAt)) {
-        item.notifiedBefore = item.notifiedBefore || "ignorado";
-        item.notifiedAt = item.notifiedAt || "ignorado";
+      if (now < startMs - 60 * 60000 || now - startMs > 10 * 60000) return;
+
+      if (!Array.isArray(item.notifiedReminders)) {
+        item.notifiedReminders = [];
+        if (item.notifiedBefore) item.notifiedReminders.push(60);
+        if (item.notifiedAt) item.notifiedReminders.push(0);
+        delete item.notifiedBefore;
+        delete item.notifiedAt;
         changed = true;
       }
+
+      const slot = agendaReminderSlot(startMs, now);
+      if (slot === null || item.notifiedReminders.includes(slot)) return;
+      item.notifiedReminders.push(slot);
+      changed = true;
+      notifyAgendaItem(item, slot === 0 ? "at" : "before", Math.round((startMs - now) / 60000));
     });
     if (changed) {
       persistAgenda();

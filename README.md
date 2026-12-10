@@ -20,7 +20,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
 - Compromissos **concluídos, reagendados ou cancelados saem da agenda principal** e ficam em listas próprias; toque no compromisso para trocar o status, editar os dados ou apagar.
-- **Lembretes** no horário e **1 hora antes**, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
+- **Lembretes** **1 hora antes** e depois **a cada 10 minutos até o horário** do compromisso, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
 - **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz (inclusive pelo microfone da tela inicial) ou oferecidos ao concluir um laudo ou recibo.
 - **Lançamentos iguais são somados em uma única linha** (ex.: dois “pagamento do Enzzo” de R$ 150 viram um de R$ 300); ao tocar na linha, o **extrato** mostra cada lançamento separado para editar ou excluir.
 - **Categorização automática** dos lançamentos (ex.: “gasolina 100” vira Transporte; “pagamento Enzzo 100” vira Pagamentos), com aviso quando um gasto ou entrada parecido já existe na mesma categoria.
@@ -77,7 +77,7 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 5. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
 6. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.
 7. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
-8. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e na hora.
+8. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e depois **a cada 10 minutos até o horário** (60, 50, 40, 30, 20 e 10 minutos antes, e na hora).
 
 Os lembretes usam a API de notificações e o service worker. No iPhone, as notificações exigem o app instalado na Tela de Início. Como não há servidor de push, os avisos são disparados enquanto o app está aberto ou ao voltar para ele; por isso, mantenha a agenda aberta ou o app em segundo plano no celular. Sem permissão de notificação, o aviso aparece como mensagem dentro do app.
 
