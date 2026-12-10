@@ -19,7 +19,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
 - **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
-- Compromissos **concluídos, reagendados ou cancelados saem da agenda principal** e ficam em listas próprias; toque no compromisso para trocar o status, editar os dados ou apagar.
+- Compromissos **concluídos, reagendados ou cancelados saem da agenda principal** e ficam resumidos em um cartão compacto com a quantidade; toque no cartão para ver todos e abrir cada um para trocar o status, editar os dados ou apagar.
 - **Lembretes** **1 hora antes** e depois **a cada 10 minutos até o horário** do compromisso, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
 - **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz (inclusive pelo microfone da tela inicial) ou oferecidos ao concluir um laudo ou recibo.
 - **Lançamentos iguais são somados em uma única linha** (ex.: dois “pagamento do Enzzo” de R$ 150 viram um de R$ 300); ao tocar na linha, o **extrato** mostra cada lançamento separado para editar ou excluir.
@@ -72,7 +72,7 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 
 1. Abra **Agenda** na barra inferior ou no bloco do painel. Os compromissos já salvos aparecem no topo da aba, acima do formulário.
 2. Informe cliente, telefone, serviço, data, horário e duração e escolha o **status** (Agendado, Confirmado, Reagendado, Concluído ou Cancelado).
-3. Compromissos com status **Concluído**, **Reagendado** ou **Cancelado** saem da lista principal e aparecem nas listas **Concluídos**, **Reagendados** e **Cancelados**.
+3. Compromissos com status **Concluído**, **Reagendado** ou **Cancelado** saem da lista principal e ficam em um cartão compacto com a quantidade de arquivados. Toque no cartão para abrir a lista completa, separada por status, com os dados de cada compromisso.
 4. Toque no compromisso (nome/data) para abrir o status: ali você troca o status, edita os dados ou apaga.
 5. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
 6. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.

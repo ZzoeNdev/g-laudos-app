@@ -1580,6 +1580,25 @@
     </form>
   </dialog>
 
+  <dialog class="modal" id="agendaArchiveDialog">
+    <div class="modal-card agenda-archive-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-list"/></svg></div>
+        <div>
+          <h3>Compromissos arquivados</h3>
+          <p id="agendaArchiveText">Concluídos, reagendados e cancelados</p>
+        </div>
+        <button type="button" class="btn-icon" id="agendaArchiveClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="agenda-archive-list" id="agendaArchiveList"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="agendaArchiveDone">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="modal" id="financeGroupDialog">
     <div class="modal-card finance-group-modal">
       <div class="modal-head">

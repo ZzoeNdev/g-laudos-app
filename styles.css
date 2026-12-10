@@ -3302,6 +3302,117 @@ select:focus {
   color: #7b96a3;
 }
 
+.agenda-archive-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px dashed #b9dbe9;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #f6fbfe, #ffffff);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+.agenda-archive-card:hover { border-color: #8cc4d9; box-shadow: 0 10px 24px rgba(4, 62, 84, 0.07); transform: translateY(-1px); }
+.agenda-archive-card:active { transform: none; }
+.agenda-archive-card:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: 2px; }
+.agenda-archive-icon {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #eaf5fb;
+  color: #087da5;
+}
+.agenda-archive-icon .icon { width: 17px; height: 17px; }
+.agenda-archive-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.agenda-archive-copy strong { font-size: 13px; font-weight: 750; color: #0d2d3a; }
+.agenda-archive-copy > span { font-size: 10.5px; line-height: 1.45; color: #7b96a3; }
+.agenda-archive-go { width: 30px; flex: none; display: grid; place-items: center; color: #a9bcc6; transition: color 0.15s, transform 0.15s; }
+.agenda-archive-go .icon { width: 16px; height: 16px; }
+.agenda-archive-card:hover .agenda-archive-go { color: #087da5; transform: translateX(1px); }
+
+.agenda-archive-modal {
+  width: min(680px, calc(100vw - 30px));
+  max-height: calc(100vh - 34px);
+  display: flex;
+  flex-direction: column;
+}
+.agenda-archive-modal .modal-body {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+  padding-right: 2px;
+}
+.agenda-archive-list { display: flex; flex-direction: column; gap: 18px; }
+.agenda-archive-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+.agenda-archive-section-title span:last-child {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #eaf5fb;
+  color: #087da5;
+  font-size: 10px;
+  text-align: center;
+  letter-spacing: 0;
+}
+.agenda-archive-items { display: flex; flex-direction: column; gap: 8px; }
+.agenda-archive-item {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid #e2eef4;
+  border-radius: 14px;
+  background: #fbfdff;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.agenda-archive-item:hover { border-color: #c9e3ef; box-shadow: 0 8px 18px rgba(4, 62, 84, 0.06); }
+.agenda-archive-item-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 11px 12px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.agenda-archive-item-body:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: -3px; border-radius: 10px; }
+.agenda-archive-item-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.agenda-archive-item-when { font-size: 10px; color: #8aa3af; }
+.agenda-archive-item-body > strong { font-size: 14px; font-weight: 750; color: #0d2d3a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-archive-item-meta { font-size: 11px; color: #5d7f90; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-archive-item-address { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 10.5px; color: #7b96a3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agenda-archive-item-address .icon { width: 12px; height: 12px; flex: none; }
+.agenda-archive-item-go { width: 34px; flex: none; display: grid; place-items: center; border-left: 1px solid #eaf2f7; color: #a9bcc6; }
+.agenda-archive-item-go .icon { width: 15px; height: 15px; }
+.agenda-archive-item:hover .agenda-archive-item-go { color: #087da5; }
+
 .agenda-card {
   display: grid;
   grid-template-columns: 78px minmax(0, 1fr) auto;

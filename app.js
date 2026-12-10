@@ -3239,6 +3239,99 @@
         });
   }
 
+  function agendaArchivedGroups() {
+    const groups = { concluido: [], reagendado: [], cancelado: [] };
+    agenda.forEach((item) => {
+      const key = agendaStatusInfo(item).key;
+      if (groups[key]) groups[key].push(item);
+    });
+    Object.values(groups).forEach((items) => {
+      items.sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
+    });
+    return groups;
+  }
+
+  function agendaArchiveBreakdown(groups) {
+    return [
+      [groups.concluido.length, "concluído", "concluídos"],
+      [groups.reagendado.length, "reagendado", "reagendados"],
+      [groups.cancelado.length, "cancelado", "cancelados"]
+    ].filter(([count]) => count > 0)
+      .map(([count, singular, plural]) => `${count} ${count === 1 ? singular : plural}`)
+      .join(" · ");
+  }
+
+  function agendaArchiveSummaryHTML(groups) {
+    const total = groups.concluido.length + groups.reagendado.length + groups.cancelado.length;
+    if (!total) return "";
+    const breakdown = agendaArchiveBreakdown(groups);
+    return `
+      <button type="button" class="agenda-archive-card" data-agenda-archive-open aria-label="Abrir ${total} compromisso${total === 1 ? "" : "s"} arquivado${total === 1 ? "" : "s"}">
+        <span class="agenda-archive-icon"><svg class="icon"><use href="#i-list"/></svg></span>
+        <span class="agenda-archive-copy">
+          <strong>${total} arquivado${total === 1 ? "" : "s"}</strong>
+          <span>${esc(breakdown)}</span>
+        </span>
+        <span class="agenda-archive-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+      </button>`;
+  }
+
+  function agendaArchiveItemHTML(item) {
+    const status = agendaStatusInfo(item);
+    const when = [formatDateBR(item.date), item.time].filter(Boolean).join(" às ");
+    const meta = [item.service, item.phone].filter(Boolean).join(" · ");
+    return `
+      <article class="agenda-archive-item" data-agenda-open="${esc(item.id)}">
+        <button type="button" class="agenda-archive-item-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
+          <span class="agenda-archive-item-top">
+            <span class="agenda-status ${status.className}">${esc(status.label)}</span>
+            <span class="agenda-archive-item-when">${esc(when)}</span>
+          </span>
+          <strong>${esc(item.name || "Cliente")}</strong>
+          <span class="agenda-archive-item-meta">${esc(meta || "Sem serviço ou telefone")}</span>
+          ${item.address ? `<span class="agenda-archive-item-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
+        </button>
+        <span class="agenda-archive-item-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+      </article>`;
+  }
+
+  function renderAgendaArchiveDialog() {
+    const groups = agendaArchivedGroups();
+    const total = groups.concluido.length + groups.reagendado.length + groups.cancelado.length;
+    setText("agendaArchiveText", total ? agendaArchiveBreakdown(groups) : "Nenhum compromisso arquivado.");
+    const list = $("#agendaArchiveList");
+    if (!list) return;
+    if (!total) {
+      list.innerHTML = emptyStateHTML({
+        icon: "i-calendar",
+        title: "Nada arquivado",
+        text: "Compromissos concluídos, reagendados ou cancelados aparecem aqui.",
+        action: false
+      });
+      return;
+    }
+    list.innerHTML = [
+      ["Concluídos", groups.concluido],
+      ["Reagendados", groups.reagendado],
+      ["Cancelados", groups.cancelado]
+    ].filter(([, items]) => items.length).map(([title, items]) => `
+      <section class="agenda-archive-section">
+        <h4 class="agenda-archive-section-title"><span>${title}</span><span>${items.length}</span></h4>
+        <div class="agenda-archive-items">${items.map(agendaArchiveItemHTML).join("")}</div>
+      </section>`).join("");
+  }
+
+  function openAgendaArchive() {
+    renderAgendaArchiveDialog();
+    openDialog($("#agendaArchiveDialog"));
+  }
+
+  function closeAgendaArchive() {
+    const dialog = $("#agendaArchiveDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+  }
+
   function renderAgenda() {
     const list = $("#agendaList");
     if (!list) return;
@@ -3249,18 +3342,12 @@
     const past = active
       .filter((item) => agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
-    const archived = (key) => agenda
-      .filter((item) => agendaStatusInfo(item).key === key)
-      .sort((a, b) => (agendaDateTime(b) || 0) - (agendaDateTime(a) || 0));
-    const concluded = archived("concluido");
-    const rescheduled = archived("reagendado");
-    const cancelled = archived("cancelado");
+    const archived = agendaArchivedGroups();
+    const archivedTotal = archived.concluido.length + archived.reagendado.length + archived.cancelado.length;
 
     const countParts = [`${upcoming.length} compromisso${upcoming.length === 1 ? "" : "s"} ativo${upcoming.length === 1 ? "" : "s"}`];
     if (past.length) countParts.push(`${past.length} já passaram`);
-    if (concluded.length) countParts.push(`${concluded.length} concluído${concluded.length === 1 ? "" : "s"}`);
-    if (rescheduled.length) countParts.push(`${rescheduled.length} reagendado${rescheduled.length === 1 ? "" : "s"}`);
-    if (cancelled.length) countParts.push(`${cancelled.length} cancelado${cancelled.length === 1 ? "" : "s"}`);
+    if (archivedTotal) countParts.push(`${archivedTotal} arquivado${archivedTotal === 1 ? "" : "s"}`);
     setText("agendaCount", countParts.join(" · "));
 
     if (!agenda.length) {
@@ -3282,19 +3369,13 @@
     if (past.length) {
       parts.push(`<div class="agenda-group"><h3 class="agenda-group-title">Já passaram</h3>${past.map((item) => agendaCardHTML(item)).join("")}</div>`);
     }
-    [
-      ["Concluídos", concluded],
-      ["Reagendados", rescheduled],
-      ["Cancelados", cancelled]
-    ].forEach(([title, items]) => {
-      if (!items.length) return;
-      parts.push(`<div class="agenda-group agenda-group-archived"><h3 class="agenda-group-title">${title}</h3>${items.map((item) => agendaCardHTML(item)).join("")}</div>`);
-    });
+    const archiveCard = agendaArchiveSummaryHTML(archived);
+    if (archiveCard) parts.push(archiveCard);
     if (!parts.length) {
       list.innerHTML = emptyStateHTML({
         icon: "i-calendar",
         title: "Nenhum compromisso ativo",
-        text: "Concluídos, reagendados e cancelados ficam nas listas abaixo.",
+        text: "Crie um novo compromisso para começar.",
         action: true,
         actionLabel: "Novo compromisso",
         actionAttr: "data-agenda-new"
@@ -5336,6 +5417,22 @@
         body.classList.remove("modal-open");
       });
     }
+    const agendaArchiveClose = $("#agendaArchiveClose");
+    if (agendaArchiveClose) agendaArchiveClose.addEventListener("click", closeAgendaArchive);
+    const agendaArchiveDone = $("#agendaArchiveDone");
+    if (agendaArchiveDone) agendaArchiveDone.addEventListener("click", closeAgendaArchive);
+    const agendaArchiveDialog = $("#agendaArchiveDialog");
+    if (agendaArchiveDialog) {
+      agendaArchiveDialog.addEventListener("click", (e) => {
+        if (e.target === agendaArchiveDialog) closeAgendaArchive();
+      });
+      agendaArchiveDialog.addEventListener("close", () => {
+        body.classList.remove("modal-open");
+      });
+      agendaArchiveDialog.addEventListener("cancel", () => {
+        body.classList.remove("modal-open");
+      });
+    }
     const agendaClientSelect = $("#agendaClientSelect");
     if (agendaClientSelect) {
       agendaClientSelect.addEventListener("change", () => {
@@ -5851,11 +5948,18 @@
         requestDeleteAgenda(agendaDel.dataset.agendaDel);
         return;
       }
+      const agendaArchiveOpen = e.target.closest("[data-agenda-archive-open]");
+      if (agendaArchiveOpen) {
+        e.preventDefault();
+        openAgendaArchive();
+        return;
+      }
       const agendaOpen = e.target.closest("[data-agenda-open]");
       if (agendaOpen) {
         const action = e.target.closest("a[href], button:not([data-agenda-open])");
         if (!action) {
           e.preventDefault();
+          if ($("#agendaArchiveDialog") && $("#agendaArchiveDialog").open) closeAgendaArchive();
           openAgendaDetail(agendaOpen.dataset.agendaOpen);
         }
         return;
