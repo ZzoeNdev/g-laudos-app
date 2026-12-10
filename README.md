@@ -80,7 +80,7 @@ Os lembretes usam a API de notificações e o service worker. No iPhone, as noti
 ### Financeiro / Lançamentos
 
 1. No painel, toque em **Lançamentos**, acima dos blocos de resumo. A aba mostra entradas, gastos, lucro do mês, o resumo de hoje e a lista do mês.
-2. Toque em **Novo lançamento** e escolha **Gasto** ou **Entrada**.
+2. Toque em **Novo lançamento** ou nos cartões **Entradas do mês** / **Gastos do mês** e escolha **Gasto** ou **Entrada**.
 3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar. Na tela inicial, o **microfone ao lado de Lançamentos** já abre o cadastro ouvindo: comece falando “gasto” ou “entrada” e o tipo é escolhido sozinho.
 4. Confira data, categoria, descrição e toque em **Salvar lançamento**.
 5. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.

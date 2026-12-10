@@ -5178,6 +5178,9 @@
     }
     const financeNewBtn = $("#financeNewBtn");
     if (financeNewBtn) financeNewBtn.addEventListener("click", () => openFinanceDialog({ type: "expense" }));
+    $$(".finance-kpi-btn").forEach((btn) => {
+      btn.addEventListener("click", () => openFinanceDialog({ type: btn.dataset.financeOpen === "income" ? "income" : "expense" }));
+    });
     const financeCancel = $("#financeCancel");
     if (financeCancel) financeCancel.addEventListener("click", closeFinanceDialog);
     const financeDialogClose = $("#financeDialogClose");

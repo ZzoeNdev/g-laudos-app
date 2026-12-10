@@ -3593,6 +3593,36 @@ select:focus {
 .finance-kpi.income strong { color: #0c8f6a; }
 .finance-kpi.expense strong { color: #c0433a; }
 .finance-kpi-note { font-size: 11px; color: #8aa3af; }
+.finance-kpi-btn {
+  position: relative;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+.finance-kpi-btn::after {
+  content: "+";
+  position: absolute;
+  top: 13px;
+  right: 13px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}
+.finance-kpi-btn.income::after { background: #e6f7ee; color: #0c8f6a; }
+.finance-kpi-btn.expense::after { background: #fdeceb; color: #c0433a; }
+.finance-kpi-btn:hover { border-color: #b9dbe9; box-shadow: 0 16px 32px rgba(4, 62, 84, 0.09); transform: translateY(-1px); }
+.finance-kpi-btn:active { transform: none; box-shadow: 0 8px 20px rgba(4, 62, 84, 0.07); }
+.finance-kpi-btn:focus-visible { outline: 3px solid rgba(8, 125, 165, 0.35); outline-offset: 2px; }
 
 .finance-today { margin-top: 12px; padding: 14px 16px; border: 1px solid #dcebf3; border-radius: 18px; background: linear-gradient(135deg, #f5fbfe, #ffffff); }
 .finance-today-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
