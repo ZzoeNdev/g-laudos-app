@@ -311,6 +311,7 @@
         <span class="finance-month-label" id="financeMonthLabel">Este mês</span>
         <span class="toolbar-count" id="financeCount"></span>
       </div>
+      <div class="finance-tabs" id="financeTabs" role="tablist" aria-label="Filtrar lançamentos por categoria" hidden></div>
       <div class="finance-list" id="financeList"></div>
     </section>
 
@@ -392,12 +393,25 @@
           <span class="card-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
           <div>
             <h2 id="agendaFormTitle">Novo compromisso</h2>
-            <p>Cliente, data, horário e endereço</p>
+            <p>Comece pelo CEP; o endereço vem sozinho</p>
           </div>
         </header>
         <form id="agendaForm" class="card-body" novalidate>
           <input type="hidden" id="agendaId" />
           <div class="grid-2">
+            <div class="field" id="agendaCepField">
+              <label for="agendaCep">CEP</label>
+              <input id="agendaCep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" />
+              <div class="cep-status" id="agendaCepStatus" role="status" aria-live="polite"></div>
+            </div>
+            <div class="field" id="agendaNumberField" hidden>
+              <label for="agendaNumber">Número</label>
+              <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
+            </div>
+            <div class="field span-2">
+              <label for="agendaAddress">Endereço para o Waze</label>
+              <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
+            </div>
             <div class="field span-2">
               <label for="agendaClientSelect">Cliente já salvo</label>
               <select id="agendaClientSelect">
@@ -405,7 +419,7 @@
               </select>
             </div>
             <div class="field span-2">
-              <label for="agendaName">Nome do cliente <span class="req">*</span></label>
+              <label for="agendaName">Nome do cliente</label>
               <input id="agendaName" type="text" maxlength="80" placeholder="Ex.: Maria Oliveira" autocomplete="name" />
             </div>
             <div class="field">
@@ -442,19 +456,6 @@
                 <option value="Concluído">Concluído</option>
                 <option value="Cancelado">Cancelado</option>
               </select>
-            </div>
-            <div class="field">
-              <label for="agendaCep">CEP</label>
-              <input id="agendaCep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" />
-              <div class="cep-status" id="agendaCepStatus" role="status" aria-live="polite"></div>
-            </div>
-            <div class="field">
-              <label for="agendaAddress">Endereço para o Waze</label>
-              <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
-            </div>
-            <div class="field span-2" id="agendaNumberField" hidden>
-              <label for="agendaNumber">Número</label>
-              <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
             </div>
           </div>
           <div class="agenda-form-actions">
@@ -1506,7 +1507,7 @@
         <div class="finance-fields">
           <div class="field">
             <label for="financeAmount">Valor <span class="req">*</span></label>
-            <input id="financeAmount" type="number" inputmode="decimal" maxlength="18" placeholder="R$ 0,00" />
+            <input id="financeAmount" type="text" inputmode="decimal" maxlength="18" placeholder="R$ 0,00" autocomplete="off" />
           </div>
           <div class="field">
             <label for="financeDate">Data</label>

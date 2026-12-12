@@ -18,7 +18,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 - **Validação de CPF/CNPJ** no laudo e no recibo, com aviso imediato quando o número está errado.
 - **CEP do pagador no recibo**, com busca automática de endereço igual à do laudo.
 - **Leitura de conta de água por foto**: oferece tirar a foto na hora pela câmera ou escolher uma imagem da galeria, lê no OCR local (Tesseract.js) e preenche nome, CPF/CNPJ, telefone, CEP, endereço, número, bairro, cidade e matrícula para revisão. Funciona também com a conta do **DAAE**, que traz proprietário, endereço e matrícula em blocos.
-- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba; o CEP preenche a rua e você só completa o número.
+- **Agenda de compromissos** com cliente, telefone, serviço, data, horário, duração, endereço e status (**Agendado, Confirmado, Reagendado, Concluído, Cancelado**), com os compromissos salvos no topo da aba. O cadastro começa pelo **CEP**, que preenche a rua e já leva ao número; o nome do cliente é opcional.
 - Compromissos **concluídos, reagendados ou cancelados saem da agenda principal** e ficam resumidos em um cartão compacto com a quantidade; toque no cartão para ver todos e abrir cada um para trocar o status, editar os dados ou apagar.
 - **Lembretes** **1 hora antes** e depois **a cada 10 minutos até o horário** do compromisso, usando a API de notificações do navegador quando permitida. Compromissos concluídos ou cancelados não geram aviso.
 - **Financeiro/Lançamentos** com gastos de materiais, gastos do dia e recebimentos de serviços, criados na mão, ditados por voz (inclusive pelo microfone da tela inicial) ou oferecidos ao concluir um laudo ou recibo.
@@ -71,10 +71,10 @@ A primeira leitura carrega o motor de OCR local (`vendor/tesseract/`, com o idio
 ### Agenda e lembretes
 
 1. Abra **Agenda** na barra inferior ou no bloco do painel. Os compromissos já salvos aparecem no topo da aba, acima do formulário.
-2. Informe cliente, telefone, serviço, data, horário e duração e escolha o **status** (Agendado, Confirmado, Reagendado, Concluído ou Cancelado).
+2. Comece pelo **CEP**: rua, bairro e cidade são preenchidos automaticamente e o campo **Número** aparece para completar. Depois informe cliente (opcional), telefone, serviço, data, horário e duração e escolha o **status** (Agendado, Confirmado, Reagendado, Concluído ou Cancelado).
 3. Compromissos com status **Concluído**, **Reagendado** ou **Cancelado** saem da lista principal e ficam em um cartão compacto com a quantidade de arquivados. Toque no cartão para abrir a lista completa, separada por status, com os dados de cada compromisso.
 4. Toque no compromisso (nome/data) para abrir o status: ali você troca o status, edita os dados ou apaga.
-5. No campo **CEP**, digite os 8 números: rua, bairro e cidade são preenchidos automaticamente (ViaCEP, com BrasilAPI como reserva) e o campo **Número** aparece para você completar. Sem CEP, use o campo **Endereço** livre normalmente.
+5. O CEP consulta ViaCEP, com BrasilAPI como reserva. Se preferir, escolha um **Cliente já salvo** para preencher nome, telefone e endereço, ou use o campo **Endereço** livre quando não houver CEP.
 6. Toque em **Salvar compromisso**. Também é possível criar um compromisso pelo **+** da barra inferior, escolhendo **Compromisso na agenda**.
 7. No cartão do compromisso, **Waze** abre a navegação e **Maps** fica como alternativa.
 8. Toque em **Ativar lembretes** e permita notificações. O app avisa **1 hora antes** e depois **a cada 10 minutos até o horário** (60, 50, 40, 30, 20 e 10 minutos antes, e na hora).
@@ -85,11 +85,13 @@ Os lembretes usam a API de notificações e o service worker. No iPhone, as noti
 
 1. No painel, toque em **Lançamentos**, acima dos blocos de resumo. A aba mostra entradas, gastos, lucro do mês, o resumo de hoje e a lista do mês.
 2. Toque em **Novo lançamento** ou nos cartões **Entradas do mês** / **Gastos do mês** e escolha **Gasto** ou **Entrada**.
-3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar. Na tela inicial, o **microfone ao lado de Lançamentos** já abre o cadastro ouvindo: comece falando “gasto” ou “entrada” e o tipo é escolhido sozinho.
-4. Confira data, categoria, descrição e toque em **Salvar lançamento**.
-5. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.
-6. Lançamentos iguais (mesmo tipo, categoria e descrição) aparecem somados em uma única linha com o total e a quantidade. Toque nessa linha para abrir o **extrato**, com cada lançamento separado, e editar ou excluir individualmente.
-7. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.
+3. Escreva ou **fale** o lançamento no campo de texto (ex.: “gasolina 100” ou “recebimento cliente 500”). O app identifica o valor e a categoria; ajuste se precisar. Na tela inicial, o **microfone ao lado de Lançamentos** abre o cadastro já ouvindo: comece falando “gasto” ou “entrada” e o tipo é escolhido sozinho.
+4. Valores quebrados aceitam vírgula normalmente (ex.: `82,02`). O campo mostra a formatação em reais ao sair do campo.
+5. Confira data, categoria, descrição e toque em **Salvar lançamento**.
+6. Se já existir um lançamento parecido no mesmo mês (mesmo item ou mesma categoria e valor), o app pergunta antes de registrar de novo.
+7. A lista do mês tem **abas por categoria** e só mostra categorias que têm lançamentos. Toque em **Tudo** para ver todos ou em **Alimentação**, **Automóvel**, **Serviços** etc. para filtrar. Gastos de carro (gasolina, manutenção, pneu, pedágio, Uber e afins) entram em **Automóvel**; comida entra em **Alimentação**.
+8. Lançamentos iguais (mesmo tipo, categoria e descrição) aparecem somados em uma única linha com o total e a quantidade. Toque nessa linha para abrir o **extrato**, com cada lançamento separado, e editar ou excluir individualmente.
+9. Ao concluir um **laudo**, o app oferece lançar o valor recebido; ao salvar um **recibo**, oferece lançar a entrada correspondente. Você também pode lançar tudo manualmente, sem depender de documento.
 
 Os totais são sempre do mês atual: ao virar o mês, o lucro e os gastos começam zerados, e os lançamentos antigos continuam guardados.
 

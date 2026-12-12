@@ -172,6 +172,7 @@
   let finances = [];
   let financeEditingId = null;
   let financeGroupSelectedKey = "";
+  let financeCategoryFilter = "";
   let financeType = "expense";
   let financeSource = "manual";
   let financeRecognition = null;
@@ -1864,6 +1865,10 @@
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     agenda = agenda.filter((item) => item && item.id && item.date && item.time);
     finances = finances.filter((item) => item && item.id && item.amount);
+    finances = finances.map((item) => {
+      const category = financeCategoryName(item.category);
+      return category === item.category ? item : { ...item, category };
+    });
     finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
   }
 
@@ -3635,14 +3640,9 @@
     values.neighborhood = cepData ? String(cepData.neighborhood || "").trim() : "";
     values.city = cepData ? String(cepData.city || "").trim() : "";
     values.state = cepData ? String(cepData.state || "").trim() : "";
-    if (!values.name) {
-      const input = $("#agendaName");
-      if (input) {
-        input.classList.add("invalid");
-        input.focus();
-      }
-      showToast("Informe o nome do cliente.", "error");
-      return false;
+    if (!values.name && clientId) {
+      const client = clientes.find((entry) => entry.id === clientId);
+      if (client) values.name = client.name || "";
     }
     if (!values.date || !values.time) {
       const input = $("#agendaDate");
@@ -3846,7 +3846,7 @@
   /* ---------------- financeiro ---------------- */
 
   const FINANCE_CATEGORIES = {
-    expense: ["Transporte", "Materiais", "Alimentação", "Ferramentas", "Pagamentos", "Serviços", "Outros"],
+    expense: ["Automóvel", "Alimentação", "Materiais", "Ferramentas", "Pagamentos", "Serviços", "Outros"],
     income: ["Serviços", "Recebimento de cliente", "Venda", "Pagamentos", "Outros"]
   };
 
@@ -3856,16 +3856,16 @@
       words: ["pagamento", "paguei", "pagar", "salario", "comissao", "diaria", "aula", "enzo", "reembolso", "repasse", "adiantamento"]
     },
     {
-      category: "Transporte",
-      words: ["gasolina", "combustivel", "diesel", "etanol", "alcool", "posto", "uber", "taxi", "onibus", "passagem", "pedagio", "estacionamento", "lavagem", "manutencao", "mecanico", "carro", "pneu", "oleo", "revisao", "moto", "van", "caminhao", "guincho"]
-    },
-    {
-      category: "Materiais",
-      words: ["material", "materiais", "tubo", "cano", "conexao", "joelho", "registro", "cola", "adesivo", "fita", "tinta", "cimento", "areia", "brita", "ferragem", "parafuso", "vedante", "mangueira", "valvula", "luva", "reducao", "torneira", "caixa", "água", "esgoto"]
+      category: "Automóvel",
+      words: ["gasolina", "combustivel", "diesel", "etanol", "alcool", "posto", "uber", "taxi", "onibus", "passagem", "pedagio", "estacionamento", "lavagem", "manutencao", "mecanico", "carro", "pneu", "oleo", "revisao", "moto", "van", "caminhao", "guincho", "oficina", "peca", "pecas", "seguro", "ipva", "multa", "borracharia", "alinhamento", "balanceamento", "gnv", "carreta", "reboque", "combustivel", "estacionamento"]
     },
     {
       category: "Alimentação",
-      words: ["almoco", "janta", "jantar", "lanche", "mercado", "padaria", "restaurante", "cafe", "comida", "ifood", "refeicao", "suco", "marmita", "pizza", "acougue"]
+      words: ["almoco", "janta", "jantar", "lanche", "mercado", "supermercado", "padaria", "restaurante", "cafe", "cafeteria", "comida", "ifood", "refeicao", "suco", "marmita", "pizza", "acougue", "hamburguer", "lanchonete", "sorvete", "doceria", "feira", "hortifruti", "padoca", "cesta basica", "agua mineral", "refrigerante", "cerveja"]
+    },
+    {
+      category: "Materiais",
+      words: ["material", "materiais", "tubo", "cano", "conexao", "joelho", "registro", "cola", "adesivo", "fita", "tinta", "cimento", "areia", "brita", "ferragem", "parafuso", "vedante", "mangueira", "valvula", "luva", "reducao", "torneira", "caixa", "agua", "esgoto"]
     },
     {
       category: "Ferramentas",
@@ -3876,6 +3876,10 @@
       words: ["servico", "servicos", "laudo", "vistoria", "conserto", "mano", "ajudante", "terceirizado", "frete", "instalacao", "reparo"]
     }
   ];
+
+  const FINANCE_LEGACY_CATEGORIES = {
+    transporte: "Automóvel"
+  };
 
   const FINANCE_MONTHS = [
     "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -3916,10 +3920,15 @@
     return type === "income" ? "Entrada" : "Gasto";
   }
 
+  function financeCategoryName(category) {
+    const name = String(category || "").trim() || "Outros";
+    return FINANCE_LEGACY_CATEGORIES[norm(name)] || name;
+  }
+
   function categorizeFinance(text, type = "expense") {
     const key = norm(text);
     if (key) {
-      const rule = FINANCE_CATEGORY_RULES.find((item) => item.words.some((word) => key.includes(word)));
+      const rule = FINANCE_CATEGORY_RULES.find((item) => item.words.some((word) => key.includes(norm(word))));
       if (rule) return rule.category;
     }
     return type === "income" ? "Serviços" : "Outros";
@@ -4027,7 +4036,7 @@
     set("financeDesc", data.description || "");
     const sel = $("#financeCategory");
     if (sel) {
-      const defaultCategory = data.category || (financeType === "income" ? "Serviços" : "Outros");
+      const defaultCategory = financeCategoryName(data.category || (financeType === "income" ? "Serviços" : "Outros"));
       sel.innerHTML = financeCategoryOptions(financeType, defaultCategory);
       sel.value = defaultCategory;
     }
@@ -4108,7 +4117,7 @@
       return false;
     }
     const date = $("#financeDate") && $("#financeDate").value ? $("#financeDate").value : todayISO();
-    const category = ($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros");
+    const category = financeCategoryName(($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros"));
     const description = (($("#financeDesc") && $("#financeDesc").value) || "").trim();
     const existing = financeEditingId ? finances.find((item) => item.id === financeEditingId) : null;
     const now = new Date().toISOString();
@@ -4156,10 +4165,10 @@
         <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
         <button type="button" class="finance-item-body" data-finance-edit="${esc(item.id)}">
           <span class="finance-item-top">
-            <span class="finance-item-cat">${esc(item.category || "Outros")}</span>
+            <span class="finance-item-cat">${esc(financeCategoryOf(item))}</span>
             <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
           </span>
-          <strong class="finance-item-desc">${esc(item.description || item.category || "Lançamento")}</strong>
+          <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
         </button>
         <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
         <button type="button" class="finance-item-del" data-finance-del="${esc(item.id)}" aria-label="Excluir lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -4167,7 +4176,22 @@
   }
 
   function financeGroupKey(item) {
-    return [item.type, norm(item.category || ""), norm(item.description || "")].join("|");
+    return [item.type, norm(financeCategoryOf(item)), norm(item.description || "")].join("|");
+  }
+
+  function financeCategoryOf(item) {
+    return financeCategoryName(item && item.category);
+  }
+
+  function financeCategoryTabs(entries) {
+    const counts = new Map();
+    entries.forEach((item) => {
+      const category = financeCategoryOf(item);
+      counts.set(category, (counts.get(category) || 0) + 1);
+    });
+    return [...counts.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+      .map(([category, count]) => ({ category, count }));
   }
 
   function financeGroupedEntries(entries) {
@@ -4179,7 +4203,7 @@
         group = {
           key,
           type: item.type,
-          category: item.category || "Outros",
+          category: financeCategoryOf(item),
           description: item.description || "",
           items: [],
           total: 0
@@ -4209,7 +4233,7 @@
         <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
         <button type="button" class="finance-item-body" data-finance-group="${esc(group.key)}" aria-label="Ver extrato de ${esc(description)}">
           <span class="finance-item-top">
-            <span class="finance-item-cat">${esc(group.category)}</span>
+            <span class="finance-item-cat">${esc(financeCategoryName(group.category))}</span>
             <span class="finance-item-date">${esc(dateText)}</span>
           </span>
           <strong class="finance-item-desc">${esc(description)}</strong>
@@ -4225,7 +4249,14 @@
     const entries = financeMonthEntries()
       .slice()
       .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
-    const groups = financeGroupedEntries(entries);
+    const tabs = financeCategoryTabs(entries);
+    if (financeCategoryFilter && !tabs.some((tab) => tab.category === financeCategoryFilter)) {
+      financeCategoryFilter = "";
+    }
+    const visibleEntries = financeCategoryFilter
+      ? entries.filter((item) => financeCategoryOf(item) === financeCategoryFilter)
+      : entries;
+    const groups = financeGroupedEntries(visibleEntries);
     const totals = financeTotals(entries);
     const todayKey = todayISO();
     const todayEntries = entries.filter((item) => item.date === todayKey);
@@ -4245,14 +4276,28 @@
     setText("financeTodayLabel", todayEntries.length ? `${todayEntries.length} lançamento${todayEntries.length === 1 ? "" : "s"}` : "Sem lançamentos");
 
     setText("financeMonthLabel", financeMonthLabel(financeCurrentMonthKey()));
-    setText("financeCount", `${entries.length} lançamento${entries.length === 1 ? "" : "s"} neste mês`);
+    const count = financeCategoryFilter ? visibleEntries.length : entries.length;
+    const suffix = financeCategoryFilter ? ` em ${financeCategoryFilter}` : " neste mês";
+    setText("financeCount", `${count} lançamento${count === 1 ? "" : "s"}${suffix}`);
+
+    const tabsBox = $("#financeTabs");
+    if (tabsBox) {
+      tabsBox.hidden = !entries.length;
+      tabsBox.innerHTML = entries.length
+        ? [`<button type="button" class="finance-tab${financeCategoryFilter ? "" : " is-active"}" data-finance-filter="" role="tab" aria-selected="${financeCategoryFilter ? "false" : "true"}">Tudo <span>${entries.length}</span></button>`,
+            ...tabs.map(({ category, count: total }) => `<button type="button" class="finance-tab${financeCategoryFilter === category ? " is-active" : ""}" data-finance-filter="${esc(category)}" role="tab" aria-selected="${financeCategoryFilter === category ? "true" : "false"}">${esc(category)} <span>${total}</span></button>`)
+          ].join("")
+        : "";
+    }
 
     list.innerHTML = groups.length
       ? groups.map((group) => (group.count > 1 ? financeGroupCardHTML(group) : financeCardHTML(group.latest))).join("")
       : emptyStateHTML({
           icon: "i-wallet",
-          title: "Nenhum lançamento neste mês",
-          text: "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
+          title: financeCategoryFilter ? `Nenhum lançamento em ${financeCategoryFilter}` : "Nenhum lançamento neste mês",
+          text: financeCategoryFilter
+            ? "Toque em Tudo para ver todas as categorias."
+            : "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
           action: false
         });
   }
@@ -4264,7 +4309,7 @@
           <strong>${esc(formatBRL(item.amount) || "R$ 0,00")}</strong>
           <span>${esc(formatDateBR(item.date))}</span>
         </div>
-        <span class="finance-extract-desc">${esc(item.description || item.category || "Lançamento")}</span>
+        <span class="finance-extract-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</span>
         <div class="finance-extract-actions">
           <button type="button" class="finance-extract-btn" data-finance-edit="${esc(item.id)}" aria-label="Editar este lançamento"><svg class="icon"><use href="#i-pen"/></svg></button>
           <button type="button" class="finance-extract-btn danger" data-finance-del="${esc(item.id)}" aria-label="Excluir este lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -4279,8 +4324,8 @@
       return;
     }
     const isIncome = group.type === "income";
-    setText("financeGroupTitle", group.description || group.category || "Extrato do lançamento");
-    setText("financeGroupText", `${group.category} · ${group.count} lançamentos`);
+    setText("financeGroupTitle", group.description || financeCategoryName(group.category) || "Extrato do lançamento");
+    setText("financeGroupText", `${financeCategoryName(group.category)} · ${group.count} lançamentos`);
     setText("financeGroupTotal", formatBRL(group.total) || "R$ 0,00");
     const total = $("#financeGroupTotal");
     if (total) total.classList.toggle("is-income", isIncome);
@@ -4380,9 +4425,7 @@
 
   function startHomeFinanceVoice() {
     openFinanceDialog({ type: "expense" });
-    setTimeout(() => {
-      if (els.financeDialog && els.financeDialog.open) startFinanceVoice();
-    }, 220);
+    startFinanceVoice();
   }
 
   function offerFinanceAfterRecibo(rec) {
@@ -5424,7 +5467,7 @@
         resetAgendaForm();
         navigate("agenda");
         requestAnimationFrame(() => {
-          const input = $("#agendaName");
+          const input = $("#agendaCep");
           if (input) input.focus({ preventScroll: true });
         });
       });
@@ -5435,7 +5478,7 @@
         resetAgendaForm();
         navigate("agenda");
         requestAnimationFrame(() => {
-          const input = $("#agendaName");
+          const input = $("#agendaCep");
           if (input) input.focus({ preventScroll: true });
         });
       });
@@ -5589,6 +5632,23 @@
     $$(".finance-kpi-btn").forEach((btn) => {
       btn.addEventListener("click", () => openFinanceDialog({ type: btn.dataset.financeOpen === "income" ? "income" : "expense" }));
     });
+    const financeTabs = $("#financeTabs");
+    if (financeTabs) {
+      financeTabs.addEventListener("click", (e) => {
+        const tab = e.target.closest("[data-finance-filter]");
+        if (!tab) return;
+        financeCategoryFilter = tab.dataset.financeFilter || "";
+        renderFinance();
+      });
+    }
+    const financeAmount = $("#financeAmount");
+    if (financeAmount) {
+      financeAmount.addEventListener("input", () => financeAmount.classList.remove("invalid"));
+      financeAmount.addEventListener("blur", () => {
+        const value = parseAmount(financeAmount.value);
+        if (value !== null && value > 0) financeAmount.value = formatBRL(value);
+      });
+    }
     const financeCancel = $("#financeCancel");
     if (financeCancel) financeCancel.addEventListener("click", closeFinanceDialog);
     const financeDialogClose = $("#financeDialogClose");
@@ -5671,7 +5731,7 @@
         if (client) fillAgendaFormFromClient(client);
         navigate("agenda");
         requestAnimationFrame(() => {
-          const input = $("#agendaName");
+          const input = $("#agendaCep");
           if (input && !input.value) input.focus({ preventScroll: true });
         });
       });
@@ -6015,7 +6075,7 @@
         resetAgendaForm();
         navigate("agenda");
         requestAnimationFrame(() => {
-          const input = $("#agendaName");
+          const input = $("#agendaCep");
           if (input) input.focus({ preventScroll: true });
         });
         return;
