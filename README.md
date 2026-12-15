@@ -127,6 +127,57 @@ No fim do painel inicial existe o botão discreto **Dados da empresa**. Por ele 
 
 ---
 
+## Nuvem, login e equipe
+
+O app pode funcionar **só no aparelho** (padrão) ou com **conta na nuvem**. Com a nuvem ligada:
+
+- Todo mundo entra com **e-mail e senha**.
+- O **dono** vê e controla os acessos da equipe: cria convites, define de quem cada pessoa depende, renomeia, desativa e reativa.
+- Cada **dependente** entra com o código do convite e passa a usar os mesmos laudos, recibos, orçamentos, clientes, agenda e financeiro do dono.
+- No **primeiro login do dono**, os dados que já estavam no navegador são enviados para a conta automaticamente (uma cópia continua no aparelho).
+- Sem internet, o app abre com a última cópia local e sincroniza quando a conexão volta.
+
+### Configurar o Supabase (uma vez)
+
+1. Crie uma conta em [supabase.com](https://supabase.com) e um projeto novo (região **South America (São Paulo)**).
+2. No projeto, abra **SQL Editor → New query**, cole todo o conteúdo de `supabase/schema.sql` e clique em **Run**.
+3. Em **Authentication → Sign In / Providers → Email**, desligue **Confirm email** (assim a conta já entra direto após o cadastro).
+4. Em **Project Settings → API**, copie **Project URL** e **anon public**.
+5. Cole os dois valores em `cloud-config.js`:
+
+```js
+window.GLAUDOS_CLOUD = {
+  url: "https://SEU-PROJETO.supabase.co",
+  anonKey: "SUA-ANON-KEY"
+};
+```
+
+6. Publique o app de novo. A tela de login aparece na primeira abertura.
+
+> A chave `anon` é pública e pode ficar no site; quem protege os dados são as regras de segurança (RLS) do `schema.sql`. **Nunca** coloque a chave `service_role` no app.
+
+### Primeiro acesso
+
+1. Abra o app e toque em **Criar conta** (o dono).
+2. Informe nome, e-mail e senha. O app cria a conta da empresa.
+3. Se houver dados no aparelho, eles são enviados para a nuvem e aparece o aviso **“Dados deste aparelho enviados para a nuvem.”**
+4. Toque no botão redondo com a sua inicial (topo) para abrir **Conta e equipe**.
+
+### Criar acesso para alguém da equipe
+
+1. Em **Conta e equipe → Novo acesso**, digite o nome e escolha **de quem** a pessoa depende (o dono ou outro acesso).
+2. Toque em **Gerar código de convite** e envie o código (ex.: `K7M2QX`).
+3. A pessoa instala o app, abre **Convite**, informa nome, e-mail, senha e o código.
+4. Ela passa a ver os mesmos dados, na posição da hierarquia escolhida.
+
+O dono pode **desativar** um acesso a qualquer momento; a pessoa é bloqueada no próximo acesso à nuvem. Também pode mudar a hierarquia pelo campo **Depende de**.
+
+### Sair da conta
+
+Em **Conta e equipe → Sair da conta**, o app sincroniza tudo, apaga a cópia local e volta para a tela de login. É assim que se troca o aparelho de dono com segurança.
+
+---
+
 ## Como rodar localmente
 
 Na pasta do projeto:
@@ -183,11 +234,15 @@ No computador, use o ícone de instalação na barra de endereço do Chrome ou E
 
 ```text
 laudo-gservicos/
-├─ index.html              # painel, laudo, recibo e folhas do PDF
+├─ index.html              # painel, laudo, recibo, orçamento, login e folhas do PDF
 ├─ styles.css              # tema claro da interface + estilos do PDF
-├─ app.js                  # laudos, recibos, clientes, agenda, financeiro, assinatura, fotos e PDF
+├─ app.js                  # laudos, recibos, orçamentos, clientes, agenda, financeiro, assinatura, fotos e PDF
+├─ cloud.js                # login, equipe e sincronização com o Supabase
+├─ cloud-config.js         # URL e chave pública do seu projeto Supabase
 ├─ manifest.webmanifest    # configuração do PWA
 ├─ sw.js                   # cache offline
+├─ supabase/
+│  └─ schema.sql           # tabelas e regras de segurança (rodar uma vez no Supabase)
 ├─ assets/
 │  ├─ logo.jpg             # logo fixa da empresa
 │  ├─ fonts/               # fontes locais (Inter e Arimo)
@@ -196,6 +251,7 @@ laudo-gservicos/
    ├─ html2canvas.min.js   # captura da folha
    ├─ jspdf.umd.min.js     # montagem do PDF
    ├─ heic2any.min.js      # conversão de fotos HEIC do celular
+   ├─ supabase.min.js      # cliente oficial do Supabase
    └─ tesseract/           # OCR local da conta de água + idioma português
 ```
 
@@ -257,6 +313,8 @@ Tudo fica apenas no navegador do próprio dispositivo:
 - **Rascunho em edição**: `localStorage` + `IndexedDB`.
 
 Ao excluir um laudo, as fotos dele também são removidas. Laudos e recibos compartilham o mesmo contador de documentos. Limpar os dados do navegador apaga tudo, então mantenha os PDFs já baixados.
+
+Com a **nuvem ligada**, os mesmos dados também ficam no Supabase, na conta do dono, e sincronizam entre os aparelhos da equipe. Se a internet cair, o app continua abrindo com a última cópia salva no aparelho e envia as alterações quando a conexão volta.
 
 As consultas externas são apenas de CEP e CNPJ. Ao completar os 8 números do CEP, apenas o CEP é enviado ao **ViaCEP** (e, se necessário, à **BrasilAPI**). Ao digitar um CNPJ completo, apenas o CNPJ é enviado à **BrasilAPI** para retornar os dados públicos da empresa. Nenhum outro dado do laudo é enviado. Os resultados ficam em cache no aparelho para as próximas buscas.
 

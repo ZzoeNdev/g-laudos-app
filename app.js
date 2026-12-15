@@ -416,26 +416,34 @@
   }
 
   function persistLaudos() {
-    if (safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos))) return;
-    // Storage almost full: thumbnails are nice, the photos stay in IndexedDB.
-    laudos = laudos.map((item) => ({ ...item, thumb: "" }));
-    safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
+    let ok = safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
+    if (!ok) {
+      // Storage almost full: thumbnails are nice, the photos stay in IndexedDB.
+      laudos = laudos.map((item) => ({ ...item, thumb: "" }));
+      ok = safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
+    }
+    cloudQueue("laudos", () => laudos);
   }
   function persistRecibos() {
     safeStorageSet(RECIBOS_KEY, JSON.stringify(recibos));
+    cloudQueue("recibos", () => recibos);
   }
   function persistOrcamentos() {
     safeStorageSet(ORCAMENTOS_KEY, JSON.stringify(orcamentos));
+    cloudQueue("orcamentos", () => orcamentos);
   }
   function persistClientes() {
     safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
     if (typeof fillAgendaClientSelect === "function") fillAgendaClientSelect();
+    cloudQueue("clientes", () => clientes);
   }
   function persistAgenda() {
     safeStorageSet(AGENDA_KEY, JSON.stringify(agenda));
+    cloudQueue("agenda", () => agenda);
   }
   function persistFinances() {
     safeStorageSet(FINANCE_KEY, JSON.stringify(finances));
+    cloudQueue("financeiro", () => finances);
   }
 
   /* ---------------- CEP ---------------- */
@@ -531,6 +539,7 @@
 
   function persistCompany() {
     try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
+    cloudQueue("settings", () => ({ company, signature: signatureData }));
   }
 
   function applyCompany() {
@@ -1811,6 +1820,7 @@
       await idb.set(SIGNATURE_KEY, dataUrl);
       renderSignatureUI();
       renderPaper();
+      cloudQueue("settings", () => ({ company, signature: signatureData }));
       showToast("Assinatura salva neste aparelho.");
     } catch {
       showToast("Não foi possível usar esta imagem. Tente outra foto ou PNG.", "error");
@@ -1824,6 +1834,7 @@
     await idb.del(SIGNATURE_KEY);
     renderSignatureUI();
     renderPaper();
+    cloudQueue("settings", () => ({ company, signature: signatureData }));
     showToast("Assinatura removida.");
   }
 
@@ -1924,6 +1935,7 @@
           await idb.set(SIGNATURE_KEY, signatureData);
           renderSignatureUI();
           renderPaper();
+          cloudQueue("settings", () => ({ company, signature: signatureData }));
           clear();
           showToast("Assinatura salva neste aparelho.");
         } catch {
@@ -2235,6 +2247,7 @@
     persistLaudos();
 
     await idb.set(`laudo:${id}`, { photos: photos.slice(), photoLabels: photoLabels.slice() });
+    cloudPushPhotos(id);
     currentLaudoId = id;
     draftDirty = false;
     saveDraft();
@@ -3121,7 +3134,17 @@
     if (!rec) return;
     setBusy(true);
     try {
-      const stored = await idb.get(`laudo:${id}`);
+      let stored = await idb.get(`laudo:${id}`);
+      if (!stored) {
+        const remote = await cloudPullPhotos(id);
+        if (remote) {
+          stored = {
+            photos: remote.photos,
+            photoLabels: remote.photoLabels || (Array.isArray(rec.photoLabels) ? rec.photoLabels : [...DEFAULT_LABELS])
+          };
+          await idb.set(`laudo:${id}`, stored);
+        }
+      }
       state = { ...emptyState(), ...(rec.state || {}) };
       photoLabels = Array.isArray(rec.photoLabels) && rec.photoLabels.length === 3
         ? rec.photoLabels.slice()
@@ -6980,9 +7003,330 @@
 
   /* ---------------- init ---------------- */
 
+  /* ---------------- nuvem (Supabase) ---------------- */
+
+  const CLOUD_META_KEY = "glaudos.cloud.meta.v1";
+  const CLOUD_COLLECTIONS = ["laudos", "recibos", "orcamentos", "clientes", "agenda", "financeiro"];
+  let cloudApplying = false;
+
+  function cloudApi() {
+    return window.GLaudosCloud && window.GLaudosCloud.configured ? window.GLaudosCloud : null;
+  }
+
+  function cloudMeta() {
+    try { return JSON.parse(safeStorageGet(CLOUD_META_KEY) || "{}"); } catch { return {}; }
+  }
+  function cloudSetMeta(key, value) {
+    const meta = cloudMeta();
+    if (value) meta[key] = value;
+    else delete meta[key];
+    safeStorageSet(CLOUD_META_KEY, JSON.stringify(meta));
+  }
+
+  function cloudQueue(key, getter) {
+    if (cloudApplying) return;
+    const api = cloudApi();
+    if (api && api.profile) api.queuePush(key, getter);
+  }
+
+  function cloudSnapshot(key) {
+    switch (key) {
+      case "laudos": return laudos;
+      case "recibos": return recibos;
+      case "orcamentos": return orcamentos;
+      case "clientes": return clientes;
+      case "agenda": return agenda;
+      case "financeiro": return finances;
+      case "settings": return { company, signature: signatureData };
+      default: return undefined;
+    }
+  }
+
+  function cloudSortByUpdated(list) {
+    return list.filter((item) => item && item.id)
+      .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+  }
+
+  function cloudApplyCollection(key, value) {
+    if (!Array.isArray(value)) return;
+    if (key === "laudos") laudos = cloudSortByUpdated(value);
+    else if (key === "recibos") recibos = cloudSortByUpdated(value);
+    else if (key === "orcamentos") orcamentos = cloudSortByUpdated(value);
+    else if (key === "clientes") clientes = cloudSortByUpdated(value);
+    else if (key === "agenda") agenda = value.filter((item) => item && item.id && item.date && item.time);
+    else if (key === "financeiro") {
+      finances = value.filter((item) => item && item.id && item.amount).map((item) => {
+        const category = financeCategoryName(item.category);
+        return category === item.category ? item : { ...item, category };
+      });
+      finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    }
+  }
+
+  function cloudPersistAllLocal() {
+    safeStorageSet(LAUDOS_KEY, JSON.stringify(laudos));
+    safeStorageSet(RECIBOS_KEY, JSON.stringify(recibos));
+    safeStorageSet(ORCAMENTOS_KEY, JSON.stringify(orcamentos));
+    safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
+    safeStorageSet(AGENDA_KEY, JSON.stringify(agenda));
+    safeStorageSet(FINANCE_KEY, JSON.stringify(finances));
+  }
+
+  function cloudLocalCount() {
+    return CLOUD_COLLECTIONS.reduce((sum, key) => sum + (cloudSnapshot(key) || []).length, 0);
+  }
+
+  function cloudResetForOwner(ownerId) {
+    const meta = cloudMeta();
+    if (!meta.__owner) {
+      safeStorageSet(CLOUD_META_KEY, JSON.stringify({ ...meta, __owner: ownerId }));
+      return false;
+    }
+    if (meta.__owner === ownerId) return false;
+    cloudApplying = true;
+    try {
+      laudos = [];
+      recibos = [];
+      orcamentos = [];
+      clientes = [];
+      agenda = [];
+      finances = [];
+      company = { ...DEFAULT_COMPANY };
+      signatureData = "";
+      cloudPersistAllLocal();
+      safeStorageSet(COMPANY_KEY, JSON.stringify(company));
+      idb.del(SIGNATURE_KEY);
+      safeStorageSet(CLOUD_META_KEY, JSON.stringify({ __owner: ownerId }));
+    } finally {
+      cloudApplying = false;
+    }
+    return true;
+  }
+
+  async function cloudApplySettings(value) {
+    if (!value || typeof value !== "object") return;
+    if (value.company && typeof value.company === "object") {
+      company = { ...DEFAULT_COMPANY, ...value.company };
+      try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
+      applyCompany();
+    }
+    if (typeof value.signature === "string") {
+      signatureData = value.signature;
+      try {
+        if (signatureData) await idb.set(SIGNATURE_KEY, signatureData);
+        else await idb.del(SIGNATURE_KEY);
+      } catch { /* ignore */ }
+      renderSignatureUI();
+      applySignatureToPaper();
+      applySignatureToReceipt();
+      applySignatureToBudget();
+    }
+  }
+
+  function cloudUploadLocalPhotos() {
+    const api = cloudApi();
+    if (!api || !api.profile) return;
+    const ids = laudos.map((item) => item.id);
+    (async () => {
+      for (const id of ids) {
+        try {
+          const bundle = await idb.get(`laudo:${id}`);
+          if (bundle && Array.isArray(bundle.photos) && bundle.photos.some(Boolean)) {
+            await api.pushPhotos(id, bundle);
+          }
+        } catch (err) {
+          console.warn("cloud photos", err);
+        }
+      }
+    })();
+  }
+
+  function cloudPushPhotos(id) {
+    const api = cloudApi();
+    if (!api || !api.profile || cloudApplying || !id) return;
+    (async () => {
+      try {
+        const bundle = await idb.get(`laudo:${id}`);
+        if (bundle) await api.pushPhotos(id, bundle);
+      } catch (err) {
+        console.warn("cloud photos", err);
+      }
+    })();
+  }
+
+  function cloudPullPhotos(id) {
+    const api = cloudApi();
+    if (!api || !api.profile) return Promise.resolve(null);
+    return api.pullPhotos(id).catch(() => null);
+  }
+
+  function refreshUiAfterCloud() {
+    if (typeof renderAll === "function") renderAll();
+    if (typeof renderHome === "function") renderHome();
+    if (typeof renderLaudos === "function") renderLaudos();
+    if (typeof renderRecibos === "function") renderRecibos();
+    if (typeof renderOrcamentos === "function") renderOrcamentos();
+    if (typeof renderClientes === "function") renderClientes();
+    if (typeof renderFinance === "function") renderFinance();
+    if (typeof renderAgenda === "function") renderAgenda();
+    if (typeof renderHomeAgenda === "function") renderHomeAgenda();
+    if (typeof fillSavedClientSelect === "function") fillSavedClientSelect();
+    if (typeof fillReceiptClientSelect === "function") fillReceiptClientSelect();
+    if (typeof fillBudgetClientSelect === "function") fillBudgetClientSelect();
+    if (typeof fillAgendaClientSelect === "function") fillAgendaClientSelect();
+    if (typeof renderReceipt === "function") renderReceipt();
+    if (typeof renderBudgetPreview === "function") renderBudgetPreview();
+    if (typeof renderPaper === "function") renderPaper();
+  }
+
+  async function cloudImportLocalData(api) {
+    for (const key of CLOUD_COLLECTIONS) {
+      await api.pushCollection(key, cloudSnapshot(key));
+    }
+    await api.pushCollection("settings", cloudSnapshot("settings"));
+    cloudUploadLocalPhotos();
+  }
+
+  async function cloudSignedIn(profile) {
+    const api = cloudApi();
+    if (!api || !profile) return;
+    cloudApplying = true;
+    let imported = false;
+    let changed = false;
+    try {
+      const ownerChanged = cloudResetForOwner(profile.owner_id);
+      if (ownerChanged) changed = true;
+
+      if (navigator.onLine) {
+        const remote = {};
+        for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
+          try { remote[key] = await api.pullCollection(key); } catch (err) { remote[key] = null; }
+        }
+        const remoteHasAny = Object.keys(remote).some((key) => remote[key]);
+
+        if (!remoteHasAny) {
+          if (profile.role === "owner" && cloudLocalCount() > 0) {
+            await cloudImportLocalData(api);
+            imported = true;
+          } else if (profile.role !== "owner" && cloudLocalCount() > 0) {
+            cloudWipeCollections();
+            changed = true;
+          }
+        } else {
+          const meta = cloudMeta();
+          const pending = new Set(Array.isArray(meta.__pending) ? meta.__pending : []);
+          for (const key of CLOUD_COLLECTIONS) {
+            if (pending.has(key)) {
+              await api.pushCollection(key, cloudSnapshot(key));
+              continue;
+            }
+            const row = remote[key];
+            if (!row) continue;
+            if (meta[key] && meta[key] === row.updatedAt) continue;
+            cloudApplyCollection(key, row.data);
+            cloudSetMeta(key, row.updatedAt);
+            changed = true;
+          }
+          if (pending.has("settings")) {
+            await api.pushCollection("settings", cloudSnapshot("settings"));
+          } else if (remote.settings && meta.settings !== remote.settings.updatedAt) {
+            await cloudApplySettings(remote.settings.data);
+            cloudSetMeta("settings", remote.settings.updatedAt);
+            changed = true;
+          }
+
+          if (profile.role === "owner") {
+            for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
+              if (remote[key]) continue;
+              const snapshot = cloudSnapshot(key);
+              const hasData = key === "settings"
+                ? (Boolean(signatureData) || JSON.stringify(company) !== JSON.stringify(DEFAULT_COMPANY))
+                : Array.isArray(snapshot) && snapshot.length > 0;
+              if (hasData) await api.pushCollection(key, snapshot);
+            }
+            cloudUploadLocalPhotos();
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("cloud sync", err);
+    } finally {
+      cloudApplying = false;
+    }
+    if (changed) {
+      cloudPersistAllLocal();
+      refreshUiAfterCloud();
+    }
+    if (imported) {
+      showToast("Dados deste aparelho enviados para a nuvem.");
+    }
+  }
+
+  function cloudWipeCollections() {
+    cloudApplying = true;
+    try {
+      laudos = [];
+      recibos = [];
+      orcamentos = [];
+      clientes = [];
+      agenda = [];
+      finances = [];
+      cloudPersistAllLocal();
+    } finally {
+      cloudApplying = false;
+    }
+  }
+
+  async function cloudClearLocalData() {
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("glaudos."))
+        .forEach((key) => localStorage.removeItem(key));
+    } catch { /* ignore */ }
+    try {
+      await new Promise((resolve) => {
+        const req = indexedDB.open("glaudos-db", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("draft")) db.createObjectStore("draft");
+        };
+        req.onsuccess = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("draft")) { db.close(); resolve(); return; }
+          const tx = db.transaction("draft", "readwrite");
+          tx.objectStore("draft").clear();
+          tx.oncomplete = () => { db.close(); resolve(); };
+          tx.onerror = () => { db.close(); resolve(); };
+        };
+        req.onerror = () => resolve();
+      });
+    } catch { /* ignore */ }
+    location.reload();
+  }
+
+  window.GLAUDOS_CLOUD_HOOKS = {
+    signedIn: (profile) => cloudSignedIn(profile),
+    snapshot: (key) => cloudSnapshot(key),
+    clearLocal: () => cloudClearLocalData(),
+    signedOut: () => {
+      cloudApplying = true;
+    }
+  };
+
+  async function cloudStart() {
+    const api = cloudApi();
+    if (!api) return;
+    try {
+      await api.start();
+    } catch (err) {
+      console.warn("cloud start", err);
+    }
+  }
+
   async function init() {
     loadArchive();
     loadCompany();
+    await cloudStart();
 
     let saved = null;
     try {

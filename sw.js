@@ -1,14 +1,17 @@
 ﻿/* G Laudos - service worker */
-const CACHE = "glaudos-v33";
+const CACHE = "glaudos-v34";
 const ASSETS = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
+  "./cloud.js",
+  "./cloud-config.js",
   "./manifest.webmanifest",
   "./vendor/html2canvas.min.js",
   "./vendor/jspdf.umd.min.js",
   "./vendor/heic2any.min.js",
+  "./vendor/supabase.min.js",
   "./assets/logo.jpg",
   "./assets/logo-transparent.png",
   "./assets/fonts/inter-latin.woff2",
