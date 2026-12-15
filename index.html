@@ -78,6 +78,7 @@
         <button type="button" class="nav-link" data-nav="home"><svg class="icon"><use href="#i-home"/></svg><span>Início</span></button>
         <button type="button" class="nav-link" data-nav="laudos"><svg class="icon"><use href="#i-file"/></svg><span>Laudos</span></button>
         <button type="button" class="nav-link" data-nav="recibos"><svg class="icon"><use href="#i-receipt"/></svg><span>Recibos</span></button>
+        <button type="button" class="nav-link" data-nav="orcamentos"><svg class="icon"><use href="#i-tag"/></svg><span>Orçamentos</span></button>
         <button type="button" class="nav-link" data-nav="agenda"><svg class="icon"><use href="#i-calendar"/></svg><span>Agenda</span></button>
         <button type="button" class="nav-link" data-nav="clientes"><svg class="icon"><use href="#i-users"/></svg><span>Clientes</span></button>
       </nav>
@@ -207,6 +208,18 @@
               <span>Comprovantes de pagamento</span>
             </span>
             <span class="block-count" id="homeRecibosCount">0</span>
+            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>
+        </section>
+
+        <section class="block-card home-collection-card">
+          <button type="button" class="home-collection-btn" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
+            <span class="block-icon tone-violet"><svg class="icon"><use href="#i-tag"/></svg></span>
+            <span class="home-collection-copy">
+              <strong>Orçamentos</strong>
+              <span>Propostas enviadas aos clientes</span>
+            </span>
+            <span class="block-count" id="homeOrcamentosCount">0</span>
             <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
           </button>
         </section>
@@ -705,6 +718,286 @@
             </div>
           </div>
           <p class="preview-foot" id="reciboPreviewFoot">O PDF será gerado exatamente como exibido acima.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= ORÇAMENTOS ================= -->
+    <section class="view" id="view-orcamentos" data-view="orcamentos" hidden>
+      <div class="page-head">
+        <div>
+          <span class="page-eyebrow">Propostas</span>
+          <h1>Orçamentos</h1>
+          <p>Orçamentos de serviços salvos neste aparelho.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="orcamentosNewBtn">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          <span>Novo orçamento</span>
+        </button>
+      </div>
+      <div class="toolbar">
+        <label class="search-box">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="search" id="orcamentosSearch" placeholder="Buscar por cliente, número ou serviço" autocomplete="off" />
+        </label>
+        <span class="toolbar-count" id="orcamentosCount"></span>
+      </div>
+      <div class="record-grid" id="orcamentosList"></div>
+    </section>
+
+    <!-- ================= NOVO ORÇAMENTO ================= -->
+    <section class="view" id="view-orcamento" data-view="orcamento" hidden>
+      <div class="wizard-shell">
+        <div class="wizard-main">
+          <div class="wizard-top">
+            <button type="button" class="link-btn" data-nav="orcamentos"><svg class="icon"><use href="#i-arrow-left"/></svg> Orçamentos</button>
+            <span class="wizard-status" id="orcamentoStatus">Novo orçamento</span>
+            <button type="button" class="btn btn-ghost btn-sm wizard-preview-btn" id="orcamentoPreviewBtn"><svg class="icon"><use href="#i-eye"/></svg><span>Prévia</span></button>
+          </div>
+
+          <form id="orcamentoForm" class="card budget-form-card" novalidate autocomplete="on">
+            <div class="card-head">
+              <span class="card-icon"><svg class="icon"><use href="#i-tag"/></svg></span>
+              <div>
+                <h2>Dados do orçamento</h2>
+                <p>Cliente, serviços, valores e condições</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="field saved-client-field">
+                <label for="budgetClientSelect">Cliente já salvo</label>
+                <select id="budgetClientSelect">
+                  <option value="">Novo cliente</option>
+                </select>
+              </div>
+
+              <div class="grid-2">
+                <div class="field span-2">
+                  <label for="orcamentoClientName">Cliente <span class="req">*</span></label>
+                  <input id="orcamentoClientName" type="text" maxlength="80" placeholder="Ex.: Lavanderia Asph" autocomplete="name" />
+                </div>
+                <div class="field span-2">
+                  <label for="orcamentoClientCompany">Razão social / nome empresarial</label>
+                  <input id="orcamentoClientCompany" type="text" maxlength="120" placeholder="Ex.: LAVANDERIA ASPH LTDA" autocomplete="organization" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoClientDoc">CPF ou CNPJ</label>
+                  <input id="orcamentoClientDoc" type="text" inputmode="numeric" maxlength="22" placeholder="00.000.000/0000-00" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoClientPhone">WhatsApp / telefone</label>
+                  <input id="orcamentoClientPhone" type="tel" maxlength="30" placeholder="+55 (16) 99999-9999" autocomplete="tel" />
+                </div>
+                <div class="field span-2">
+                  <label for="orcamentoClientAddress">Endereço</label>
+                  <input id="orcamentoClientAddress" type="text" maxlength="150" placeholder="Rua, número e bairro" autocomplete="street-address" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoClientCity">Cidade / UF</label>
+                  <input id="orcamentoClientCity" type="text" maxlength="70" placeholder="Ex.: Boa esperança do sul -SP" autocomplete="address-level2" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoClientEmail">E-mail</label>
+                  <input id="orcamentoClientEmail" type="email" maxlength="90" placeholder="cliente@email.com" autocomplete="email" />
+                </div>
+              </div>
+
+              <div class="grid-3 budget-meta-grid">
+                <div class="field">
+                  <label for="orcamentoNumber">Número</label>
+                  <input id="orcamentoNumber" type="text" maxlength="30" placeholder="Gerado automaticamente" autocomplete="off" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoDate">Data <span class="req">*</span></label>
+                  <input id="orcamentoDate" type="date" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoValidity">Validade</label>
+                  <input id="orcamentoValidity" type="text" maxlength="40" placeholder="Ex.: 15 dias" />
+                </div>
+              </div>
+
+              <div class="budget-items-field">
+                <div class="budget-items-head">
+                  <div>
+                    <span class="budget-items-title">Serviços</span>
+                    <span class="budget-items-hint">Descrição, quantidade e valor unitário</span>
+                  </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="budgetAddItem">
+                    <svg class="icon"><use href="#i-plus"/></svg>
+                    <span>Adicionar</span>
+                  </button>
+                </div>
+                <div class="budget-items-labels" aria-hidden="true">
+                  <span>Descrição</span><span>Qtd.</span><span>Valor unit.</span><span>Total</span><span></span>
+                </div>
+                <div id="budgetItems" class="budget-items"></div>
+                <div class="budget-discount-grid">
+                  <div class="field">
+                    <label for="orcamentoDiscount">Desconto (R$)</label>
+                    <input id="orcamentoDiscount" type="text" inputmode="decimal" maxlength="14" placeholder="R$ 0,00" />
+                  </div>
+                  <div class="budget-total-live">
+                    <span>Total do orçamento</span>
+                    <strong id="budgetTotalLive">R$ 0,00</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <div class="field">
+                  <label for="orcamentoCity">Cidade (assinatura)</label>
+                  <input id="orcamentoCity" type="text" maxlength="50" placeholder="Araraquara" autocomplete="address-level2" />
+                </div>
+                <div class="field">
+                  <label for="orcamentoPayment">Meios de pagamento</label>
+                  <input id="orcamentoPayment" type="text" maxlength="100" placeholder="Ex.: Cartão de crédito ou pix." />
+                </div>
+                <div class="field span-2">
+                  <label for="orcamentoNotes">Relatório / observações</label>
+                  <textarea id="orcamentoNotes" rows="4" maxlength="900" placeholder="Ex.: orçamento para o serviço de caça vazamentos, orçamento para conserto do vazamento será passado após encontrar o vazamento..."></textarea>
+                </div>
+              </div>
+
+              <p class="field-hint recibo-hint"><svg class="icon"><use href="#i-pen"/></svg> A assinatura salva em “Minha assinatura” entra automaticamente no orçamento.</p>
+            </div>
+          </form>
+
+          <div class="wizard-actions budget-actions">
+            <button type="button" class="btn btn-ghost" data-nav="orcamentos"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
+            <button type="button" class="btn btn-ghost" id="orcamentoSave"><svg class="icon"><use href="#i-check"/></svg><span>Salvar</span></button>
+            <button type="button" class="btn btn-primary" id="orcamentoDownload"><svg class="icon"><use href="#i-whatsapp"/></svg><span>Compartilhar</span></button>
+          </div>
+        </div>
+
+        <aside class="preview-panel" id="budgetPreviewPanel" aria-label="Pré-visualização do orçamento">
+          <div class="preview-toolbar">
+            <div class="preview-label"><span class="live-dot"></span> Pré-visualização <span class="size-chip">A4</span></div>
+            <div class="preview-actions">
+              <button type="button" class="btn-icon" id="budgetClosePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
+              <button type="button" class="btn btn-primary btn-sm" id="budgetPreviewDownloadBtn">
+                <svg class="icon"><use href="#i-whatsapp"/></svg>
+                <span>Compartilhar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="paper-stage" id="budgetStage">
+            <div class="paper-scaler" id="budgetScaler">
+              <div class="paper budget-paper" id="budgetPaper" aria-label="Orçamento">
+                <header class="doc-head">
+                  <img class="doc-logo" src="assets/logo.jpg" alt="" />
+                  <div class="doc-company">
+                    <div class="doc-company-name">G SERVIÇO E CAÇA VAZAMENTOS</div>
+                    <div class="doc-company-cols">
+                      <div class="doc-company-left">
+                        <div class="company-org">G SERVICOS E CACA VAZAMENTOS LTDA</div>
+                        <div class="company-line with-gap company-cnpj">CNPJ: 29.911.934/0001-67</div>
+                        <div class="company-line company-address-1">Avenida Joaquim Alves, 47</div>
+                        <div class="company-line company-address-2">Jardim Primavera, Araraquara-SP</div>
+                        <div class="company-line company-address-3">CEP 14802-424</div>
+                      </div>
+                      <div class="doc-company-right">
+                        <div class="doc-contact-row">
+                          <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.4"/><path d="m3.5 6 8.5 6 8.5-6"/></svg>
+                          <span class="company-email">cacavazamentoararaquara@gmail.com</span>
+                        </div>
+                        <div class="doc-contact-row">
+                          <svg class="doc-icon" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4-2 1.3a12 12 0 0 0 4.7 4.7l1.3-2 4 1.3v2.6a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+                          <span class="company-phone">+55 (16) 99220-2303</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="doc-date-badge">
+                    <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="1.6"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+                    <span id="budgetDateTop">—</span>
+                  </div>
+                  <p class="doc-tagline">Economize água, preserve seu patrimônio!</p>
+                </header>
+
+                <div class="receipt-band budget-band">
+                  <div class="receipt-band-title">Orçamento</div>
+                  <div class="receipt-band-number" id="budgetNumberPaper">—</div>
+                </div>
+
+                <div class="doc-client budget-client">
+                  <div class="client-name">Cliente: <span id="budgetClientName">—</span></div>
+                  <div class="client-grid">
+                    <div class="client-left">
+                      <div class="client-org budget-client-company" id="budgetClientCompany"></div>
+                      <div class="client-line budget-client-doc" id="budgetClientDoc"></div>
+                      <div class="client-line budget-client-address" id="budgetClientAddress"></div>
+                      <div class="client-line budget-client-city" id="budgetClientCity"></div>
+                    </div>
+                    <div class="client-right">
+                      <div class="client-contact budget-client-contact" id="budgetEmailRow">
+                        <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.4"/><path d="m3.5 6 8.5 6 8.5-6"/></svg>
+                        <span id="budgetClientEmail"></span>
+                      </div>
+                      <div class="client-contact budget-client-contact" id="budgetPhoneRow">
+                        <svg class="doc-icon" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4-2 1.3a12 12 0 0 0 4.7 4.7l1.3-2 4 1.3v2.6a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+                        <span id="budgetClientPhone"></span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <section class="doc-section budget-services">
+                  <div class="section-head">Serviços</div>
+                  <div class="section-body">
+                    <div class="budget-table-head"><span>Descrição</span><span>Preço</span></div>
+                    <div id="budgetItemsPreview" class="budget-lines"></div>
+                  </div>
+                </section>
+
+                <div class="budget-total-wrap">
+                  <div class="budget-total-row" id="budgetSubtotalRow" hidden>
+                    <span>Subtotal</span>
+                    <strong id="budgetSubtotal">R$ 0,00</strong>
+                  </div>
+                  <div class="budget-total-row budget-discount-row" id="budgetDiscountRow" hidden>
+                    <span>Desconto</span>
+                    <strong id="budgetDiscountPreview">- R$ 0,00</strong>
+                  </div>
+                  <div class="budget-total-band">
+                    <span>Total</span>
+                    <strong id="budgetTotal">R$ 0,00</strong>
+                  </div>
+                </div>
+
+                <section class="doc-section budget-payment">
+                  <div class="section-head">Pagamento</div>
+                  <div class="section-body">
+                    <div class="service-title">Meios de pagamento</div>
+                    <div class="payment-value" id="budgetPayment">—</div>
+                    <div class="budget-validity" id="budgetValidityPreview" hidden></div>
+                  </div>
+                </section>
+
+                <section class="doc-section budget-notes" id="budgetNotesSection">
+                  <div class="section-head">Relatório</div>
+                  <div class="section-body">
+                    <div class="additional-value" id="budgetNotes"></div>
+                  </div>
+                </section>
+
+                <div class="doc-signature budget-signature">
+                  <div class="sign-date" id="budgetSignDate"></div>
+                  <div class="sign-image-wrap" id="budgetSignImageWrap" hidden>
+                    <img id="budgetSignature" alt="Assinatura do responsável" />
+                  </div>
+                  <div class="sign-line"></div>
+                  <div class="sign-company">G SERVIÇO E CAÇA VAZAMENTOS</div>
+                  <div class="sign-name">José Rocha</div>
+                  <div class="sign-role">Encanador técnico</div>
+                </div>
+
+                <div class="doc-footer">Página 1/1</div>
+              </div>
+            </div>
+          </div>
+          <p class="preview-foot" id="budgetPreviewFoot">O PDF será gerado exatamente como exibido acima.</p>
         </aside>
       </div>
     </section>
@@ -1228,7 +1521,12 @@
           <strong>Recibo</strong>
           <span>Comprovante de pagamento</span>
         </button>
-        <button type="button" class="doc-choice" id="chooseAgenda">
+        <button type="button" class="doc-choice" id="chooseOrcamento">
+          <span class="doc-choice-icon tone-violet"><svg class="icon"><use href="#i-tag"/></svg></span>
+          <strong>Orçamento</strong>
+          <span>Proposta com serviços e valores</span>
+        </button>
+        <button type="button" class="doc-choice doc-choice-wide" id="chooseAgenda">
           <span class="doc-choice-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
           <strong>Compromisso na agenda</strong>
           <span>Cliente, horário, status e lembrete</span>

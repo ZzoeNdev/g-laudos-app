@@ -3939,3 +3939,236 @@ select:focus {
   .finance-item-amount { font-size: 13px; }
   .finance-today-nums { gap: 6px 14px; }
 }
+
+/* ============================================================
+   Orçamentos
+   ============================================================ */
+
+.tone-violet { background: #f1ecff; color: #6a4bc4; border: 1px solid #e3d9fb; }
+
+.grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.budget-meta-grid { margin-top: 12px; }
+
+.budget-thumb {
+  background: linear-gradient(145deg, #f1ecff, #faf8ff);
+  border-color: #e3d9fb;
+  color: #6a4bc4;
+}
+.pill-budget {
+  background: #f1ecff;
+  border-color: #e3d9fb;
+  color: #5a3eb0;
+  font-weight: 700;
+}
+
+.budget-form-card { margin-top: 2px; }
+#budgetClosePreviewBtn { display: none; }
+.budget-actions #orcamentoDownload { margin-left: auto; }
+
+.budget-items-field {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #dcebf3;
+  border-radius: 14px;
+  background: #fbfdff;
+}
+.budget-items-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.budget-items-title { display: block; font-size: 13px; font-weight: 700; color: #0d2d3a; }
+.budget-items-hint { display: block; margin-top: 2px; font-size: 11px; color: #6b8797; }
+.budget-items-labels,
+.budget-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 112px 92px 36px;
+  gap: 8px;
+  align-items: center;
+}
+.budget-items-labels {
+  padding: 0 2px 6px;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+.budget-items { display: flex; flex-direction: column; gap: 8px; }
+.budget-item input {
+  min-width: 0;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.budget-item .budget-item-qty { text-align: center; padding-left: 4px; padding-right: 4px; }
+.budget-item-total {
+  font-size: 12px;
+  font-weight: 700;
+  color: #0d2d3a;
+  text-align: right;
+  white-space: nowrap;
+}
+.budget-item-remove {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #f0d5da;
+  border-radius: 10px;
+  background: #fff;
+  color: #c23b55;
+  cursor: pointer;
+}
+.budget-item-remove:hover { background: #fff0f2; }
+.budget-item-remove:disabled { opacity: 0.35; cursor: default; }
+.budget-item-remove .icon { width: 15px; height: 15px; }
+
+.budget-discount-grid {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e8f2f7;
+}
+.budget-total-live {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  padding-bottom: 5px;
+}
+.budget-total-live span {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: #7b96a3;
+}
+.budget-total-live strong { font-size: 19px; font-weight: 750; color: #03678a; letter-spacing: -0.02em; }
+
+/* Orçamento paper */
+.budget-paper { font-size: 9pt; }
+.budget-paper .budget-band { margin-top: 3pt; }
+.budget-client { margin-top: 8.6pt; }
+.budget-client .client-name { font-size: 9pt; }
+.budget-client-company { white-space: pre-line; }
+.budget-client-contact.hidden { display: none; }
+.budget-paper .budget-services { margin-top: 10pt; }
+.budget-table-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12pt;
+  margin-bottom: 5pt;
+  font-size: 8pt;
+  font-weight: 700;
+  line-height: 9pt;
+  color: #636363;
+}
+.budget-lines { display: flex; flex-direction: column; gap: 7pt; }
+.budget-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14pt;
+  font-size: 9pt;
+  line-height: 12pt;
+}
+.budget-line-desc { min-width: 0; font-weight: 700; overflow-wrap: anywhere; white-space: pre-line; }
+.budget-line-qty { font-weight: 400; font-size: 8pt; color: #555; white-space: nowrap; }
+.budget-line-price { flex: none; white-space: nowrap; text-align: right; }
+.budget-line-empty .budget-line-desc { font-weight: 400; color: #777; }
+
+.budget-total-wrap { margin-top: 10pt; }
+.budget-total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 52%;
+  margin-left: auto;
+  padding: 2pt 8pt;
+  font-size: 8.5pt;
+  line-height: 11pt;
+  color: #222;
+}
+.budget-discount-row strong { color: #b5443e; }
+.budget-total-band {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 52%;
+  margin-left: auto;
+  margin-top: 2pt;
+  padding: 4.5pt 8pt;
+  border-radius: 1.5pt;
+  background: #03678a;
+  color: #fff;
+  font-size: 9pt;
+  font-weight: 700;
+  line-height: 11pt;
+}
+.budget-paper .budget-payment { margin-top: 10pt; }
+.budget-validity { margin-top: 4pt; font-size: 8.5pt; line-height: 11pt; color: #333; }
+.budget-paper .budget-notes { margin-top: 10pt; }
+.budget-paper .budget-signature { margin-top: 16pt; }
+.budget-paper .budget-signature:not(.has-signature) .sign-line { margin-top: 26pt; }
+.budget-paper .budget-signature .sign-image-wrap { height: 28pt; }
+
+.budget-paper.tight .budget-client { margin-top: 6pt; }
+.budget-paper.tight .budget-lines { gap: 4.5pt; }
+.budget-paper.tight .budget-line { font-size: 8.5pt; line-height: 11pt; }
+.budget-paper.tight .budget-services { margin-top: 7pt; }
+.budget-paper.tight .budget-payment,
+.budget-paper.tight .budget-notes { margin-top: 7pt; }
+.budget-paper.tight .budget-total-wrap { margin-top: 7pt; }
+.budget-paper.tight .budget-signature { margin-top: 10pt; }
+.budget-paper.tight .budget-signature:not(.has-signature) .sign-line { margin-top: 18pt; }
+
+.budget-paper.tighter .budget-lines { gap: 3pt; }
+.budget-paper.tighter .budget-line { font-size: 8pt; line-height: 10pt; }
+.budget-paper.tighter .budget-table-head { margin-bottom: 3pt; }
+.budget-paper.tighter .budget-services { margin-top: 5pt; }
+.budget-paper.tighter .budget-payment,
+.budget-paper.tighter .budget-notes { margin-top: 5pt; }
+.budget-paper.tighter .budget-total-wrap { margin-top: 5pt; }
+.budget-paper.tighter .budget-signature { margin-top: 7pt; }
+.budget-paper.tighter .budget-signature:not(.has-signature) .sign-line { margin-top: 14pt; }
+
+@media (max-width: 1099px) {
+  #budgetClosePreviewBtn { display: grid; }
+}
+@media (max-width: 900px) {
+  body.view-orcamento .bottom-nav { display: none; }
+  body.view-orcamento .app-main { padding-bottom: 24px; }
+}
+@media (max-width: 700px) {
+  .grid-3 { grid-template-columns: 1fr; }
+  .budget-actions .btn { flex: 1; }
+  .budget-actions [data-nav="orcamentos"] span { display: none; }
+  .budget-actions [data-nav="orcamentos"] { padding-left: 12px; padding-right: 12px; flex: 0 0 auto; }
+  .budget-actions #orcamentoDownload { margin-left: 0; }
+  .budget-items-labels { display: none; }
+  .budget-item {
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "desc desc desc remove"
+      "qty unit total remove";
+    row-gap: 6px;
+  }
+  .budget-item-desc { grid-area: desc; }
+  .budget-item-qty { grid-area: qty; }
+  .budget-item-unit { grid-area: unit; }
+  .budget-item-total { grid-area: total; }
+  .budget-item-remove { grid-area: remove; align-self: stretch; height: auto; }
+  .budget-discount-grid { grid-template-columns: 1fr; }
+  .budget-total-live { align-items: flex-start; padding-bottom: 0; }
+}
+@media (max-width: 480px) {
+  .budget-items-field { padding: 10px; }
+  .budget-items-head { align-items: flex-start; }
+  .budget-items-head .btn span { display: inline; }
+}

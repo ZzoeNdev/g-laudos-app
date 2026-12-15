@@ -2,16 +2,17 @@
 
 Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
 
-O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço. O módulo **Lançamentos** controla gastos e recebimentos do mês e mostra o lucro do dia e do mês.
+O app abre em um **painel em blocos**, com laudos, recibos, orçamentos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos e os orçamentos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço. O módulo **Lançamentos** controla gastos e recebimentos do mês e mostra o lucro do dia e do mês.
 
 ---
 
 ## O que ele faz
 
-- Painel com agenda, assinatura e cartões compactos de **laudos, recibos e clientes**, que mostram apenas as quantidades e abrem a lista completa ao tocar.
+- Painel com agenda, assinatura e cartões compactos de **laudos, recibos, orçamentos e clientes**, que mostram apenas as quantidades e abrem a lista completa ao tocar.
 - Laudo em etapas, com opção de **pular** qualquer etapa e voltar depois.
 - **Recibo de pagamento** com pagador, CPF/CNPJ, endereço, valor, serviço, forma de pagamento e PDF A4.
-- Ao tocar em um cliente, o app pergunta se você quer um **laudo** ou um **recibo**, já com os dados preenchidos.
+- **Orçamento de serviços** no modelo da proposta da empresa: cliente, vários serviços com quantidade e valor unitário, desconto opcional, total, meios de pagamento, validade, relatório e assinatura, com PDF A4.
+- Ao tocar em um cliente, o app pergunta se você quer um **laudo**, um **recibo** ou um **orçamento**, já com os dados preenchidos.
 - Cliente salvo automaticamente a cada laudo ou recibo e reaproveitado em um toque.
 - **Editar e excluir cliente** pela lista de clientes, sem perder os laudos e recibos já emitidos.
 - **Consulta de CNPJ** pela BrasilAPI: ao digitar o CNPJ, razão social, endereço, CEP, telefone e e-mail são preenchidos automaticamente.
@@ -57,6 +58,15 @@ O app abre em um **painel em blocos**, com laudos, recibos, agenda, clientes e a
 3. CPF/CNPJ, CEP e telefone do pagador podem ser preenchidos na mão ou consultados automaticamente. O app valida o CPF/CNPJ antes de salvar.
 4. Preencha o valor, o serviço, a descrição e a forma de pagamento.
 5. Confira a prévia A4 e toque em **Compartilhar**. O recibo também fica salvo em **Recibos**.
+
+### Orçamento
+
+1. Toque no **+** da barra inferior e escolha **Orçamento**, ou toque em um cliente e escolha **Orçamento**.
+2. O número sai no padrão `001-2026` e a data já vem preenchida. Se o cliente estiver salvo, escolha na lista para preencher nome, razão social, CPF/CNPJ, endereço, cidade, e-mail e telefone.
+3. Em **Serviços**, descreva cada item, informe a quantidade e o valor unitário. Use **Adicionar** para incluir mais serviços e a lixeira para remover.
+4. Se precisar, informe um **desconto** em reais e a **validade** da proposta (ex.: `15 dias`). O total é calculado na hora.
+5. Preencha os **meios de pagamento**, o **relatório** (observações impressas) e confira a prévia A4.
+6. Toque em **Salvar** para guardar em **Orçamentos** ou em **Compartilhar** para gerar o PDF e abrir a folha de compartilhamento do celular. A assinatura salva entra automaticamente.
 
 ### Conta de água por foto
 
@@ -113,7 +123,7 @@ Na aba **Clientes**, cada cartão abre o laudo ou o recibo daquele cliente. Os b
 
 ### Dados da empresa
 
-No fim do painel inicial existe o botão discreto **Dados da empresa**. Por ele você ajusta nome, razão social, CNPJ, endereço, telefone, e-mail, frase do cabeçalho, responsável e cargo — tudo aparece no laudo e no recibo.
+No fim do painel inicial existe o botão discreto **Dados da empresa**. Por ele você ajusta nome, razão social, CNPJ, endereço, telefone, e-mail, frase do cabeçalho, responsável e cargo — tudo aparece no laudo, no recibo e no orçamento.
 
 ---
 
@@ -223,8 +233,9 @@ A folha do PDF é independente do tema e continua branca, com as cores originais
 - As fotos são recortadas em quadrado e comprimidas antes de entrar no laudo.
 - A assinatura é desenhada no app e aplicada abaixo da cidade e data, com o fundo transparente.
 - O recibo usa a mesma folha A4, com cabeçalho, faixa azul, serviços, pagamento, assinatura e rodapé.
+- O orçamento segue o modelo da proposta da empresa, com faixa azul, cliente, tabela de serviços, total, pagamento, validade, relatório e assinatura.
 - No **laudo**, ao tocar em **Compartilhar**, o PDF é baixado e o WhatsApp abre na conversa do telefone do cliente; o arquivo é anexado em **Anexar > Documento**. Se o telefone não estiver preenchido, o PDF é apenas baixado e o app pede o número.
-- No **recibo**, ao tocar em **Compartilhar**, o PDF abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem texto automático e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado.
+- No **recibo** e no **orçamento**, ao tocar em **Compartilhar**, o PDF abre a folha de compartilhamento do celular (WhatsApp, e-mail etc.), sem texto automático e sem abrir o WhatsApp Web. Em aparelhos que não suportam compartilhar arquivos, o PDF é baixado.
 - Se o conteúdo ficar muito longo, o app reduz levemente os espaçamentos para manter **uma página**. O rodapé avisa quando for necessário encurtar textos.
 
 ---
@@ -235,6 +246,8 @@ Tudo fica apenas no navegador do próprio dispositivo:
 
 - **Laudos salvos** (dados e miniatura): `localStorage`, chave `glaudos.laudos.v1`.
 - **Recibos salvos**: `localStorage`, chave `glaudos.recibos.v1`.
+- **Orçamentos salvos**: `localStorage`, chave `glaudos.orcamentos.v1`.
+- **Contador de orçamentos**: `localStorage`, chave `glaudos.orcamentos.counter.v1`.
 - **Clientes salvos**: `localStorage`, chave `glaudos.clientes.v1`.
 - **Agenda**: `localStorage`, chave `glaudos.agenda.v1`.
 - **Lançamentos financeiros**: `localStorage`, chave `glaudos.finance.v1`.

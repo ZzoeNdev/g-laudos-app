@@ -10,6 +10,8 @@
   const DRAFT_PHOTOS_KEY = "glaudos.photos.v1";
   const LAUDOS_KEY = "glaudos.laudos.v1";
   const RECIBOS_KEY = "glaudos.recibos.v1";
+  const ORCAMENTOS_KEY = "glaudos.orcamentos.v1";
+  const BUDGET_COUNTER_KEY = "glaudos.orcamentos.counter.v1";
   const CLIENTES_KEY = "glaudos.clientes.v1";
   const COUNTER_KEY = "glaudos.counter.v1";
   const CEP_CACHE_KEY = "glaudos.cep.cache.v1";
@@ -42,7 +44,7 @@
   const PDF_H = 842.25;
 
   const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
-  const VIEWS = ["home", "laudos", "recibos", "agenda", "clientes", "financeiro", "novo", "recibo"];
+  const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -51,8 +53,10 @@
   const els = {
     form: $("#laudoForm"),
     reciboForm: $("#reciboForm"),
+    budgetForm: $("#orcamentoForm"),
     paper: $("#paper"),
     receiptPaper: $("#receiptPaper"),
+    budgetPaper: $("#budgetPaper"),
     paperStage: $("#paperStage"),
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
@@ -129,6 +133,45 @@
     serviceDescription: "",
     fromClient: false
   });
+
+  const emptyBudgetItem = () => ({ description: "", qty: "1", unit: "" });
+
+  const emptyBudget = () => ({
+    number: "",
+    date: todayISO(),
+    validity: "15 dias",
+    clientId: "",
+    clientName: "",
+    clientCompany: "",
+    clientDoc: "",
+    clientAddress: "",
+    clientCity: "",
+    clientEmail: "",
+    clientPhone: "",
+    items: [emptyBudgetItem()],
+    discount: "",
+    city: "Araraquara",
+    paymentMode: "Cartão de crédito ou pix.",
+    notes: ""
+  });
+
+  const BUDGET_BIND = {
+    orcamentoNumber: "number",
+    orcamentoDate: "date",
+    orcamentoValidity: "validity",
+    orcamentoClientName: "clientName",
+    orcamentoClientCompany: "clientCompany",
+    orcamentoClientDoc: "clientDoc",
+    orcamentoClientAddress: "clientAddress",
+    orcamentoClientCity: "clientCity",
+    orcamentoClientEmail: "clientEmail",
+    orcamentoClientPhone: "clientPhone",
+    orcamentoDiscount: "discount",
+    orcamentoCity: "city",
+    orcamentoPayment: "paymentMode",
+    orcamentoNotes: "notes"
+  };
+
   const RECEIPT_BIND = {
     reciboNumber: "number",
     reciboDate: "date",
@@ -180,6 +223,9 @@
   let currentLaudoId = null;
   let currentReciboId = null;
   let receipt = emptyReceipt();
+  let orcamentos = [];
+  let currentBudgetId = null;
+  let budget = emptyBudget();
   let currentStep = 0;
   let draftStep = 0;
   let draftDirty = false;
@@ -377,6 +423,9 @@
   }
   function persistRecibos() {
     safeStorageSet(RECIBOS_KEY, JSON.stringify(recibos));
+  }
+  function persistOrcamentos() {
+    safeStorageSet(ORCAMENTOS_KEY, JSON.stringify(orcamentos));
   }
   function persistClientes() {
     safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
@@ -1047,11 +1096,15 @@
   }
 
   function applySignatureToPaper() {
-    applySignatureTo("signImageWrap", "paperSignature", ".doc-signature:not(.receipt-signature)");
+    applySignatureTo("signImageWrap", "paperSignature", "#paper .doc-signature");
   }
 
   function applySignatureToReceipt() {
     applySignatureTo("receiptSignImageWrap", "receiptSignature", ".receipt-signature");
+  }
+
+  function applySignatureToBudget() {
+    applySignatureTo("budgetSignImageWrap", "budgetSignature", ".budget-signature");
   }
 
   function renderPaper() {
@@ -1291,9 +1344,46 @@
     return overflow;
   }
 
+  function isBudgetOverflowing(el) {
+    if (!el.offsetHeight) return false;
+    const signature = $(".budget-signature", el);
+    const footer = $(".doc-footer", el);
+    if (!signature || !footer) return false;
+    return signature.offsetTop + signature.offsetHeight > footer.offsetTop - 10;
+  }
+
+  function applyBudgetFit(el = els.budgetPaper) {
+    if (!el) return false;
+    el.classList.remove("tight", "tighter");
+    if (isBudgetOverflowing(el)) {
+      el.classList.add("tight");
+      if (isBudgetOverflowing(el)) el.classList.add("tighter");
+    }
+    const overflow = isBudgetOverflowing(el);
+    if (el === els.budgetPaper) {
+      const foot = $("#budgetPreviewFoot");
+      if (foot) {
+        foot.classList.toggle("warn", overflow);
+        foot.textContent = overflow
+          ? "Conteúdo muito longo: reduza as observações ou a quantidade de serviços para manter uma página."
+          : "O PDF será gerado exatamente como exibido acima.";
+      }
+    }
+    return overflow;
+  }
+
   /* ---------------- preview scaling ---------------- */
 
   function activePaperView() {
+    if (body.classList.contains("view-orcamento")) {
+      return {
+        stage: $("#budgetStage"),
+        scaler: $("#budgetScaler"),
+        paper: els.budgetPaper,
+        closeBtn: $("#budgetClosePreviewBtn"),
+        isReceipt: false
+      };
+    }
     if (body.classList.contains("view-recibo")) {
       return {
         stage: $("#reciboStage"),
@@ -1852,16 +1942,19 @@
   function loadArchive() {
     laudos = readJSON(LAUDOS_KEY, []);
     recibos = readJSON(RECIBOS_KEY, []);
+    orcamentos = readJSON(ORCAMENTOS_KEY, []);
     clientes = readJSON(CLIENTES_KEY, []);
     agenda = readJSON(AGENDA_KEY, []);
     finances = readJSON(FINANCE_KEY, []);
     if (!Array.isArray(laudos)) laudos = [];
     if (!Array.isArray(recibos)) recibos = [];
+    if (!Array.isArray(orcamentos)) orcamentos = [];
     if (!Array.isArray(clientes)) clientes = [];
     if (!Array.isArray(agenda)) agenda = [];
     if (!Array.isArray(finances)) finances = [];
     laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     recibos = recibos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    orcamentos = orcamentos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     agenda = agenda.filter((item) => item && item.id && item.date && item.time);
     finances = finances.filter((item) => item && item.id && item.amount);
@@ -2227,6 +2320,7 @@
     setText("statClientes", String(clientes.length));
     setText("homeLaudosCount", String(laudos.length));
     setText("homeRecibosCount", String(recibos.length));
+    setText("homeOrcamentosCount", String(orcamentos.length));
     setText("homeClientesCount", String(clientes.length));
 
     if (homeCollectionKind && $("#homeCollectionDialog") && $("#homeCollectionDialog").open) {
@@ -2261,6 +2355,16 @@
         card: reciboCardHTML,
         emptyTitle: "Nenhum recibo ainda",
         emptyText: "Emita um recibo de pagamento em poucos campos."
+      },
+      orcamentos: {
+        title: "Orçamentos",
+        icon: "i-tag",
+        one: "orçamento",
+        many: "orçamentos",
+        items: orcamentos,
+        card: budgetCardHTML,
+        emptyTitle: "Nenhum orçamento ainda",
+        emptyText: "Crie a primeira proposta e ela aparece aqui, salva neste aparelho."
       },
       clientes: {
         title: "Clientes",
@@ -2300,7 +2404,7 @@
   }
 
   function openHomeCollection(kind) {
-    if (!["laudos", "recibos", "clientes"].includes(kind)) return;
+    if (!["laudos", "recibos", "orcamentos", "clientes"].includes(kind)) return;
     homeCollectionKind = kind;
     renderHomeCollectionDialog();
     openDialog($("#homeCollectionDialog"));
@@ -2357,6 +2461,427 @@
           actionLabel: "Novo recibo",
           actionAttr: "data-new-receipt"
         });
+  }
+
+  /* ---------------- orçamentos ---------------- */
+
+  function budgetQty(item) {
+    const raw = String(item && item.qty != null ? item.qty : "1").replace(",", ".").replace(/[^\d.]/g, "");
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+
+  function budgetLineTotal(item) {
+    const unit = parseAmount(item && item.unit);
+    if (unit === null) return 0;
+    return budgetQty(item) * unit;
+  }
+
+  function budgetSubtotalValue() {
+    return (budget.items || []).reduce((sum, item) => sum + budgetLineTotal(item), 0);
+  }
+
+  function budgetDiscountValue() {
+    const value = parseAmount(budget.discount);
+    return value && value > 0 ? value : 0;
+  }
+
+  function budgetTotalValue() {
+    return Math.max(0, budgetSubtotalValue() - Math.min(budgetDiscountValue(), budgetSubtotalValue()));
+  }
+
+  function budgetDocLabel() {
+    const digits = String(budget.clientDoc || "").replace(/\D/g, "");
+    if (digits.length > 11) return "CNPJ";
+    if (digits.length === 11) return "CPF";
+    return "CPF/CNPJ";
+  }
+
+  function budgetYear() {
+    return new Date().getFullYear();
+  }
+
+  function nextBudgetNumber() {
+    let seq = parseInt(safeStorageGet(BUDGET_COUNTER_KEY) || "", 10);
+    if (!Number.isFinite(seq) || seq < 1) {
+      seq = 1;
+      orcamentos.forEach((rec) => {
+        const match = String(rec.number || "").match(/^(\d+)/);
+        if (match) seq = Math.max(seq, parseInt(match[1], 10) + 1);
+      });
+    }
+    return `${String(seq).padStart(3, "0")}-${budgetYear()}`;
+  }
+
+  function bumpBudgetCounterFrom(number) {
+    const match = String(number || "").match(/^(\d+)/);
+    if (!match) return;
+    const seq = parseInt(match[1], 10);
+    const current = parseInt(safeStorageGet(BUDGET_COUNTER_KEY) || "0", 10) || 0;
+    if (!Number.isFinite(current) || seq >= current) {
+      safeStorageSet(BUDGET_COUNTER_KEY, String(seq + 1));
+    }
+  }
+
+  function budgetCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Orçamento";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const amount = rec.totalText || formatBRL(rec.total) || "—";
+    return `
+      <article class="record-card budget-card">
+        <button type="button" class="record-main" data-open-orcamento="${esc(rec.id)}">
+          <span class="record-thumb budget-thumb"><svg class="icon"><use href="#i-tag"/></svg></span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceSummary || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft pill-budget">${esc(amount)}</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+        <button type="button" class="record-del" data-del-orcamento="${esc(rec.id)}" aria-label="Excluir orçamento"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </article>`;
+  }
+
+  function renderOrcamentos() {
+    const list = $("#orcamentosList");
+    if (!list) return;
+    const query = norm($("#orcamentosSearch") ? $("#orcamentosSearch").value : "");
+    const filtered = orcamentos.filter((rec) => {
+      if (!query) return true;
+      return norm(`${rec.number} ${rec.clientName} ${rec.serviceSummary} ${rec.totalText}`).includes(query);
+    });
+    setText("orcamentosCount", `${filtered.length} orçamento${filtered.length === 1 ? "" : "s"}`);
+    list.innerHTML = filtered.length
+      ? filtered.map(budgetCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-tag",
+          title: query ? "Nada encontrado" : "Nenhum orçamento ainda",
+          text: query ? "Tente outro cliente, número ou serviço." : "Toque em Novo orçamento para começar.",
+          action: !query,
+          actionLabel: "Novo orçamento",
+          actionAttr: "data-new-orcamento"
+        });
+  }
+
+  function fillBudgetClientSelect() {
+    const sel = $("#budgetClientSelect");
+    if (!sel) return;
+    sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
+    const match = clientes.find((c) => c.id === budget.clientId)
+      || clientes.find((c) => norm(c.name) === norm(budget.clientName));
+    sel.value = match ? match.id : "";
+  }
+
+  function applyClientToBudget(client) {
+    if (!client) return;
+    budget.clientId = client.id || "";
+    budget.clientName = client.name || "";
+    budget.clientCompany = client.company || "";
+    budget.clientDoc = client.cnpj || "";
+    budget.clientAddress = [client.address, client.number, client.neighborhood]
+      .filter(Boolean)
+      .join(", ");
+    budget.clientCity = client.city || "";
+    budget.clientEmail = client.email || "";
+    budget.clientPhone = client.phone || "";
+  }
+
+  function renderBudgetItemRows() {
+    const box = $("#budgetItems");
+    if (!box) return;
+    box.innerHTML = (budget.items || []).map((item, index) => `
+      <div class="budget-item" data-budget-item="${index}">
+        <input class="budget-item-desc" data-budget-field="description" type="text" maxlength="120" value="${esc(item.description)}" placeholder="Descrição do serviço" aria-label="Descrição do serviço" />
+        <input class="budget-item-qty" data-budget-field="qty" type="text" inputmode="numeric" maxlength="6" value="${esc(item.qty)}" placeholder="1" aria-label="Quantidade" />
+        <input class="budget-item-unit" data-budget-field="unit" type="text" inputmode="decimal" maxlength="14" value="${esc(item.unit)}" placeholder="R$ 0,00" aria-label="Valor unitário" />
+        <span class="budget-item-total">${formatBRL(budgetLineTotal(item)) || "R$ 0,00"}</span>
+        <button type="button" class="budget-item-remove" data-budget-remove="${index}" aria-label="Remover serviço" ${(budget.items || []).length <= 1 ? "disabled" : ""}><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div>
+    `).join("");
+  }
+
+  function updateBudgetRowTotals() {
+    $$(".budget-item", $("#budgetItems") || document).forEach((row) => {
+      const index = Number(row.dataset.budgetItem);
+      const item = budget.items[index];
+      const out = $(".budget-item-total", row);
+      if (out) out.textContent = formatBRL(budgetLineTotal(item)) || "R$ 0,00";
+    });
+    const subtotal = budgetSubtotalValue();
+    const discount = Math.min(budgetDiscountValue(), subtotal);
+    setText("budgetTotalLive", formatBRL(Math.max(0, subtotal - discount)) || "R$ 0,00");
+  }
+
+  function renderBudgetPreview() {
+    applyCompany();
+    const fdate = formatDateBR(budget.date);
+    setText("budgetDateTop", fdate || "—");
+    setText("budgetNumberPaper", String(budget.number || "").trim() || "—");
+    setText("budgetClientName", String(budget.clientName || "").trim() || "—");
+
+    const company = String(budget.clientCompany || "").trim();
+    setText("budgetClientCompany", company);
+    const companyEl = $("#budgetClientCompany");
+    if (companyEl) companyEl.hidden = !company;
+
+    const doc = String(budget.clientDoc || "").trim();
+    setText("budgetClientDoc", doc ? `${budgetDocLabel()}: ${doc}` : "");
+    const docEl = $("#budgetClientDoc");
+    if (docEl) docEl.hidden = !doc;
+
+    const address = String(budget.clientAddress || "").trim();
+    setText("budgetClientAddress", address);
+    const addressEl = $("#budgetClientAddress");
+    if (addressEl) addressEl.hidden = !address;
+
+    const city = String(budget.clientCity || "").trim();
+    setText("budgetClientCity", city);
+    const cityEl = $("#budgetClientCity");
+    if (cityEl) cityEl.hidden = !city;
+
+    const email = String(budget.clientEmail || "").trim();
+    setText("budgetClientEmail", email);
+    show($("#budgetEmailRow"), !!email);
+    const phone = String(budget.clientPhone || "").trim();
+    setText("budgetClientPhone", phone);
+    show($("#budgetPhoneRow"), !!phone);
+
+    const items = (budget.items || []).filter((item) => String(item.description || "").trim());
+    const itemsBox = $("#budgetItemsPreview");
+    if (itemsBox) {
+      itemsBox.innerHTML = items.length
+        ? items.map((item) => {
+            const qty = budgetQty(item);
+            const unit = parseAmount(item.unit);
+            const detail = qty !== 1 || (unit !== null && qty > 1)
+              ? ` <span class="budget-line-qty">(${esc(String(qty).replace(".", ","))} × ${esc(formatBRL(unit) || "R$ 0,00")})</span>`
+              : "";
+            return `<div class="budget-line"><span class="budget-line-desc">${esc(String(item.description || "").trim())}${detail}</span><span class="budget-line-price">${esc(formatBRL(budgetLineTotal(item)) || "R$ 0,00")}</span></div>`;
+          }).join("")
+        : `<div class="budget-line budget-line-empty"><span class="budget-line-desc">—</span><span class="budget-line-price">R$ 0,00</span></div>`;
+    }
+
+    const subtotal = budgetSubtotalValue();
+    const discount = Math.min(budgetDiscountValue(), subtotal);
+    const total = Math.max(0, subtotal - discount);
+    const showSubtotal = items.length > 1 || discount > 0;
+    show($("#budgetSubtotalRow"), showSubtotal);
+    setText("budgetSubtotal", formatBRL(subtotal) || "R$ 0,00");
+    show($("#budgetDiscountRow"), discount > 0);
+    setText("budgetDiscountPreview", `- ${formatBRL(discount) || "R$ 0,00"}`);
+    setText("budgetTotal", formatBRL(total) || "R$ 0,00");
+
+    setText("budgetPayment", String(budget.paymentMode || "").trim() || "—");
+    const validity = String(budget.validity || "").trim();
+    setText("budgetValidityPreview", validity ? `Validade: ${validity}` : "");
+    show($("#budgetValidityPreview"), !!validity);
+
+    const notes = String(budget.notes || "").trim();
+    setText("budgetNotes", notes);
+    show($("#budgetNotesSection"), !!notes);
+
+    const citySign = String(budget.city || "").trim();
+    let sign = "";
+    if (citySign && fdate) sign = `${citySign}, ${fdate}`;
+    else if (citySign) sign = citySign;
+    else if (fdate) sign = fdate;
+    setText("budgetSignDate", sign);
+    applySignatureToBudget();
+
+    setText("orcamentoStatus", currentBudgetId
+      ? `Editando orçamento ${String(budget.number || "").trim()}`.trim()
+      : "Novo orçamento");
+
+    updateBudgetRowTotals();
+
+    requestAnimationFrame(() => {
+      if (body.classList.contains("view-orcamento")) {
+        applyBudgetFit();
+        fitPreview();
+      }
+    });
+  }
+
+  function bindBudgetForm() {
+    Object.entries(BUDGET_BIND).forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = budget[key] ?? "";
+      el.classList.remove("invalid");
+    });
+    renderBudgetItemRows();
+    fillBudgetClientSelect();
+    const notes = $("#orcamentoNotes");
+    if (notes) growTextarea(notes);
+    renderBudgetPreview();
+  }
+
+  function focusBudgetField(id) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
+  function validateOrcamento() {
+    $$(".invalid", els.budgetForm || $("#orcamentoForm") || document).forEach((el) => el.classList.remove("invalid"));
+    if (body.classList.contains("preview-open")) closePreview();
+    if (!String(budget.clientName || "").trim()) {
+      focusBudgetField("orcamentoClientName");
+      showToast("Informe o cliente do orçamento.", "error");
+      return false;
+    }
+    if (!String(budget.date || "").trim()) {
+      focusBudgetField("orcamentoDate");
+      showToast("Defina a data do orçamento.", "error");
+      return false;
+    }
+    const validItems = (budget.items || []).filter((item) => (
+      String(item.description || "").trim() && budgetLineTotal(item) > 0
+    ));
+    if (!validItems.length) {
+      const first = $(".budget-item-desc", $("#budgetItems") || document);
+      if (first) {
+        first.classList.add("invalid");
+        setTimeout(() => {
+          first.scrollIntoView({ behavior: "smooth", block: "center" });
+          first.focus({ preventScroll: true });
+        }, 220);
+      }
+      showToast("Informe ao menos um serviço com descrição e valor.", "error");
+      return false;
+    }
+    return true;
+  }
+
+  function upsertClienteFromBudget() {
+    const name = String(budget.clientName || "").trim();
+    if (!name) return;
+    const existing = clientes.find((c) => norm(c.name) === norm(name));
+    const rec = {
+      id: existing ? existing.id : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      company: String(budget.clientCompany || "").trim() || (existing ? existing.company : ""),
+      cnpj: String(budget.clientDoc || "").trim() || (existing ? existing.cnpj : ""),
+      cep: existing ? existing.cep : "",
+      address: String(budget.clientAddress || "").trim() || (existing ? existing.address : ""),
+      number: existing ? existing.number : "",
+      neighborhood: existing ? existing.neighborhood : "",
+      city: String(budget.clientCity || "").trim() || (existing ? existing.city : ""),
+      email: String(budget.clientEmail || "").trim() || (existing ? existing.email : ""),
+      phone: String(budget.clientPhone || "").trim() || (existing ? existing.phone : ""),
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) clientes = clientes.map((c) => (c.id === existing.id ? rec : c));
+    else clientes.unshift(rec);
+    clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistClientes();
+    fillSavedClientSelect();
+    fillReceiptClientSelect();
+    fillBudgetClientSelect();
+  }
+
+  async function saveOrcamento({ silent = false } = {}) {
+    if (!validateOrcamento()) return false;
+    const existing = orcamentos.find((r) => r.id === currentBudgetId);
+    const now = new Date().toISOString();
+    const id = currentBudgetId || `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    if (!String(budget.number || "").trim()) budget.number = nextBudgetNumber();
+    const items = (budget.items || [])
+      .filter((item) => String(item.description || "").trim())
+      .map((item) => ({
+        description: String(item.description || "").trim(),
+        qty: String(item.qty || "1").trim() || "1",
+        unit: String(item.unit || "").trim()
+      }));
+    const subtotal = budgetSubtotalValue();
+    const total = budgetTotalValue();
+    const rec = {
+      id,
+      number: String(budget.number || "").trim(),
+      date: budget.date,
+      clientName: String(budget.clientName || "").trim(),
+      total,
+      totalText: formatBRL(total) || "R$ 0,00",
+      serviceSummary: items.map((item) => item.description).join(" · "),
+      subtotal,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      state: { ...budget, items }
+    };
+    if (existing) orcamentos = orcamentos.map((item) => (item.id === id ? rec : item));
+    else orcamentos.unshift(rec);
+    orcamentos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    bumpBudgetCounterFrom(rec.number);
+    persistOrcamentos();
+    currentBudgetId = id;
+    upsertClienteFromBudget();
+    renderHome();
+    renderOrcamentos();
+    renderClientes();
+    renderBudgetPreview();
+    if (!silent) showToast("Orçamento salvo.");
+    return true;
+  }
+
+  function startNewOrcamento(client = null) {
+    budget = emptyBudget();
+    budget.number = nextBudgetNumber();
+    budget.date = todayISO();
+    if (client) applyClientToBudget(client);
+    currentBudgetId = null;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindBudgetForm();
+    renderBudgetPreview();
+    navigate("orcamento");
+    requestAnimationFrame(() => {
+      const input = $(client ? "#orcamentoClientAddress" : "#orcamentoClientName");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function openOrcamento(id) {
+    const rec = orcamentos.find((r) => r.id === id);
+    if (!rec) return;
+    budget = { ...emptyBudget(), ...(rec.state || {}) };
+    if (!String(budget.number || "").trim()) budget.number = rec.number || "";
+    if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
+    budget.items = budget.items.map((item) => ({ ...emptyBudgetItem(), ...item }));
+    currentBudgetId = id;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindBudgetForm();
+    renderBudgetPreview();
+    navigate("orcamento");
+    showToast("Orçamento aberto.");
+  }
+
+  function requestDeleteOrcamento(id) {
+    const rec = orcamentos.find((r) => r.id === id);
+    if (!rec) return;
+    askConfirm({
+      title: "Excluir este orçamento?",
+      text: `O orçamento ${rec.number ? `Nº ${rec.number} ` : ""}de ${rec.clientName || "cliente"} será removido deste aparelho.`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      orcamentos = orcamentos.filter((item) => item.id !== id);
+      persistOrcamentos();
+      if (currentBudgetId === id) {
+        currentBudgetId = null;
+        budget = emptyBudget();
+      }
+      renderHome();
+      renderOrcamentos();
+      if (body.classList.contains("view-orcamento")) {
+        startNewOrcamento();
+      }
+      showToast("Orçamento excluído.");
+    });
   }
 
   function renderClientes() {
@@ -2431,12 +2956,13 @@
       if (location.hash !== hash) history.replaceState(null, "", hash);
     }
 
-    if (view !== "novo" && view !== "recibo") closePreview();
+    if (view !== "novo" && view !== "recibo" && view !== "orcamento") closePreview();
     window.scrollTo(0, 0);
 
     if (view === "home") renderHome();
     if (view === "laudos") renderLaudos();
     if (view === "recibos") renderRecibos();
+    if (view === "orcamentos") renderOrcamentos();
     if (view === "agenda") {
       renderAgenda();
       fillAgendaClientSelect();
@@ -2460,6 +2986,18 @@
         renderReceipt();
         fitPreview();
         applyReceiptFit();
+      });
+    }
+    if (view === "orcamento") {
+      if (!currentBudgetId && !String(budget.number || "").trim()) {
+        budget.number = nextBudgetNumber();
+        budget.date = budget.date || todayISO();
+        bindBudgetForm();
+      }
+      requestAnimationFrame(() => {
+        renderBudgetPreview();
+        fitPreview();
+        applyBudgetFit();
       });
     }
   }
@@ -5445,6 +5983,52 @@
     }
   }
 
+  function orcamentoPdfFilename() {
+    const number = slugify(budget.number) || "orcamento";
+    const client = slugify(budget.clientName) || "cliente";
+    const date = budget.date || todayISO();
+    return `Orcamento-${number}-${client}-${date}.pdf`;
+  }
+
+  async function downloadOrcamentoPdf() {
+    if (!validateOrcamento() || !pdfLibrariesReady()) return;
+
+    const buttons = [$("#orcamentoDownload"), $("#budgetPreviewDownloadBtn")];
+    buttons.forEach((b) => { if (b) b.disabled = true; });
+    setBusy(true);
+    await nextFrame();
+
+    try {
+      const saved = await saveOrcamento({ silent: true });
+      if (!saved) return;
+
+      const { overflowing, pdf, filename } = await exportPaper(els.budgetPaper, {
+        filename: orcamentoPdfFilename(),
+        title: budget.number ? `Orçamento ${budget.number}` : "Orçamento",
+        subject: "Orçamento de serviços hidráulicos",
+        keywords: "orçamento, caça vazamentos, serviço hidráulico",
+        fit: applyBudgetFit
+      });
+
+      const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
+      const result = await sharePdf(pdf, filename, message);
+
+      if (overflowing) {
+        showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+      } else if (result === "shared") {
+        showToast("Orçamento pronto para compartilhar!");
+      } else if (result === "downloaded") {
+        showToast("Orçamento baixado no aparelho.");
+      }
+    } catch (err) {
+      console.error(err);
+      showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
+    } finally {
+      setBusy(false);
+      buttons.forEach((b) => { if (b) b.disabled = false; });
+    }
+  }
+
   /* ---------------- UI events ---------------- */
 
   function wireUI() {
@@ -5721,6 +6305,15 @@
         else startNewRecibo();
       });
     }
+    const chooseOrcamento = $("#chooseOrcamento");
+    if (chooseOrcamento) {
+      chooseOrcamento.addEventListener("click", () => {
+        const id = pendingClientId;
+        closeDocChoice();
+        const client = clientes.find((c) => c.id === id);
+        startNewOrcamento(client || null);
+      });
+    }
     const chooseAgenda = $("#chooseAgenda");
     if (chooseAgenda) {
       chooseAgenda.addEventListener("click", () => {
@@ -5937,6 +6530,130 @@
       }
     });
 
+    // Orçamento
+    const orcamentosNewBtn = $("#orcamentosNewBtn");
+    if (orcamentosNewBtn) orcamentosNewBtn.addEventListener("click", () => startNewOrcamento());
+    const orcamentosSearch = $("#orcamentosSearch");
+    if (orcamentosSearch) orcamentosSearch.addEventListener("input", renderOrcamentos);
+
+    if (els.budgetForm) {
+      els.budgetForm.addEventListener("submit", (e) => e.preventDefault());
+      Object.entries(BUDGET_BIND).forEach(([id, key]) => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener("input", () => {
+          input.classList.remove("invalid");
+          if (key === "clientDoc") {
+            const formatted = formatCpfCnpj(input.value);
+            if (input.value !== formatted) input.value = formatted;
+            budget.clientDoc = formatted;
+          } else {
+            budget[key] = input.value;
+          }
+          if (key === "notes") growTextarea(input);
+          renderBudgetPreview();
+        });
+        input.addEventListener("change", () => {
+          budget[key] = input.value;
+          if (key === "discount") {
+            const formatted = input.value.trim() ? formatBRL(input.value) : "";
+            if (formatted) input.value = formatted;
+            budget.discount = formatted || input.value;
+          }
+          renderBudgetPreview();
+        });
+      });
+    }
+
+    const budgetClientSelect = $("#budgetClientSelect");
+    if (budgetClientSelect) {
+      budgetClientSelect.addEventListener("change", () => {
+        const client = clientes.find((c) => c.id === budgetClientSelect.value);
+        if (!client) {
+          budget.clientId = "";
+          return;
+        }
+        applyClientToBudget(client);
+        bindBudgetForm();
+        showToast(`Dados de ${client.name} preenchidos.`);
+      });
+    }
+
+    const budgetAddItem = $("#budgetAddItem");
+    if (budgetAddItem) {
+      budgetAddItem.addEventListener("click", () => {
+        budget.items.push(emptyBudgetItem());
+        renderBudgetItemRows();
+        renderBudgetPreview();
+        requestAnimationFrame(() => {
+          const rows = $$(".budget-item", $("#budgetItems") || document);
+          const last = rows[rows.length - 1];
+          const input = last && $(".budget-item-desc", last);
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+
+    const budgetItems = $("#budgetItems");
+    if (budgetItems) {
+      budgetItems.addEventListener("input", (e) => {
+        const field = e.target.dataset.budgetField;
+        if (!field) return;
+        const row = e.target.closest("[data-budget-item]");
+        if (!row) return;
+        const item = budget.items[Number(row.dataset.budgetItem)];
+        if (!item) return;
+        item[field] = e.target.value;
+        e.target.classList.remove("invalid");
+        updateBudgetRowTotals();
+        renderBudgetPreview();
+      });
+      budgetItems.addEventListener("change", (e) => {
+        const field = e.target.dataset.budgetField;
+        if (field !== "unit") return;
+        const row = e.target.closest("[data-budget-item]");
+        if (!row) return;
+        const item = budget.items[Number(row.dataset.budgetItem)];
+        if (!item) return;
+        const formatted = e.target.value.trim() ? formatBRL(e.target.value) : "";
+        if (formatted) {
+          e.target.value = formatted;
+          item.unit = formatted;
+        }
+        updateBudgetRowTotals();
+        renderBudgetPreview();
+      });
+      budgetItems.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-budget-remove]");
+        if (!btn) return;
+        e.preventDefault();
+        const index = Number(btn.dataset.budgetRemove);
+        if (budget.items.length <= 1) {
+          budget.items[0] = emptyBudgetItem();
+        } else {
+          budget.items.splice(index, 1);
+        }
+        renderBudgetItemRows();
+        renderBudgetPreview();
+      });
+    }
+
+    const orcamentoPreviewBtn = $("#orcamentoPreviewBtn");
+    if (orcamentoPreviewBtn) orcamentoPreviewBtn.addEventListener("click", openPreview);
+    const budgetClosePreviewBtn = $("#budgetClosePreviewBtn");
+    if (budgetClosePreviewBtn) budgetClosePreviewBtn.addEventListener("click", closePreview);
+    const orcamentoDownload = $("#orcamentoDownload");
+    if (orcamentoDownload) orcamentoDownload.addEventListener("click", downloadOrcamentoPdf);
+    const budgetPreviewDownloadBtn = $("#budgetPreviewDownloadBtn");
+    if (budgetPreviewDownloadBtn) budgetPreviewDownloadBtn.addEventListener("click", downloadOrcamentoPdf);
+    const orcamentoSave = $("#orcamentoSave");
+    if (orcamentoSave) {
+      orcamentoSave.addEventListener("click", async () => {
+        const saved = await saveOrcamento();
+        if (saved) navigate("orcamentos");
+      });
+    }
+
     const openSignature = () => {
       renderSignatureUI();
       openDialog(els.signatureDialog);
@@ -6063,6 +6780,12 @@
         startNewRecibo();
         return;
       }
+      const newBudget = e.target.closest("[data-new-orcamento]");
+      if (newBudget) {
+        e.preventDefault();
+        startNewOrcamento();
+        return;
+      }
       const scanBill = e.target.closest("[data-scan-bill]");
       if (scanBill) {
         e.preventDefault();
@@ -6146,6 +6869,21 @@
         openRecibo(openReceipt.dataset.openRecibo);
         return;
       }
+      const openBudget = e.target.closest("[data-open-orcamento]");
+      if (openBudget) {
+        e.preventDefault();
+        closeHomeDialog();
+        openOrcamento(openBudget.dataset.openOrcamento);
+        return;
+      }
+      const delBudget = e.target.closest("[data-del-orcamento]");
+      if (delBudget) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeHomeDialog();
+        requestDeleteOrcamento(delBudget.dataset.delOrcamento);
+        return;
+      }
       const del = e.target.closest("[data-del-laudo]");
       if (del) {
         e.preventDefault();
@@ -6203,6 +6941,7 @@
         fitPreview();
         applyFit();
         applyReceiptFit();
+        applyBudgetFit();
       }, 120);
     });
 
@@ -6280,6 +7019,7 @@
     wirePhotoCards();
     wireUI();
     bindReceiptForm();
+    bindBudgetForm();
     resetAgendaForm();
     fillAgendaClientSelect();
     updateAgendaNotifyStatus();
