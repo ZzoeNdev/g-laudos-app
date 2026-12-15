@@ -11,7 +11,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, orçamentos, agenda,
 - Painel com agenda, assinatura e cartões compactos de **laudos, recibos, orçamentos e clientes**, que mostram apenas as quantidades e abrem a lista completa ao tocar.
 - Laudo em etapas, com opção de **pular** qualquer etapa e voltar depois.
 - **Recibo de pagamento** com pagador, CPF/CNPJ, endereço, valor, serviço, forma de pagamento e PDF A4.
-- **Orçamento de serviços** no modelo da proposta da empresa: cliente, vários serviços com quantidade e valor unitário, desconto opcional, total, meios de pagamento, validade, relatório e assinatura, com PDF A4.
+- **Orçamento de serviços** no modelo da proposta da empresa: cliente, vários serviços com quantidade e valor unitário, desconto opcional, total, validade, relatório e assinatura, com PDF A4.
 - Ao tocar em um cliente, o app pergunta se você quer um **laudo**, um **recibo** ou um **orçamento**, já com os dados preenchidos.
 - Cliente salvo automaticamente a cada laudo ou recibo e reaproveitado em um toque.
 - **Editar e excluir cliente** pela lista de clientes, sem perder os laudos e recibos já emitidos.
@@ -65,7 +65,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, orçamentos, agenda,
 2. O número sai no padrão `001-2026` e a data já vem preenchida. Se o cliente estiver salvo, escolha na lista para preencher nome, razão social, CPF/CNPJ, endereço, cidade, e-mail e telefone.
 3. Em **Serviços**, descreva cada item, informe a quantidade e o valor unitário. Use **Adicionar** para incluir mais serviços e a lixeira para remover.
 4. Se precisar, informe um **desconto** em reais e a **validade** da proposta (ex.: `15 dias`). O total é calculado na hora.
-5. Preencha os **meios de pagamento**, o **relatório** (observações impressas) e confira a prévia A4.
+5. Preencha o **relatório** (observações impressas) e confira a prévia A4.
 6. Toque em **Salvar** para guardar em **Orçamentos** ou em **Compartilhar** para gerar o PDF e abrir a folha de compartilhamento do celular. A assinatura salva entra automaticamente.
 
 ### Conta de água por foto

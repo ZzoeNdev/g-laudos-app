@@ -151,7 +151,6 @@
     items: [emptyBudgetItem()],
     discount: "",
     city: "Araraquara",
-    paymentMode: "Cartão de crédito ou pix.",
     notes: ""
   });
 
@@ -168,7 +167,6 @@
     orcamentoClientPhone: "clientPhone",
     orcamentoDiscount: "discount",
     orcamentoCity: "city",
-    orcamentoPayment: "paymentMode",
     orcamentoNotes: "notes"
   };
 
@@ -2686,7 +2684,6 @@
     setText("budgetDiscountPreview", `- ${formatBRL(discount) || "R$ 0,00"}`);
     setText("budgetTotal", formatBRL(total) || "R$ 0,00");
 
-    setText("budgetPayment", String(budget.paymentMode || "").trim() || "—");
     const validity = String(budget.validity || "").trim();
     setText("budgetValidityPreview", validity ? `Validade: ${validity}` : "");
     show($("#budgetValidityPreview"), !!validity);
@@ -2862,6 +2859,8 @@
     const rec = orcamentos.find((r) => r.id === id);
     if (!rec) return;
     budget = { ...emptyBudget(), ...(rec.state || {}) };
+    delete budget.paymentMode;
+    delete budget.paymentCustom;
     if (!String(budget.number || "").trim()) budget.number = rec.number || "";
     if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
     budget.items = budget.items.map((item) => ({ ...emptyBudgetItem(), ...item }));
@@ -4018,11 +4017,23 @@
     if (current && clientes.some((c) => c.id === current)) sel.value = current;
   }
 
-  function defaultAgendaTime() {
+  function defaultAgendaDateTime() {
     const date = new Date();
     date.setMinutes(0, 0, 0);
     date.setHours(date.getHours() + 1);
-    return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+    return {
+      date: `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`,
+      time: `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+    };
+  }
+
+  function revealAgendaForm() {
+    requestAnimationFrame(() => {
+      const card = $(".agenda-form-card");
+      if (card) card.scrollIntoView({ block: "start", behavior: "instant" });
+      const input = $("#agendaCep");
+      if (input && !input.value) input.focus({ preventScroll: true });
+    });
   }
 
   function resetAgendaForm() {
@@ -4030,13 +4041,14 @@
     agendaCepData = null;
     agendaCepDataCep = "";
     cancelAgendaCepLookup();
+    const when = defaultAgendaDateTime();
     const values = {
       agendaId: "",
       agendaName: "",
       agendaPhone: "",
       agendaService: "",
-      agendaDate: todayISO(),
-      agendaTime: defaultAgendaTime(),
+      agendaDate: when.date,
+      agendaTime: when.time,
       agendaDuration: "60",
       agendaStatus: "Agendado",
       agendaCep: "",
@@ -6073,10 +6085,7 @@
       agendaNewBtn.addEventListener("click", () => {
         resetAgendaForm();
         navigate("agenda");
-        requestAnimationFrame(() => {
-          const input = $("#agendaCep");
-          if (input) input.focus({ preventScroll: true });
-        });
+        revealAgendaForm();
       });
     }
     const homeNewAgenda = $("#homeNewAgenda");
@@ -6084,10 +6093,7 @@
       homeNewAgenda.addEventListener("click", () => {
         resetAgendaForm();
         navigate("agenda");
-        requestAnimationFrame(() => {
-          const input = $("#agendaCep");
-          if (input) input.focus({ preventScroll: true });
-        });
+        revealAgendaForm();
       });
     }
     const agendaCancelEdit = $("#agendaCancelEdit");
@@ -6346,10 +6352,7 @@
         const client = clientes.find((c) => c.id === id);
         if (client) fillAgendaFormFromClient(client);
         navigate("agenda");
-        requestAnimationFrame(() => {
-          const input = $("#agendaCep");
-          if (input && !input.value) input.focus({ preventScroll: true });
-        });
+        revealAgendaForm();
       });
     }
     const docChoiceClose = $("#docChoiceClose");
@@ -6820,10 +6823,7 @@
         e.preventDefault();
         resetAgendaForm();
         navigate("agenda");
-        requestAnimationFrame(() => {
-          const input = $("#agendaCep");
-          if (input) input.focus({ preventScroll: true });
-        });
+        revealAgendaForm();
         return;
       }
       const agendaEdit = e.target.closest("[data-agenda-edit]");

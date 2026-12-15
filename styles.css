@@ -4111,8 +4111,7 @@ select:focus {
   font-weight: 700;
   line-height: 11pt;
 }
-.budget-paper .budget-payment { margin-top: 10pt; }
-.budget-validity { margin-top: 4pt; font-size: 8.5pt; line-height: 11pt; color: #333; }
+.budget-validity { margin-top: 5pt; font-size: 8.5pt; line-height: 11pt; color: #333; text-align: right; }
 .budget-paper .budget-notes { margin-top: 10pt; }
 .budget-paper .budget-signature { margin-top: 16pt; }
 .budget-paper .budget-signature:not(.has-signature) .sign-line { margin-top: 26pt; }
@@ -4122,8 +4121,8 @@ select:focus {
 .budget-paper.tight .budget-lines { gap: 4.5pt; }
 .budget-paper.tight .budget-line { font-size: 8.5pt; line-height: 11pt; }
 .budget-paper.tight .budget-services { margin-top: 7pt; }
-.budget-paper.tight .budget-payment,
 .budget-paper.tight .budget-notes { margin-top: 7pt; }
+.budget-paper.tight .budget-validity { margin-top: 3pt; }
 .budget-paper.tight .budget-total-wrap { margin-top: 7pt; }
 .budget-paper.tight .budget-signature { margin-top: 10pt; }
 .budget-paper.tight .budget-signature:not(.has-signature) .sign-line { margin-top: 18pt; }
@@ -4132,8 +4131,8 @@ select:focus {
 .budget-paper.tighter .budget-line { font-size: 8pt; line-height: 10pt; }
 .budget-paper.tighter .budget-table-head { margin-bottom: 3pt; }
 .budget-paper.tighter .budget-services { margin-top: 5pt; }
-.budget-paper.tighter .budget-payment,
 .budget-paper.tighter .budget-notes { margin-top: 5pt; }
+.budget-paper.tighter .budget-validity { margin-top: 2pt; }
 .budget-paper.tighter .budget-total-wrap { margin-top: 5pt; }
 .budget-paper.tighter .budget-signature { margin-top: 7pt; }
 .budget-paper.tighter .budget-signature:not(.has-signature) .sign-line { margin-top: 14pt; }

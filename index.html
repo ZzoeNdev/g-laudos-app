@@ -850,10 +850,6 @@
                   <label for="orcamentoCity">Cidade (assinatura)</label>
                   <input id="orcamentoCity" type="text" maxlength="50" placeholder="Araraquara" autocomplete="address-level2" />
                 </div>
-                <div class="field">
-                  <label for="orcamentoPayment">Meios de pagamento</label>
-                  <input id="orcamentoPayment" type="text" maxlength="100" placeholder="Ex.: Cartão de crédito ou pix." />
-                </div>
                 <div class="field span-2">
                   <label for="orcamentoNotes">Relatório / observações</label>
                   <textarea id="orcamentoNotes" rows="4" maxlength="900" placeholder="Ex.: orçamento para o serviço de caça vazamentos, orçamento para conserto do vazamento será passado após encontrar o vazamento..."></textarea>
@@ -965,16 +961,8 @@
                     <span>Total</span>
                     <strong id="budgetTotal">R$ 0,00</strong>
                   </div>
+                  <div class="budget-validity" id="budgetValidityPreview" hidden></div>
                 </div>
-
-                <section class="doc-section budget-payment">
-                  <div class="section-head">Pagamento</div>
-                  <div class="section-body">
-                    <div class="service-title">Meios de pagamento</div>
-                    <div class="payment-value" id="budgetPayment">—</div>
-                    <div class="budget-validity" id="budgetValidityPreview" hidden></div>
-                  </div>
-                </section>
 
                 <section class="doc-section budget-notes" id="budgetNotesSection">
                   <div class="section-head">Relatório</div>
