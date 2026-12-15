@@ -2340,6 +2340,8 @@
 
     renderHomeAgenda();
     renderHomeFinance();
+    renderHomeTeam();
+    wireTeamUI();
     renderDraftBanner();
     renderSignatureUI();
     fillAgendaClientSelect();
@@ -2451,6 +2453,7 @@
           text: query ? "Tente outro nome, número ou serviço." : "Toque em Novo laudo para começar.",
           action: !query
         });
+    renderLaudosTeam(query);
   }
 
   function renderRecibos() {
@@ -2472,6 +2475,7 @@
           actionLabel: "Novo recibo",
           actionAttr: "data-new-receipt"
         });
+    renderRecibosTeam(query);
   }
 
   /* ---------------- orçamentos ---------------- */
@@ -2572,6 +2576,7 @@
           actionLabel: "Novo orçamento",
           actionAttr: "data-new-orcamento"
         });
+    renderOrcamentosTeam(query);
   }
 
   function fillBudgetClientSelect() {
@@ -2913,6 +2918,7 @@
           text: query ? "Tente outro nome, telefone ou cidade." : "Salve um laudo para guardar o cliente automaticamente.",
           action: !query
         });
+    renderClientesTeam(query);
   }
 
   function renderDraftBanner() {
@@ -3981,6 +3987,7 @@
         actionLabel: "Novo compromisso",
         actionAttr: "data-agenda-new"
       });
+      renderAgendaTeam();
       return;
     }
 
@@ -4005,6 +4012,7 @@
     } else {
       list.innerHTML = parts.join("");
     }
+    renderAgendaTeam();
   }
 
   function fillAgendaClientSelect() {
@@ -4873,6 +4881,7 @@
             : "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
           action: false
         });
+    renderFinanceTeam();
   }
 
   function financeExtractItemHTML(item) {
@@ -7076,13 +7085,10 @@
     return CLOUD_COLLECTIONS.reduce((sum, key) => sum + (cloudSnapshot(key) || []).length, 0);
   }
 
-  function cloudResetForOwner(ownerId) {
-    const meta = cloudMeta();
-    if (!meta.__owner) {
-      safeStorageSet(CLOUD_META_KEY, JSON.stringify({ ...meta, __owner: ownerId }));
-      return false;
-    }
-    if (meta.__owner === ownerId) return false;
+  // Cada conta (dono ou dependente) tem o próprio espaço local.
+  // O identificador é o id do perfil: assim um dependente que entra
+  // no mesmo aparelho não herda nada do dono (começa zerado).
+  function cloudClearLocalAccount(workspaceId) {
     cloudApplying = true;
     try {
       laudos = [];
@@ -7095,11 +7101,34 @@
       signatureData = "";
       cloudPersistAllLocal();
       safeStorageSet(COMPANY_KEY, JSON.stringify(company));
-      idb.del(SIGNATURE_KEY);
-      safeStorageSet(CLOUD_META_KEY, JSON.stringify({ __owner: ownerId }));
+      [DRAFT_KEY, DRAFT_PHOTOS_KEY, COUNTER_KEY, BUDGET_COUNTER_KEY, CEP_CACHE_KEY, CNPJ_CACHE_KEY, "glaudos.cloud.queue.v1", TEAM_CACHE_KEY].forEach((key) => {
+        try { localStorage.removeItem(key); } catch { /* ignore */ }
+      });
+      try { idb.del(DRAFT_PHOTOS_KEY); idb.del(SIGNATURE_KEY); } catch { /* ignore */ }
+      safeStorageSet(CLOUD_META_KEY, JSON.stringify({ __owner: workspaceId }));
+      teamData = emptyTeamData();
+      teamLastFetch = 0;
+      if (typeof applyCompany === "function") applyCompany();
     } finally {
       cloudApplying = false;
     }
+  }
+
+  function cloudResetForOwner(profile) {
+    const workspaceId = profile.id;
+    const meta = cloudMeta();
+    const isOwner = profile.role === "owner";
+    if (!meta.__owner) {
+      if (isOwner) {
+        // Primeiro login do dono: mantém os dados locais para importar.
+        safeStorageSet(CLOUD_META_KEY, JSON.stringify({ ...meta, __owner: workspaceId }));
+        return false;
+      }
+      cloudClearLocalAccount(workspaceId);
+      return true;
+    }
+    if (meta.__owner === workspaceId) return false;
+    cloudClearLocalAccount(workspaceId);
     return true;
   }
 
@@ -7187,6 +7216,134 @@
     cloudUploadLocalPhotos();
   }
 
+  /* ---------------- equipe: dados dos dependentes ---------------- */
+
+  const TEAM_KIND_LABEL = {
+    laudos: "laudo",
+    recibos: "recibo",
+    orcamentos: "orçamento",
+    clientes: "cliente",
+    agenda: "compromisso",
+    financeiro: "lançamento"
+  };
+  const TEAM_CACHE_KEY = "glaudos.cloud.team.v1";
+  let teamData = emptyTeamData();
+  let teamLastFetch = 0;
+  let teamRefreshing = null;
+  let teamDetailToken = 0;
+
+  function emptyTeamData() {
+    return { laudos: [], recibos: [], orcamentos: [], clientes: [], agenda: [], financeiro: [] };
+  }
+
+  function teamHasAny() {
+    return Object.values(teamData).some((list) => Array.isArray(list) && list.length > 0);
+  }
+
+  function saveTeamCache(workspaceId) {
+    const api = cloudApi();
+    const id = workspaceId || (api && api.profile ? api.profile.id : "");
+    if (!id) return;
+    try {
+      safeStorageSet(TEAM_CACHE_KEY, JSON.stringify({ workspace: id, at: new Date().toISOString(), data: teamData }));
+    } catch { /* ignore */ }
+  }
+
+  function loadTeamCache(workspaceId) {
+    const api = cloudApi();
+    const id = workspaceId || (api && api.profile ? api.profile.id : "");
+    if (!id) return false;
+    try {
+      const saved = JSON.parse(safeStorageGet(TEAM_CACHE_KEY) || "null");
+      if (!saved || saved.workspace !== id || !saved.data || typeof saved.data !== "object") return false;
+      const data = emptyTeamData();
+      CLOUD_COLLECTIONS.forEach((key) => {
+        if (Array.isArray(saved.data[key])) data[key] = saved.data[key];
+      });
+      teamData = data;
+      return true;
+    } catch { return false; }
+  }
+
+  function teamInitial(name) {
+    return String(name || "?").trim().slice(0, 1).toUpperCase() || "?";
+  }
+
+  function teamAuthorPill(item) {
+    return `<span class="pill-soft team-pill">Por: ${esc(item.__authorName || "Equipe")}</span>`;
+  }
+
+  function teamMatches(item, query, fields) {
+    if (!query) return true;
+    return norm(fields.map((field) => item[field] || "").join(" ")).includes(query);
+  }
+
+  function cloudApplyTeamRows(rows) {
+    const data = emptyTeamData();
+    (rows || []).forEach((row) => {
+      const key = row && row.key;
+      if (!CLOUD_COLLECTIONS.includes(key) || !Array.isArray(row.data)) return;
+      const authorId = row.authorId || "";
+      const authorName = row.authorName || "Dependente";
+      let items = row.data.filter((item) => item && item.id);
+      if (key === "agenda") {
+        items = items.filter((item) => item.date && item.time);
+      } else if (key === "financeiro") {
+        items = items.map((item) => {
+          const category = financeCategoryName(item.category);
+          return category === item.category ? item : { ...item, category };
+        });
+        items.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+      } else {
+        items = cloudSortByUpdated(items);
+      }
+      items.forEach((item) => {
+        item.__team = true;
+        item.__authorId = authorId;
+        item.__authorName = authorName;
+        data[key].push(item);
+      });
+    });
+    return data;
+  }
+
+  function cloudRefreshTeamData(force = false) {
+    const api = cloudApi();
+    if (!api || !api.profile) return Promise.resolve(false);
+    if (!navigator.onLine) return Promise.resolve(false);
+    if (teamRefreshing) return teamRefreshing;
+    if (!force && Date.now() - teamLastFetch < 15000) return Promise.resolve(false);
+    teamRefreshing = (async () => {
+      try {
+        const rows = await api.pullTeamCollections(CLOUD_COLLECTIONS);
+        if (rows === null || rows === undefined) return false;
+        teamData = cloudApplyTeamRows(rows);
+        teamLastFetch = Date.now();
+        saveTeamCache();
+        return true;
+      } catch (err) {
+        console.warn("cloud team data", err);
+        return false;
+      } finally {
+        teamRefreshing = null;
+      }
+    })();
+    return teamRefreshing.then((ok) => {
+      if (ok) renderTeamViews();
+      return ok;
+    });
+  }
+
+  function renderTeamViews() {
+    if (typeof renderHome === "function") renderHome();
+    if (typeof renderLaudos === "function") renderLaudos();
+    if (typeof renderRecibos === "function") renderRecibos();
+    if (typeof renderOrcamentos === "function") renderOrcamentos();
+    if (typeof renderClientes === "function") renderClientes();
+    if (typeof renderAgenda === "function") renderAgenda();
+    if (typeof renderFinance === "function") renderFinance();
+  }
+
   async function cloudSignedIn(profile) {
     const api = cloudApi();
     if (!api || !profile) return;
@@ -7194,8 +7351,8 @@
     let imported = false;
     let changed = false;
     try {
-      const ownerChanged = cloudResetForOwner(profile.owner_id);
-      if (ownerChanged) changed = true;
+      const workspaceChanged = cloudResetForOwner(profile);
+      if (workspaceChanged) changed = true;
 
       if (navigator.onLine) {
         const remote = {};
@@ -7205,12 +7362,9 @@
         const remoteHasAny = Object.keys(remote).some((key) => remote[key]);
 
         if (!remoteHasAny) {
-          if (profile.role === "owner" && cloudLocalCount() > 0) {
+          if (cloudLocalCount() > 0) {
             await cloudImportLocalData(api);
             imported = true;
-          } else if (profile.role !== "owner" && cloudLocalCount() > 0) {
-            cloudWipeCollections();
-            changed = true;
           }
         } else {
           const meta = cloudMeta();
@@ -7235,17 +7389,15 @@
             changed = true;
           }
 
-          if (profile.role === "owner") {
-            for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
-              if (remote[key]) continue;
-              const snapshot = cloudSnapshot(key);
-              const hasData = key === "settings"
-                ? (Boolean(signatureData) || JSON.stringify(company) !== JSON.stringify(DEFAULT_COMPANY))
-                : Array.isArray(snapshot) && snapshot.length > 0;
-              if (hasData) await api.pushCollection(key, snapshot);
-            }
-            cloudUploadLocalPhotos();
+          for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
+            if (remote[key]) continue;
+            const snapshot = cloudSnapshot(key);
+            const hasData = key === "settings"
+              ? (Boolean(signatureData) || JSON.stringify(company) !== JSON.stringify(DEFAULT_COMPANY))
+              : Array.isArray(snapshot) && snapshot.length > 0;
+            if (hasData) await api.pushCollection(key, snapshot);
           }
+          cloudUploadLocalPhotos();
         }
       }
     } catch (err) {
@@ -7253,28 +7405,585 @@
     } finally {
       cloudApplying = false;
     }
-    if (changed) {
-      cloudPersistAllLocal();
-      refreshUiAfterCloud();
-    }
+    if (changed) cloudPersistAllLocal();
+    if (navigator.onLine) await cloudRefreshTeamData(true);
+    else if (loadTeamCache(profile.id)) renderTeamViews();
+    if (changed) refreshUiAfterCloud();
     if (imported) {
       showToast("Dados deste aparelho enviados para a nuvem.");
     }
+    if (api.schemaOutdated) {
+      showToast("Atualize o banco no Supabase executando supabase/schema.sql novamente.", "error");
+    }
   }
 
-  function cloudWipeCollections() {
-    cloudApplying = true;
-    try {
-      laudos = [];
-      recibos = [];
-      orcamentos = [];
-      clientes = [];
-      agenda = [];
-      finances = [];
-      cloudPersistAllLocal();
-    } finally {
-      cloudApplying = false;
+  /* ---------------- equipe: exibição somente leitura ---------------- */
+
+  const TEAM_PANEL_NOTE = "Criados pelos dependentes, separados por pessoa. Somente leitura.";
+
+  function teamPanelHeadHTML(title, icon, note) {
+    return `
+      <div class="team-panel-head">
+        <div class="team-panel-title-row">
+          <span class="team-panel-icon"><svg class="icon"><use href="#${icon}"/></svg></span>
+          <div>
+            <h3 class="team-panel-title">${esc(title)}</h3>
+            <p class="team-panel-note">${esc(note || TEAM_PANEL_NOTE)}</p>
+          </div>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" data-team-refresh><svg class="icon"><use href="#i-refresh"/></svg><span>Atualizar</span></button>
+      </div>`;
+  }
+
+  function teamCountText(count, one, many) {
+    return `${count} ${count === 1 ? one : many}`;
+  }
+
+  function teamPanelHTML({ kind, title, icon, items, cardFn, note }) {
+    if (!items || !items.length) return "";
+    const groups = new Map();
+    items.forEach((item) => {
+      const id = item.__authorId || "?";
+      let group = groups.get(id);
+      if (!group) {
+        group = { id, name: item.__authorName || "Dependente", items: [] };
+        groups.set(id, group);
+      }
+      group.items.push(item);
+    });
+    const kindLabel = TEAM_KIND_LABEL[kind] || "item";
+    const groupsHtml = [...groups.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+      .map((group) => {
+        const count = group.items.length;
+        return `
+          <div class="team-group">
+            <div class="team-group-head">
+              <span class="team-group-avatar">${esc(teamInitial(group.name))}</span>
+              <strong class="team-group-name">${esc(group.name)}</strong>
+              <span class="team-group-meta">${count} ${esc(kindLabel)}${count === 1 ? "" : "s"}</span>
+            </div>
+            <div class="record-grid team-grid">${group.items.map(cardFn).join("")}</div>
+          </div>`;
+      }).join("");
+    return `${teamPanelHeadHTML(title, icon, note)}<div class="team-groups">${groupsHtml}</div>`;
+  }
+
+  function teamLaudoCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Laudo";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const thumb = rec.thumb
+      ? `<img src="${esc(rec.thumb)}" alt="" loading="lazy" />`
+      : `<svg class="icon"><use href="#i-file"/></svg>`;
+    const photosLabel = rec.photoCount ? `${rec.photoCount} foto${rec.photoCount > 1 ? "s" : ""}` : "Sem fotos";
+    return `
+      <article class="record-card laudo-card is-team">
+        <button type="button" class="record-main team-card-main" data-team-view="laudos" data-team-id="${esc(rec.id)}" data-team-author="${esc(rec.__authorId || "")}">
+          <span class="record-thumb">${thumb}</span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceTitle || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft">${esc(photosLabel)}</span>${teamAuthorPill(rec)}<span class="record-link">Ver <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+      </article>`;
+  }
+
+  function teamReciboCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Recibo";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const amount = rec.amountText || formatBRL(rec.amount) || "—";
+    return `
+      <article class="record-card recibo-card is-team">
+        <button type="button" class="record-main team-card-main" data-team-view="recibos" data-team-id="${esc(rec.id)}" data-team-author="${esc(rec.__authorId || "")}">
+          <span class="record-thumb recibo-thumb"><svg class="icon"><use href="#i-receipt"/></svg></span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.payerName || "Pagador não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceTitle || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft pill-amount">${esc(amount)}</span>${teamAuthorPill(rec)}<span class="record-link">Ver <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+      </article>`;
+  }
+
+  function teamBudgetCardHTML(rec) {
+    const number = rec.number ? `Nº ${rec.number}` : "Orçamento";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    const amount = rec.totalText || formatBRL(rec.total) || "—";
+    return `
+      <article class="record-card budget-card is-team">
+        <button type="button" class="record-main team-card-main" data-team-view="orcamentos" data-team-id="${esc(rec.id)}" data-team-author="${esc(rec.__authorId || "")}">
+          <span class="record-thumb budget-thumb"><svg class="icon"><use href="#i-tag"/></svg></span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
+            <span class="record-sub">${esc(rec.serviceSummary || "Serviço")}</span>
+            <span class="record-foot"><span class="pill-soft pill-budget">${esc(amount)}</span>${teamAuthorPill(rec)}<span class="record-link">Ver <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+      </article>`;
+  }
+
+  function teamClientLaudoCount(client) {
+    const nameKey = norm(client.name);
+    return teamData.laudos.filter((rec) => (
+      rec.__authorId === client.__authorId && norm(rec.clientName || (rec.state && rec.state.clientName)) === nameKey
+    )).length;
+  }
+
+  function teamClienteCardHTML(client) {
+    const initials = String(client.name || "?")
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0).toUpperCase())
+      .join("");
+    const count = teamClientLaudoCount(client);
+    const meta = [client.phone, client.city].filter(Boolean).join(" · ");
+    return `
+      <article class="record-card client-card is-team team-static">
+        <span class="client-avatar">${esc(initials || "?")}</span>
+        <span class="record-body">
+          <strong class="record-title">${esc(client.name)}</strong>
+          <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
+          <span class="record-foot"><span class="pill-soft">${esc(teamCountText(count, "laudo", "laudos"))}</span>${teamAuthorPill(client)}</span>
+        </span>
+      </article>`;
+  }
+
+  function teamAgendaCardHTML(item) {
+    const past = agendaIsPast(item);
+    const status = agendaStatusInfo(item);
+    const waze = agendaWazeUrl(item);
+    const maps = agendaMapsUrl(item);
+    const whats = agendaWhatsAppUrl(item);
+    const meta = [item.service, item.phone].filter(Boolean).join(" · ");
+    return `
+      <article class="agenda-card is-team${past ? " is-past" : ""}">
+        <div class="agenda-time-block">
+          <strong>${esc(item.time || "—")}</strong>
+          <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
+        </div>
+        <div class="agenda-card-body team-agenda-body">
+          <span class="agenda-card-kicker"><span class="agenda-status ${status.className}">${esc(status.label)}</span> ${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
+          <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
+          <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
+          ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
+          <span class="team-agenda-by">${teamAuthorPill(item)}</span>
+        </div>
+        <div class="agenda-card-actions">
+          ${waze ? `<a class="agenda-action primary" href="${esc(waze)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-navigation"/></svg><span>Waze</span></a>` : ""}
+          ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps (alternativa)"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
+          ${whats ? `<a class="agenda-action whats" href="${esc(whats)}"><svg class="icon"><use href="#i-whatsapp"/></svg><span>WhatsApp</span></a>` : ""}
+        </div>
+      </article>`;
+  }
+
+  function teamFinanceItemHTML(item) {
+    const isIncome = item.type === "income";
+    const amount = formatBRL(item.amount) || "R$ 0,00";
+    return `
+      <article class="finance-item is-readonly ${isIncome ? "income" : "expense"}">
+        <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
+        <div class="finance-item-body">
+          <span class="finance-item-top">
+            <span class="finance-item-cat">${esc(financeCategoryOf(item))}</span>
+            <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
+          </span>
+          <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
+          <span class="team-finance-by">${teamAuthorPill(item)}</span>
+        </div>
+        <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
+      </article>`;
+  }
+
+  function renderLaudosTeam(query) {
+    const box = $("#laudosTeam");
+    if (!box) return;
+    const items = teamData.laudos.filter((rec) => teamMatches(rec, query, ["number", "clientName", "serviceTitle", "clientCity", "__authorName"]));
+    const html = teamPanelHTML({
+      kind: "laudos",
+      title: "Laudos da equipe",
+      icon: "i-file",
+      items,
+      cardFn: teamLaudoCardHTML,
+      note: "Laudos criados pelos dependentes, separados por pessoa. Abra para ver os detalhes; só quem criou pode editar."
+    });
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  function renderRecibosTeam(query) {
+    const box = $("#recibosTeam");
+    if (!box) return;
+    const items = teamData.recibos.filter((rec) => teamMatches(rec, query, ["number", "payerName", "serviceTitle", "amountText", "__authorName"]));
+    const html = teamPanelHTML({
+      kind: "recibos",
+      title: "Recibos da equipe",
+      icon: "i-receipt",
+      items,
+      cardFn: teamReciboCardHTML,
+      note: "Recibos criados pelos dependentes, separados por pessoa. Somente leitura."
+    });
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  function renderOrcamentosTeam(query) {
+    const box = $("#orcamentosTeam");
+    if (!box) return;
+    const items = teamData.orcamentos.filter((rec) => teamMatches(rec, query, ["number", "clientName", "serviceSummary", "totalText", "__authorName"]));
+    const html = teamPanelHTML({
+      kind: "orcamentos",
+      title: "Orçamentos da equipe",
+      icon: "i-tag",
+      items,
+      cardFn: teamBudgetCardHTML,
+      note: "Orçamentos criados pelos dependentes, separados por pessoa. Somente leitura."
+    });
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  function renderClientesTeam(query) {
+    const box = $("#clientesTeam");
+    if (!box) return;
+    const items = teamData.clientes.filter((client) => teamMatches(client, query, ["name", "phone", "city", "email", "__authorName"]));
+    const html = teamPanelHTML({
+      kind: "clientes",
+      title: "Clientes da equipe",
+      icon: "i-users",
+      items,
+      cardFn: teamClienteCardHTML,
+      note: "Clientes salvos pelos dependentes, separados por pessoa. Somente leitura."
+    });
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  function renderAgendaTeam() {
+    const box = $("#agendaTeam");
+    if (!box) return;
+    const items = teamData.agenda.slice().sort((a, b) => {
+      const aPast = agendaIsPast(a);
+      const bPast = agendaIsPast(b);
+      if (aPast !== bPast) return aPast ? 1 : -1;
+      const diff = (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0);
+      return aPast ? -diff : diff;
+    });
+    const html = teamPanelHTML({
+      kind: "agenda",
+      title: "Agenda da equipe",
+      icon: "i-calendar",
+      items,
+      cardFn: teamAgendaCardHTML,
+      note: "Compromissos criados pelos dependentes, separados por pessoa. Somente leitura."
+    });
+    box.hidden = !html;
+    box.innerHTML = html;
+  }
+
+  function renderFinanceTeam() {
+    const box = $("#financeTeam");
+    if (!box) return;
+    const monthKey = financeCurrentMonthKey();
+    const entries = teamData.financeiro
+      .filter((item) => financeMonthKey(item.date) === monthKey)
+      .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    if (!entries.length) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
     }
+    const groups = new Map();
+    entries.forEach((item) => {
+      const id = item.__authorId || "?";
+      let group = groups.get(id);
+      if (!group) {
+        group = { id, name: item.__authorName || "Dependente", items: [] };
+        groups.set(id, group);
+      }
+      group.items.push(item);
+    });
+    const money = (value) => esc(formatBRL(value) || "R$ 0,00");
+    const teamTotals = financeTotals(entries);
+    const ownTotals = financeTotals(financeMonthEntries());
+    const allTotals = {
+      income: ownTotals.income + teamTotals.income,
+      expense: ownTotals.expense + teamTotals.expense,
+      net: ownTotals.net + teamTotals.net
+    };
+    const groupsHtml = [...groups.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+      .map((group) => {
+        const totals = financeTotals(group.items);
+        const count = group.items.length;
+        return `
+          <div class="team-group">
+            <div class="team-group-head">
+              <span class="team-group-avatar">${esc(teamInitial(group.name))}</span>
+              <strong class="team-group-name">${esc(group.name)}</strong>
+              <span class="team-group-meta">
+                <span>${count} lançamento${count === 1 ? "" : "s"}</span>
+                <span class="team-money is-income">Entradas ${money(totals.income)}</span>
+                <span class="team-money is-expense">Gastos ${money(totals.expense)}</span>
+                <span class="team-money ${totals.net < 0 ? "is-expense" : "is-income"}">${totals.net < 0 ? "Prejuízo" : "Lucro"} ${money(totals.net)}</span>
+              </span>
+            </div>
+            <div class="finance-list team-finance-list">${group.items.map(teamFinanceItemHTML).join("")}</div>
+          </div>`;
+      }).join("");
+    const summaryHtml = `
+      <div class="team-finance-summary">
+        <div class="team-finance-summary-head">
+          <strong>Soma de todos</strong>
+          <span>Você + dependentes em ${esc(financeMonthLabel(monthKey))}</span>
+        </div>
+        <div class="team-finance-summary-grid">
+          <div class="team-finance-kpi is-income">
+            <span>Entradas</span>
+            <strong>${money(allTotals.income)}</strong>
+            <small>Você ${money(ownTotals.income)} · Equipe ${money(teamTotals.income)}</small>
+          </div>
+          <div class="team-finance-kpi is-expense">
+            <span>Gastos</span>
+            <strong>${money(allTotals.expense)}</strong>
+            <small>Você ${money(ownTotals.expense)} · Equipe ${money(teamTotals.expense)}</small>
+          </div>
+          <div class="team-finance-kpi ${allTotals.net < 0 ? "is-expense" : "is-total"}">
+            <span>${allTotals.net < 0 ? "Prejuízo" : "Lucro"} do mês</span>
+            <strong>${money(allTotals.net)}</strong>
+            <small>Você ${money(ownTotals.net)} · Equipe ${money(teamTotals.net)}</small>
+          </div>
+        </div>
+        <p class="team-finance-summary-note">Os seus valores continuam nos cartões acima. Cada dependente aparece separado abaixo, com o próprio resultado.</p>
+      </div>`;
+    box.innerHTML = `${teamPanelHeadHTML("Financeiro da equipe", "i-wallet", `Seus números e os dos dependentes em ${financeMonthLabel(monthKey)}, separados por pessoa. Somente leitura.`)}${summaryHtml}<div class="team-groups">${groupsHtml}</div>`;
+    box.hidden = false;
+  }
+
+  function renderHomeTeam() {
+    const box = $("#homeTeam");
+    if (!box) return;
+    if (!teamHasAny()) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    const monthKey = financeCurrentMonthKey();
+    const authors = new Map();
+    CLOUD_COLLECTIONS.forEach((key) => {
+      teamData[key].forEach((item) => {
+        const id = item.__authorId || "?";
+        let author = authors.get(id);
+        if (!author) {
+          author = {
+            id,
+            name: item.__authorName || "Dependente",
+            counts: { laudos: 0, recibos: 0, orcamentos: 0, clientes: 0, agenda: 0 },
+            ready: []
+          };
+          authors.set(id, author);
+        }
+        if (key === "financeiro") {
+          if (financeMonthKey(item.date) === monthKey) author.ready.push(item);
+        } else if (Object.prototype.hasOwnProperty.call(author.counts, key)) {
+          author.counts[key] += 1;
+        }
+      });
+    });
+    const rows = [...authors.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+      .map((author) => {
+        const totals = financeTotals(author.ready);
+        const bits = [];
+        if (author.counts.laudos) bits.push(teamCountText(author.counts.laudos, "laudo", "laudos"));
+        if (author.counts.recibos) bits.push(teamCountText(author.counts.recibos, "recibo", "recibos"));
+        if (author.counts.orcamentos) bits.push(teamCountText(author.counts.orcamentos, "orçamento", "orçamentos"));
+        if (author.counts.clientes) bits.push(teamCountText(author.counts.clientes, "cliente", "clientes"));
+        if (author.counts.agenda) bits.push(teamCountText(author.counts.agenda, "compromisso", "compromissos"));
+        if (author.ready.length) bits.push(`Mês: entradas ${formatBRL(totals.income) || "R$ 0,00"} · gastos ${formatBRL(totals.expense) || "R$ 0,00"}`);
+        return `
+          <div class="team-home-member">
+            <span class="team-group-avatar">${esc(teamInitial(author.name))}</span>
+            <div class="team-home-member-id">
+              <strong>${esc(author.name)}</strong>
+              <span>${esc(bits.length ? bits.join(" · ") : "Sem movimentos ainda")}</span>
+            </div>
+          </div>`;
+      }).join("");
+    box.innerHTML = `
+      <header class="block-head">
+        <span class="block-icon tone-ink"><svg class="icon"><use href="#i-users"/></svg></span>
+        <div class="block-title">
+          <h2>Equipe</h2>
+          <p>Cada dependente tem a própria conta; o que criam aparece aqui separado</p>
+        </div>
+        <button type="button" class="btn-icon" data-team-refresh aria-label="Atualizar dados da equipe" title="Atualizar equipe"><svg class="icon"><use href="#i-refresh"/></svg></button>
+      </header>
+      <div class="team-home-list">${rows}</div>`;
+    box.hidden = false;
+  }
+
+  function teamDetailRow(label, value) {
+    const text = String(value == null ? "" : value).trim();
+    if (!text) return "";
+    return `<div class="team-detail-row"><span>${esc(label)}</span><strong>${esc(text)}</strong></div>`;
+  }
+
+  function closeTeamItem() {
+    const dialog = $("#teamItemDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+    teamDetailToken++;
+  }
+
+  function openTeamItem(kind, authorId, id) {
+    const list = teamData[kind];
+    if (!Array.isArray(list)) return;
+    const item = list.find((entry) => entry.id === id && (!authorId || entry.__authorId === authorId));
+    if (!item) {
+      showToast("Registro não encontrado. Atualize a equipe.", "error");
+      return;
+    }
+    const dialog = $("#teamItemDialog");
+    if (!dialog) return;
+    let icon = "i-file";
+    let title = "Detalhes";
+    let bodyHtml = "";
+    const authorText = item.__authorName || "Dependente";
+    const dateText = item.date ? formatDateBR(item.date) : "";
+
+    if (kind === "laudos") {
+      const st = item.state || {};
+      const address = [st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", ");
+      const payment = st.paymentMode === "Outro" ? (st.paymentCustom || "Outro") : (st.paymentMode || "");
+      icon = "i-file";
+      title = `Laudo${item.number ? ` Nº ${item.number}` : ""}`;
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Cliente", item.clientName)}
+        ${teamDetailRow("Serviço", item.serviceTitle)}
+        ${teamDetailRow("Data", dateText)}
+        ${teamDetailRow("Endereço", address)}
+        ${teamDetailRow("Pagamento", payment)}
+        ${teamDetailRow("Descrição", st.serviceDescription)}
+        ${teamDetailRow("Observações", st.additionalInfo)}
+      </div>
+      <div class="team-detail-photos" hidden></div>`;
+    } else if (kind === "recibos") {
+      const st = item.state || {};
+      const payment = st.paymentMode === "Outro" ? (st.paymentCustom || "Outro") : (st.paymentMode || "");
+      icon = "i-receipt";
+      title = `Recibo${item.number ? ` Nº ${item.number}` : ""}`;
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Pagador", item.payerName)}
+        ${teamDetailRow("CPF/CNPJ", st.payerDoc)}
+        ${teamDetailRow("Valor", item.amountText || formatBRL(item.amount))}
+        ${teamDetailRow("Data", dateText)}
+        ${teamDetailRow("Serviço", item.serviceTitle)}
+        ${teamDetailRow("Descrição", st.serviceDescription)}
+        ${teamDetailRow("Pagamento", payment)}
+        ${teamDetailRow("Cidade", st.city)}
+      </div>`;
+    } else if (kind === "orcamentos") {
+      const st = item.state || {};
+      const items = (st.items || []).filter((entry) => String(entry.description || "").trim());
+      const itemsHtml = items.length ? `
+        <div class="team-detail-items">
+          ${items.map((entry) => {
+            const qty = budgetQty(entry);
+            const unit = parseAmount(entry.unit);
+            const lineTotal = budgetLineTotal(entry);
+            return `<div class="team-detail-item">
+              <span>${esc(String(entry.description || "").trim())}<small>${esc(`${String(qty).replace(".", ",")} × ${formatBRL(unit) || "R$ 0,00"}`)}</small></span>
+              <strong>${esc(formatBRL(lineTotal) || "R$ 0,00")}</strong>
+            </div>`;
+          }).join("")}
+        </div>` : "";
+      icon = "i-tag";
+      title = `Orçamento${item.number ? ` Nº ${item.number}` : ""}`;
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Cliente", item.clientName)}
+        ${teamDetailRow("Data", dateText)}
+        ${teamDetailRow("Total", item.totalText || formatBRL(item.total))}
+        ${teamDetailRow("Validade", st.validity)}
+        ${teamDetailRow("Relatório", st.notes)}
+      </div>
+      ${itemsHtml ? `<h4 class="team-detail-subtitle">Serviços</h4>${itemsHtml}` : ""}`;
+    } else {
+      return;
+    }
+
+    const token = ++teamDetailToken;
+    setText("teamItemTitle", title);
+    setText("teamItemSubtitle", `Feito por ${authorText}`);
+    const iconUse = $("#teamItemIcon use");
+    if (iconUse) iconUse.setAttribute("href", `#${icon}`);
+    const bodyEl = $("#teamItemBody");
+    if (bodyEl) bodyEl.innerHTML = bodyHtml;
+    openDialog(dialog);
+
+    if (kind === "laudos") {
+      const api = cloudApi();
+      if (api && api.profile && navigator.onLine) {
+        api.pullPhotos(item.id, item.__authorId).then((bundle) => {
+          if (token !== teamDetailToken) return;
+          const box = bodyEl ? bodyEl.querySelector(".team-detail-photos") : null;
+          if (!box || !bundle || !Array.isArray(bundle.photos)) return;
+          const photos = bundle.photos.filter(Boolean);
+          if (!photos.length) return;
+          box.hidden = false;
+          box.innerHTML = `<h4 class="team-detail-subtitle">Fotos</h4><div class="team-detail-photo-grid">${photos.map((src, index) => `<img src="${esc(src)}" alt="Foto ${index + 1}" />`).join("")}</div>`;
+        }).catch(() => {});
+      }
+    }
+  }
+
+  let teamUiWired = false;
+  function wireTeamUI() {
+    if (teamUiWired) return;
+    teamUiWired = true;
+    const dialog = $("#teamItemDialog");
+    if (dialog) {
+      const closeX = $("#teamItemCloseX");
+      const closeBtn = $("#teamItemClose");
+      if (closeX) closeX.addEventListener("click", closeTeamItem);
+      if (closeBtn) closeBtn.addEventListener("click", closeTeamItem);
+      dialog.addEventListener("click", (e) => { if (e.target === dialog) closeTeamItem(); });
+      dialog.addEventListener("close", () => { body.classList.remove("modal-open"); teamDetailToken++; });
+      dialog.addEventListener("cancel", () => { body.classList.remove("modal-open"); teamDetailToken++; });
+    }
+    document.addEventListener("click", (e) => {
+      const refresh = e.target.closest("[data-team-refresh]");
+      if (refresh) {
+        e.preventDefault();
+        if (refresh.disabled) return;
+        refresh.disabled = true;
+        cloudRefreshTeamData(true).then((ok) => {
+          refresh.disabled = false;
+          if (ok) showToast("Equipe atualizada.");
+          else if (navigator.onLine) showToast("Não foi possível atualizar a equipe agora.", "error");
+        });
+        return;
+      }
+      const view = e.target.closest("[data-team-view]");
+      if (view) {
+        e.preventDefault();
+        openTeamItem(view.dataset.teamView, view.dataset.teamAuthor, view.dataset.teamId);
+      }
+    });
+    window.addEventListener("online", () => { cloudRefreshTeamData(true); });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) cloudRefreshTeamData(true);
+    });
+    setInterval(() => {
+      if (!document.hidden) cloudRefreshTeamData();
+    }, 60000);
   }
 
   async function cloudClearLocalData() {

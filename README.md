@@ -133,7 +133,9 @@ O app pode funcionar **só no aparelho** (padrão) ou com **conta na nuvem**. Co
 
 - Todo mundo entra com **e-mail e senha**.
 - O **dono** vê e controla os acessos da equipe: cria convites, define de quem cada pessoa depende, renomeia, desativa e reativa.
-- Cada **dependente** entra com o código do convite e passa a usar os mesmos laudos, recibos, orçamentos, clientes, agenda e financeiro do dono.
+- Cada conta tem os **próprios dados isolados**: laudos, recibos, orçamentos, clientes, agenda, financeiro e dados da empresa. Um **dependente nunca vê os dados do dono** (nem de quem está acima dele).
+- O dependente começa com a **conta zerada** ao entrar pela primeira vez. O que ele criar ou lançar aparece para o dono (e para quem estiver acima dele na hierarquia) em uma **seção separada “da equipe”**, com o nome de quem criou, somente para visualizar.
+- No **financeiro**, o dono continua vendo os próprios cartões (entradas, gastos e lucro do mês) e, abaixo, vê separadamente o resultado de cada dependente e a **soma de todos** (você + equipe) no mês.
 - No **primeiro login do dono**, os dados que já estavam no navegador são enviados para a conta automaticamente (uma cópia continua no aparelho).
 - Sem internet, o app abre com a última cópia local e sincroniza quando a conexão volta.
 
@@ -168,9 +170,12 @@ window.GLAUDOS_CLOUD = {
 1. Em **Conta e equipe → Novo acesso**, digite o nome e escolha **de quem** a pessoa depende (o dono ou outro acesso).
 2. Toque em **Gerar código de convite** e envie o código (ex.: `K7M2QX`).
 3. A pessoa instala o app, abre **Convite**, informa nome, e-mail, senha e o código.
-4. Ela passa a ver os mesmos dados, na posição da hierarquia escolhida.
+4. Ela entra com a conta vazia e só vê o que ela mesma criar.
+5. O que ela criar aparece no app do dono separado por pessoa (na página **Equipe** da home, nas listas de laudos, recibos, orçamentos, clientes, agenda e no financeiro), com o nome dela. O dono só visualiza esses itens; editar e excluir continua sendo de quem criou.
 
 O dono pode **desativar** um acesso a qualquer momento; a pessoa é bloqueada no próximo acesso à nuvem. Também pode mudar a hierarquia pelo campo **Depende de**.
+
+> Ao atualizar de uma versão anterior do app, rode novamente `supabase/schema.sql` no **SQL Editor** do Supabase. Ele migra os dados existentes (que passam a pertencer ao dono) e aplica as novas regras de isolamento por pessoa sem apagar nada. Se o app avisar para atualizar o banco, é porque esse passo ainda falta.
 
 ### Sair da conta
 
@@ -314,7 +319,7 @@ Tudo fica apenas no navegador do próprio dispositivo:
 
 Ao excluir um laudo, as fotos dele também são removidas. Laudos e recibos compartilham o mesmo contador de documentos. Limpar os dados do navegador apaga tudo, então mantenha os PDFs já baixados.
 
-Com a **nuvem ligada**, os mesmos dados também ficam no Supabase, na conta do dono, e sincronizam entre os aparelhos da equipe. Se a internet cair, o app continua abrindo com a última cópia salva no aparelho e envia as alterações quando a conexão volta.
+Com a **nuvem ligada**, cada conta sincroniza os próprios dados entre os seus aparelhos pelo Supabase. As regras de segurança (RLS) garantem que um dependente só acessa os registros dele (e de dependentes abaixo dele, se houver) e que o dono consegue ler os registros dos dependentes da conta, sem que um dependente consiga ler, alterar ou apagar os dados do dono. O app do dono guarda uma cópia em cache dos dados da equipe para continuar mostrando a seção “da equipe” mesmo sem internet. Se a internet cair, o app continua abrindo com a última cópia salva no aparelho e envia as alterações quando a conexão volta.
 
 As consultas externas são apenas de CEP e CNPJ. Ao completar os 8 números do CEP, apenas o CEP é enviado ao **ViaCEP** (e, se necessário, à **BrasilAPI**). Ao digitar um CNPJ completo, apenas o CNPJ é enviado à **BrasilAPI** para retornar os dados públicos da empresa. Nenhum outro dado do laudo é enviado. Os resultados ficam em cache no aparelho para as próximas buscas.
 

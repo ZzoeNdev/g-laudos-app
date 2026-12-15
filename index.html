@@ -260,6 +260,8 @@
         </section>
       </div>
 
+      <section class="block-card team-home-card" id="homeTeam" hidden></section>
+
       <div class="home-foot">
         <button type="button" class="link-btn subtle" id="companySettingsBtn">
           <svg class="icon"><use href="#i-settings"/></svg>
@@ -327,6 +329,7 @@
       </div>
       <div class="finance-tabs" id="financeTabs" role="tablist" aria-label="Filtrar lançamentos por categoria" hidden></div>
       <div class="finance-list" id="financeList"></div>
+      <div class="team-panel" id="financeTeam" hidden></div>
     </section>
 
     <!-- ================= LAUDOS ================= -->
@@ -350,6 +353,7 @@
         <span class="toolbar-count" id="laudosCount"></span>
       </div>
       <div class="record-grid" id="laudosList"></div>
+      <div class="team-panel" id="laudosTeam" hidden></div>
     </section>
 
     <!-- ================= CLIENTES ================= -->
@@ -373,6 +377,7 @@
         <span class="toolbar-count" id="clientesCount"></span>
       </div>
       <div class="record-grid" id="clientesList"></div>
+      <div class="team-panel" id="clientesTeam" hidden></div>
     </section>
 
     <!-- ================= AGENDA ================= -->
@@ -401,6 +406,7 @@
         <span class="toolbar-count" id="agendaCount"></span>
       </div>
       <div class="record-grid" id="agendaList"></div>
+      <div class="team-panel" id="agendaTeam" hidden></div>
 
       <section class="card agenda-form-card">
         <header class="card-head">
@@ -504,6 +510,7 @@
         <span class="toolbar-count" id="recibosCount"></span>
       </div>
       <div class="record-grid" id="recibosList"></div>
+      <div class="team-panel" id="recibosTeam" hidden></div>
     </section>
 
     <!-- ================= NOVO RECIBO ================= -->
@@ -744,6 +751,7 @@
         <span class="toolbar-count" id="orcamentosCount"></span>
       </div>
       <div class="record-grid" id="orcamentosList"></div>
+      <div class="team-panel" id="orcamentosTeam" hidden></div>
     </section>
 
     <!-- ================= NOVO ORÇAMENTO ================= -->
@@ -1935,7 +1943,7 @@
 
         <div class="team-owner-tools" id="teamOwnerTools" hidden>
           <h4>Novo acesso</h4>
-          <p class="team-note">Gere um código e envie para a pessoa. Ela cria a conta no app com o código e passa a usar os mesmos dados, abaixo de quem você escolher.</p>
+          <p class="team-note">Gere um código e envie para a pessoa. Ela cria a conta no app com o código, começa com a própria conta vazia e o que ela criar aparece aqui separado, com o nome dela. Ela não vê os dados do dono.</p>
           <div class="team-new-grid">
             <div class="field">
               <label for="teamNewName">Nome</label>
@@ -1955,6 +1963,23 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost team-off" id="teamSignOut">Sair da conta</button>
         <button type="button" class="btn btn-primary" data-team-close>Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="teamItemDialog">
+    <div class="modal-card team-item-modal">
+      <div class="modal-head">
+        <div class="modal-icon" id="teamItemIcon"><svg class="icon"><use href="#i-file"/></svg></div>
+        <div>
+          <h3 id="teamItemTitle">Detalhes</h3>
+          <p id="teamItemSubtitle"></p>
+        </div>
+        <button type="button" class="btn-icon" id="teamItemCloseX" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body team-item-body" id="teamItemBody"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" id="teamItemClose">Fechar</button>
       </div>
     </div>
   </dialog>
@@ -2019,7 +2044,7 @@
         <button type="button" class="auth-link" id="joinSignOut">Sair e usar outra conta</button>
       </div>
 
-      <p class="auth-foot">Seus dados ficam salvos com segurança e sincronizam entre os aparelhos da equipe.</p>
+      <p class="auth-foot">Seus dados ficam salvos com segurança e sincronizam entre os seus aparelhos.</p>
     </div>
   </div>
 
