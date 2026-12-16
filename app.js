@@ -21,6 +21,7 @@
   const AGENDA_KEY = "glaudos.agenda.v1";
   const FINANCE_KEY = "glaudos.finance.v1";
   const NOTIFY_PREF_KEY = "glaudos.notify.pref.v1";
+  const GEO_CITY_KEY = "glaudos.geo.city.v1";
   const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
   const DEFAULT_COMPANY = {
@@ -98,7 +99,7 @@
   const emptyState = () => ({
     laudoNumber: "",
     laudoDate: todayISO(),
-    city: "Araraquara",
+    city: defaultCity(),
     clientName: "",
     clientCompany: "",
     clientCnpj: "",
@@ -120,7 +121,7 @@
   const emptyReceipt = () => ({
     number: "",
     date: todayISO(),
-    city: "Araraquara",
+    city: defaultCity(),
     payerName: "",
     payerDoc: "",
     payerCep: "",
@@ -150,7 +151,7 @@
     clientPhone: "",
     items: [emptyBudgetItem()],
     discount: "",
-    city: "Araraquara",
+    city: defaultCity(),
     notes: ""
   });
 
@@ -238,6 +239,8 @@
   let receiptCepTimer = null;
   let receiptCepController = null;
   let confirmAction = null;
+  let cityManual = { laudo: false, recibo: false, orcamento: false };
+  const geoCityApplyToken = { laudo: 0, recibo: 0, orcamento: 0 };
   let confirmCancelAction = null;
   let preparedLaudo = null;
   let prepareLaudoTimer = null;
@@ -332,6 +335,209 @@
     } catch { return fallback; }
   }
 
+  /* ---------------- cidade pela localização atual ---------------- */
+
+  function readGeoCity() {
+    try {
+      const saved = JSON.parse(safeStorageGet(GEO_CITY_KEY) || "null");
+      if (saved && typeof saved.city === "string" && saved.city.trim()) return saved;
+    } catch { /* ignore */ }
+    return null;
+  }
+
+  function defaultCity() {
+    const saved = readGeoCity();
+    return saved ? saved.city.trim() : "Araraquara";
+  }
+
+  function rememberDetectedCity(city, coords) {
+    const name = String(city || "").trim();
+    if (!name) return;
+    const prev = readGeoCity() || {};
+    const payload = { city: name, at: new Date().toISOString() };
+    if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon)) {
+      payload.lat = coords.lat;
+      payload.lon = coords.lon;
+    } else {
+      if (Number.isFinite(prev.lat)) payload.lat = prev.lat;
+      if (Number.isFinite(prev.lon)) payload.lon = prev.lon;
+    }
+    safeStorageSet(GEO_CITY_KEY, JSON.stringify(payload));
+  }
+
+  function geoDistanceKm(a, b) {
+    const toRad = (value) => (value * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLon = toRad(b.lon - a.lon);
+    const lat1 = toRad(a.lat);
+    const lat2 = toRad(b.lat);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
+
+  function geoFetchJson(url, timeoutMs = 6500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    return fetch(url, { signal: controller.signal, headers: { Accept: "application/json" } })
+      .then((res) => {
+        if (!res.ok) throw new Error(`geo ${res.status}`);
+        return res.json();
+      })
+      .finally(() => clearTimeout(timer));
+  }
+
+  async function reverseGeocodeCity(lat, lon) {
+    // 1) BigDataCloud: gratuito, sem chave e com CORS liberado.
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=pt`;
+      const data = await geoFetchJson(url);
+      const city = String((data && (data.city || data.locality || data.principalSubdivision)) || "").trim();
+      if (city) return city;
+    } catch { /* tenta a alternativa */ }
+    // 2) OpenStreetMap Nominatim como alternativa.
+    try {
+      const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&zoom=10&addressdetails=1&accept-language=pt-BR`;
+      const data = await geoFetchJson(url);
+      const address = (data && data.address) || {};
+      const city = String(address.city || address.town || address.village || address.municipality || "").trim();
+      if (city) return city;
+    } catch { /* offline ou bloqueado */ }
+    return "";
+  }
+
+  function getPositionSafe(timeoutMs = 8000, maximumAge = 300000) {
+    return new Promise((resolve) => {
+      if (!navigator.geolocation) { resolve(null); return; }
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      };
+      const timer = setTimeout(() => finish(null), timeoutMs + 1500);
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => finish({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
+          () => finish(null),
+          { enableHighAccuracy: false, timeout: timeoutMs, maximumAge }
+        );
+      } catch { finish(null); }
+    });
+  }
+
+  let geoCityPromise = null;
+  let geoCityFetchedAt = 0;
+  let geoCityLastResult = "";
+
+  async function detectCurrentCity() {
+    if (!navigator.onLine) {
+      const saved = readGeoCity();
+      return saved ? saved.city : "";
+    }
+    if (geoCityPromise) return geoCityPromise;
+    if (geoCityLastResult && Date.now() - geoCityFetchedAt < 45000) return geoCityLastResult;
+    geoCityPromise = (async () => {
+      try {
+        if (navigator.permissions && navigator.permissions.query) {
+          try {
+            const status = await navigator.permissions.query({ name: "geolocation" });
+            if (status && status.state === "denied") return "";
+          } catch { /* alguns navegadores não permitem consultar */ }
+        }
+        const pos = await getPositionSafe();
+        if (!pos) return "";
+        const saved = readGeoCity();
+        if (saved && saved.city && Number.isFinite(saved.lat) && Number.isFinite(saved.lon)) {
+          if (geoDistanceKm({ lat: saved.lat, lon: saved.lon }, pos) < 8) {
+            rememberDetectedCity(saved.city, pos);
+            geoCityLastResult = saved.city;
+            geoCityFetchedAt = Date.now();
+            return saved.city;
+          }
+        }
+        const city = await reverseGeocodeCity(pos.lat, pos.lon);
+        if (city) {
+          rememberDetectedCity(city, pos);
+          geoCityLastResult = city;
+          geoCityFetchedAt = Date.now();
+          return city;
+        }
+        return saved && saved.city ? saved.city : "";
+      } catch {
+        return "";
+      } finally {
+        geoCityPromise = null;
+      }
+    })();
+    return geoCityPromise;
+  }
+
+  function setGeoCityStatus(kind, message, tone = "") {
+    const id = kind === "laudo" ? "cityGeoStatus" : kind === "recibo" ? "reciboCityGeoStatus" : "orcamentoCityGeoStatus";
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = message || "";
+    el.hidden = !message;
+    if (tone) el.dataset.state = tone; else delete el.dataset.state;
+  }
+
+  function applyDetectedCity(kind, city) {
+    const name = String(city || "").trim();
+    if (!name) return false;
+    if (kind === "laudo") {
+      if (currentLaudoId || cityManual.laudo) return false;
+      state.city = name;
+      const input = $("#city");
+      if (input && document.activeElement !== input) input.value = name;
+      draftDirty = true;
+      renderPaper();
+      renderReview();
+      scheduleSave();
+    } else if (kind === "recibo") {
+      if (currentReciboId || cityManual.recibo) return false;
+      receipt.city = name;
+      const input = $("#reciboCity");
+      if (input && document.activeElement !== input) input.value = name;
+      renderReceipt();
+    } else if (kind === "orcamento") {
+      if (currentBudgetId || cityManual.orcamento) return false;
+      budget.city = name;
+      const input = $("#orcamentoCity");
+      if (input && document.activeElement !== input) input.value = name;
+      renderBudgetPreview();
+    } else {
+      return false;
+    }
+    setGeoCityStatus(kind, `Cidade detectada: ${name}`, "success");
+    return true;
+  }
+
+  async function refreshCityFromGeo(kind) {
+    if (cityManual[kind]) return;
+    if (kind === "laudo" && currentLaudoId) return;
+    if (kind === "recibo" && currentReciboId) return;
+    if (kind === "orcamento" && currentBudgetId) return;
+    const token = ++geoCityApplyToken[kind];
+    const saved = readGeoCity();
+    if (saved && saved.city) {
+      const current = kind === "laudo" ? state.city : kind === "recibo" ? receipt.city : budget.city;
+      if (current !== saved.city) applyDetectedCity(kind, saved.city);
+      setGeoCityStatus(kind, `Cidade: ${saved.city} · verificando localização...`, "loading");
+    } else {
+      setGeoCityStatus(kind, "Detectando cidade atual pela localização...", "loading");
+    }
+    const city = await detectCurrentCity();
+    if (token !== geoCityApplyToken[kind]) return;
+    if (city) {
+      if (!applyDetectedCity(kind, city)) {
+        // O usuário editou manualmente ou abriu outro documento.
+      }
+    } else if (!cityManual[kind]) {
+      setGeoCityStatus(kind, "", "");
+    }
+  }
+
   function readCounter() {
     const saved = parseInt(safeStorageGet(COUNTER_KEY) || "2647", 10);
     return Number.isFinite(saved) ? saved : 2647;
@@ -399,7 +605,7 @@
 
   function saveDraft() {
     bumpCounterFromCurrent();
-    const payload = { ...state, __id: currentLaudoId, __step: draftStep };
+    const payload = { ...state, __id: currentLaudoId, __step: draftStep, __cityManual: !!cityManual.laudo };
     safeStorageSet(DRAFT_KEY, JSON.stringify(payload));
   }
   function scheduleSave() {
@@ -2850,6 +3056,7 @@
     budget.date = todayISO();
     if (client) applyClientToBudget(client);
     currentBudgetId = null;
+    cityManual.orcamento = false;
     if (body.classList.contains("preview-open")) closePreview();
     bindBudgetForm();
     renderBudgetPreview();
@@ -2870,6 +3077,7 @@
     if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
     budget.items = budget.items.map((item) => ({ ...emptyBudgetItem(), ...item }));
     currentBudgetId = id;
+    cityManual.orcamento = true;
     if (body.classList.contains("preview-open")) closePreview();
     bindBudgetForm();
     renderBudgetPreview();
@@ -3018,6 +3226,13 @@
         applyBudgetFit();
       });
     }
+    if (view === "novo" && !currentLaudoId && !cityManual.laudo) {
+      refreshCityFromGeo("laudo");
+    } else if (view === "recibo" && !currentReciboId && !cityManual.recibo) {
+      refreshCityFromGeo("recibo");
+    } else if (view === "orcamento" && !currentBudgetId && !cityManual.orcamento) {
+      refreshCityFromGeo("orcamento");
+    }
   }
 
   /* ---------------- wizard ---------------- */
@@ -3089,6 +3304,7 @@
     currentLaudoId = null;
     draftDirty = false;
     draftStep = 0;
+    cityManual.laudo = false;
     if (body.classList.contains("preview-open")) closePreview();
     renderAll();
     setStep(0);
@@ -3164,6 +3380,7 @@
       currentLaudoId = id;
       draftDirty = false;
       draftStep = 4;
+      cityManual.laudo = true;
       renderAll();
       saveDraft();
       schedulePhotoSave();
@@ -3204,6 +3421,7 @@
     receipt.date = todayISO();
     currentReciboId = null;
     payerCollapsed = false;
+    cityManual.recibo = false;
     if (body.classList.contains("preview-open")) closePreview();
     bindReceiptForm();
     renderReceipt();
@@ -3219,7 +3437,7 @@
     receipt = emptyReceipt();
     receipt.number = nextDocumentNumber();
     receipt.date = todayISO();
-    receipt.city = String(state.city || receipt.city || "Araraquara");
+    receipt.city = String(state.city || receipt.city || defaultCity());
     receipt.payerName = client.name || "";
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
@@ -3228,6 +3446,7 @@
       .filter(Boolean)
       .join(", ");
     currentReciboId = null;
+    cityManual.recibo = false;
     payerCollapsed = true;
     if (body.classList.contains("preview-open")) closePreview();
     bindReceiptForm();
@@ -3244,7 +3463,7 @@
     receipt = emptyReceipt();
     receipt.number = nextDocumentNumber();
     receipt.date = todayISO();
-    receipt.city = String(state.city || receipt.city || "Araraquara");
+    receipt.city = String(state.city || receipt.city || defaultCity());
     receipt.payerName = state.clientName || (client && client.name) || "";
     receipt.payerDoc = state.clientCnpj || (client && client.cnpj) || "";
     receipt.payerCep = state.clientCep || (client && client.cep) || "";
@@ -3255,6 +3474,7 @@
     receipt.serviceTitle = state.serviceTitle || "";
     receipt.serviceDescription = state.serviceDescription || "";
     currentReciboId = null;
+    cityManual.recibo = false;
     payerCollapsed = true;
     if (body.classList.contains("preview-open")) closePreview();
     bindReceiptForm();
@@ -3307,6 +3527,7 @@
     if (!receipt.number) receipt.number = rec.number || "";
     currentReciboId = id;
     payerCollapsed = false;
+    cityManual.recibo = true;
     bindReceiptForm();
     renderReceipt();
     navigate("recibo");
@@ -3389,6 +3610,7 @@
     currentLaudoId = null;
     draftDirty = false;
     draftStep = 0;
+    cityManual.laudo = false;
     if (body.classList.contains("preview-open")) closePreview();
     renderAll();
     setStep(0);
@@ -5591,6 +5813,10 @@
           cnpjStatus($("#cnpjStatus"), "");
         }
       } else {
+        if (key === "city") {
+          cityManual.laudo = true;
+          setGeoCityStatus("laudo", "");
+        }
         state[key] = el.value;
       }
       el.classList.remove("invalid");
@@ -6512,6 +6738,10 @@
           if (input.value !== formatted) input.value = formatted;
           receipt.payerDoc = formatted;
         } else {
+          if (key === "city") {
+            cityManual.recibo = true;
+            setGeoCityStatus("recibo", "");
+          }
           receipt[key] = input.value;
         }
         input.classList.remove("invalid");
@@ -6583,6 +6813,10 @@
             if (input.value !== formatted) input.value = formatted;
             budget.clientDoc = formatted;
           } else {
+            if (key === "city") {
+              cityManual.orcamento = true;
+              setGeoCityStatus("orcamento", "");
+            }
             budget[key] = input.value;
           }
           if (key === "notes") growTextarea(input);
@@ -7209,10 +7443,12 @@
   }
 
   async function cloudImportLocalData(api) {
-    for (const key of CLOUD_COLLECTIONS) {
-      await api.pushCollection(key, cloudSnapshot(key));
+    const keys = [...CLOUD_COLLECTIONS, "settings"];
+    if (typeof api.pushCollections === "function") {
+      await api.pushCollections(keys.map((key) => ({ key, payload: cloudSnapshot(key) })));
+    } else {
+      for (const key of keys) await api.pushCollection(key, cloudSnapshot(key));
     }
-    await api.pushCollection("settings", cloudSnapshot("settings"));
     cloudUploadLocalPhotos();
   }
 
@@ -7233,11 +7469,11 @@
   let teamDetailToken = 0;
 
   function emptyTeamData() {
-    return { laudos: [], recibos: [], orcamentos: [], clientes: [], agenda: [], financeiro: [] };
+    return { laudos: [], recibos: [], orcamentos: [], clientes: [], agenda: [], financeiro: [], settings: [] };
   }
 
   function teamHasAny() {
-    return Object.values(teamData).some((list) => Array.isArray(list) && list.length > 0);
+    return CLOUD_COLLECTIONS.some((key) => Array.isArray(teamData[key]) && teamData[key].length > 0);
   }
 
   function saveTeamCache(workspaceId) {
@@ -7260,6 +7496,7 @@
       CLOUD_COLLECTIONS.forEach((key) => {
         if (Array.isArray(saved.data[key])) data[key] = saved.data[key];
       });
+      if (Array.isArray(saved.data.settings)) data.settings = saved.data.settings;
       teamData = data;
       return true;
     } catch { return false; }
@@ -7282,9 +7519,19 @@
     const data = emptyTeamData();
     (rows || []).forEach((row) => {
       const key = row && row.key;
-      if (!CLOUD_COLLECTIONS.includes(key) || !Array.isArray(row.data)) return;
       const authorId = row.authorId || "";
       const authorName = row.authorName || "Dependente";
+      if (key === "settings") {
+        if (!row.data || typeof row.data !== "object" || Array.isArray(row.data)) return;
+        data.settings.push({
+          __authorId: authorId,
+          __authorName: authorName,
+          company: row.data.company && typeof row.data.company === "object" ? row.data.company : null,
+          updatedAt: row.updatedAt || ""
+        });
+        return;
+      }
+      if (!CLOUD_COLLECTIONS.includes(key) || !Array.isArray(row.data)) return;
       let items = row.data.filter((item) => item && item.id);
       if (key === "agenda") {
         items = items.filter((item) => item.date && item.time);
@@ -7315,7 +7562,7 @@
     if (!force && Date.now() - teamLastFetch < 15000) return Promise.resolve(false);
     teamRefreshing = (async () => {
       try {
-        const rows = await api.pullTeamCollections(CLOUD_COLLECTIONS);
+        const rows = await api.pullTeamCollections([...CLOUD_COLLECTIONS, "settings"]);
         if (rows === null || rows === undefined) return false;
         teamData = cloudApplyTeamRows(rows);
         teamLastFetch = Date.now();
@@ -7342,6 +7589,7 @@
     if (typeof renderClientes === "function") renderClientes();
     if (typeof renderAgenda === "function") renderAgenda();
     if (typeof renderFinance === "function") renderFinance();
+    renderTeamMemberDialog();
   }
 
   async function cloudSignedIn(profile) {
@@ -7350,16 +7598,37 @@
     cloudApplying = true;
     let imported = false;
     let changed = false;
+    let teamPromise = Promise.resolve(false);
     try {
       const workspaceChanged = cloudResetForOwner(profile);
       if (workspaceChanged) changed = true;
 
       if (navigator.onLine) {
-        const remote = {};
-        for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
-          try { remote[key] = await api.pullCollection(key); } catch (err) { remote[key] = null; }
+        // A equipe é buscada em paralelo com os dados do próprio usuário.
+        teamPromise = cloudRefreshTeamData(true);
+        const allKeys = [...CLOUD_COLLECTIONS, "settings"];
+        let remote = null;
+        try {
+          if (typeof api.pullCollections === "function") remote = await api.pullCollections(allKeys);
+        } catch (err) {
+          remote = null;
         }
-        const remoteHasAny = Object.keys(remote).some((key) => remote[key]);
+        if (!remote) {
+          remote = {};
+          await Promise.all(allKeys.map(async (key) => {
+            try { remote[key] = await api.pullCollection(key); } catch (err) { remote[key] = null; }
+          }));
+        }
+        const remoteHasAny = allKeys.some((key) => remote[key]);
+        const pushBatch = [];
+        const flushPushBatch = async () => {
+          if (!pushBatch.length) return;
+          if (typeof api.pushCollections === "function") {
+            await api.pushCollections(pushBatch.splice(0));
+          } else {
+            for (const entry of pushBatch.splice(0)) await api.pushCollection(entry.key, entry.payload);
+          }
+        };
 
         if (!remoteHasAny) {
           if (cloudLocalCount() > 0) {
@@ -7371,7 +7640,7 @@
           const pending = new Set(Array.isArray(meta.__pending) ? meta.__pending : []);
           for (const key of CLOUD_COLLECTIONS) {
             if (pending.has(key)) {
-              await api.pushCollection(key, cloudSnapshot(key));
+              pushBatch.push({ key, payload: cloudSnapshot(key) });
               continue;
             }
             const row = remote[key];
@@ -7382,21 +7651,22 @@
             changed = true;
           }
           if (pending.has("settings")) {
-            await api.pushCollection("settings", cloudSnapshot("settings"));
+            pushBatch.push({ key: "settings", payload: cloudSnapshot("settings") });
           } else if (remote.settings && meta.settings !== remote.settings.updatedAt) {
             await cloudApplySettings(remote.settings.data);
             cloudSetMeta("settings", remote.settings.updatedAt);
             changed = true;
           }
 
-          for (const key of [...CLOUD_COLLECTIONS, "settings"]) {
+          for (const key of allKeys) {
             if (remote[key]) continue;
             const snapshot = cloudSnapshot(key);
             const hasData = key === "settings"
               ? (Boolean(signatureData) || JSON.stringify(company) !== JSON.stringify(DEFAULT_COMPANY))
               : Array.isArray(snapshot) && snapshot.length > 0;
-            if (hasData) await api.pushCollection(key, snapshot);
+            if (hasData) pushBatch.push({ key, payload: snapshot });
           }
+          await flushPushBatch();
           cloudUploadLocalPhotos();
         }
       }
@@ -7406,7 +7676,7 @@
       cloudApplying = false;
     }
     if (changed) cloudPersistAllLocal();
-    if (navigator.onLine) await cloudRefreshTeamData(true);
+    if (navigator.onLine) await teamPromise;
     else if (loadTeamCache(profile.id)) renderTeamViews();
     if (changed) refreshUiAfterCloud();
     if (imported) {
@@ -7767,13 +8037,20 @@
   function renderHomeTeam() {
     const box = $("#homeTeam");
     if (!box) return;
-    if (!teamHasAny()) {
-      box.hidden = true;
-      box.innerHTML = "";
-      return;
-    }
     const monthKey = financeCurrentMonthKey();
     const authors = new Map();
+    const api = cloudApi();
+    const me = api && api.profile ? api.profile.id : "";
+    const members = api && Array.isArray(api.members) ? api.members : [];
+    members.forEach((member) => {
+      if (!member || !member.id || member.id === me || member.role === "owner") return;
+      authors.set(member.id, {
+        id: member.id,
+        name: member.name || member.email || "Dependente",
+        counts: { laudos: 0, recibos: 0, orcamentos: 0, clientes: 0, agenda: 0 },
+        ready: []
+      });
+    });
     CLOUD_COLLECTIONS.forEach((key) => {
       teamData[key].forEach((item) => {
         const id = item.__authorId || "?";
@@ -7794,6 +8071,11 @@
         }
       });
     });
+    if (!authors.size) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
     const rows = [...authors.values()]
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
       .map((author) => {
@@ -7806,20 +8088,21 @@
         if (author.counts.agenda) bits.push(teamCountText(author.counts.agenda, "compromisso", "compromissos"));
         if (author.ready.length) bits.push(`Mês: entradas ${formatBRL(totals.income) || "R$ 0,00"} · gastos ${formatBRL(totals.expense) || "R$ 0,00"}`);
         return `
-          <div class="team-home-member">
+          <button type="button" class="team-home-member" data-team-member-open="${esc(author.id)}" aria-label="Abrir o sistema de ${esc(author.name)}">
             <span class="team-group-avatar">${esc(teamInitial(author.name))}</span>
-            <div class="team-home-member-id">
+            <span class="team-home-member-id">
               <strong>${esc(author.name)}</strong>
               <span>${esc(bits.length ? bits.join(" · ") : "Sem movimentos ainda")}</span>
-            </div>
-          </div>`;
+            </span>
+            <span class="team-home-member-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>`;
       }).join("");
     box.innerHTML = `
       <header class="block-head">
         <span class="block-icon tone-ink"><svg class="icon"><use href="#i-users"/></svg></span>
         <div class="block-title">
           <h2>Equipe</h2>
-          <p>Cada dependente tem a própria conta; o que criam aparece aqui separado</p>
+          <p>Toque em um dependente para abrir o sistema dele com os próprios dados</p>
         </div>
         <button type="button" class="btn-icon" data-team-refresh aria-label="Atualizar dados da equipe" title="Atualizar equipe"><svg class="icon"><use href="#i-refresh"/></svg></button>
       </header>
@@ -7836,7 +8119,7 @@
   function closeTeamItem() {
     const dialog = $("#teamItemDialog");
     if (dialog && dialog.open) dialog.close();
-    body.classList.remove("modal-open");
+    setBodyModalOpenState();
     teamDetailToken++;
   }
 
@@ -7944,6 +8227,240 @@
     }
   }
 
+  /* ---------------- equipe: sistema completo do dependente (popup) ---------------- */
+
+  const TEAM_MEMBER_TABS = [
+    { key: "home", label: "Início", icon: "i-home" },
+    { key: "laudos", label: "Laudos", icon: "i-file" },
+    { key: "recibos", label: "Recibos", icon: "i-receipt" },
+    { key: "orcamentos", label: "Orçamentos", icon: "i-tag" },
+    { key: "agenda", label: "Agenda", icon: "i-calendar" },
+    { key: "clientes", label: "Clientes", icon: "i-users" },
+    { key: "financeiro", label: "Financeiro", icon: "i-wallet" }
+  ];
+  let teamMemberOpenId = "";
+  let teamMemberOpenName = "";
+  let teamMemberTab = "home";
+
+  function teamSettingsFor(authorId) {
+    const entry = (teamData.settings || []).find((item) => item && item.__authorId === authorId);
+    if (!entry || !entry.company) return { ...DEFAULT_COMPANY };
+    return { ...DEFAULT_COMPANY, ...entry.company };
+  }
+
+  function teamMemberItems(authorId) {
+    const pick = (key) => (teamData[key] || []).filter((item) => item && item.__authorId === authorId);
+    return {
+      laudos: pick("laudos"),
+      recibos: pick("recibos"),
+      orcamentos: pick("orcamentos"),
+      clientes: pick("clientes"),
+      agenda: pick("agenda"),
+      financeiro: pick("financeiro")
+    };
+  }
+
+  function teamMemberEmptyHTML(icon, title, text) {
+    return `
+      <div class="team-member-empty">
+        <span class="team-panel-icon"><svg class="icon"><use href="#${icon}"/></svg></span>
+        <strong>${esc(title)}</strong>
+        <p>${esc(text)}</p>
+      </div>`;
+  }
+
+  function teamMemberSortAgenda(items) {
+    return items.slice().sort((a, b) => {
+      const aPast = agendaIsPast(a);
+      const bPast = agendaIsPast(b);
+      if (aPast !== bPast) return aPast ? 1 : -1;
+      const diff = (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0);
+      return aPast ? -diff : diff;
+    });
+  }
+
+  function teamMemberFinanceSummaryHTML(items, monthKey) {
+    const monthEntries = items.filter((item) => financeMonthKey(item.date) === monthKey);
+    const totals = financeTotals(monthEntries);
+    const money = (value) => esc(formatBRL(value) || "R$ 0,00");
+    return `
+      <div class="team-finance-summary team-member-finance-summary">
+        <div class="team-finance-summary-head">
+          <strong>Financeiro de ${esc(financeMonthLabel(monthKey))}</strong>
+          <span>${monthEntries.length} lançamento${monthEntries.length === 1 ? "" : "s"} no mês</span>
+        </div>
+        <div class="team-finance-summary-grid">
+          <div class="team-finance-kpi is-income">
+            <span>Entradas</span>
+            <strong>${money(totals.income)}</strong>
+          </div>
+          <div class="team-finance-kpi is-expense">
+            <span>Gastos</span>
+            <strong>${money(totals.expense)}</strong>
+          </div>
+          <div class="team-finance-kpi ${totals.net < 0 ? "is-expense" : "is-total"}">
+            <span>${totals.net < 0 ? "Prejuízo" : "Lucro"} do mês</span>
+            <strong>${money(totals.net)}</strong>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function teamMemberHomeHTML(items) {
+    const monthKey = financeCurrentMonthKey();
+    const company = teamSettingsFor(teamMemberOpenId);
+    const plural = (count, one, many) => (count === 1 ? one : many);
+    const stats = [
+      { key: "laudos", label: plural(items.laudos.length, "laudo", "laudos"), count: items.laudos.length, icon: "i-file", tone: "tone-blue" },
+      { key: "recibos", label: plural(items.recibos.length, "recibo", "recibos"), count: items.recibos.length, icon: "i-receipt", tone: "tone-teal" },
+      { key: "orcamentos", label: plural(items.orcamentos.length, "orçamento", "orçamentos"), count: items.orcamentos.length, icon: "i-tag", tone: "tone-violet" },
+      { key: "clientes", label: plural(items.clientes.length, "cliente", "clientes"), count: items.clientes.length, icon: "i-users", tone: "tone-sky" },
+      { key: "agenda", label: items.agenda.length === 1 ? "compromisso" : "agenda", count: items.agenda.length, icon: "i-calendar", tone: "tone-ink" }
+    ];
+    const statsHtml = stats.map((stat) => `
+      <button type="button" class="stat-card team-member-stat" data-team-tab="${stat.key}" aria-label="Abrir ${stat.label}">
+        <span class="stat-icon ${stat.tone}"><svg class="icon"><use href="#${stat.icon}"/></svg></span>
+        <span class="stat-text"><strong>${stat.count}</strong><span>${stat.label}</span></span>
+      </button>`).join("");
+    const upcoming = teamMemberSortAgenda(items.agenda).slice(0, 3);
+    const agendaHtml = upcoming.length
+      ? `<div class="record-list team-member-agenda">${upcoming.map(teamAgendaCardHTML).join("")}</div>`
+      : teamMemberEmptyHTML("i-calendar", "Nenhum compromisso", "A agenda deste dependente está vazia.");
+    return `
+      <div class="team-member-company">
+        <span class="team-panel-icon"><svg class="icon"><use href="#i-building"/></svg></span>
+        <div>
+          <strong>${esc(company.name || "Empresa")}</strong>
+          <span>${esc([company.cnpj, company.city, company.phone].filter(Boolean).join(" · "))}</span>
+        </div>
+      </div>
+      ${teamMemberFinanceSummaryHTML(items.financeiro, monthKey)}
+      <div class="stat-row team-member-stats">${statsHtml}</div>
+      <section class="block-card team-member-agenda-block">
+        <header class="block-head">
+          <span class="block-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
+          <div class="block-title">
+            <h2>Agenda</h2>
+            <p>Próximos compromissos</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-team-tab="agenda">Ver todos</button>
+        </header>
+        ${agendaHtml}
+      </section>`;
+  }
+
+  function teamMemberTabHTML(items) {
+    const monthKey = financeCurrentMonthKey();
+    if (teamMemberTab === "home") return teamMemberHomeHTML(items);
+    if (teamMemberTab === "laudos") {
+      if (!items.laudos.length) return teamMemberEmptyHTML("i-file", "Nenhum laudo ainda", "Os laudos criados por este dependente aparecem aqui.");
+      return `<div class="record-grid team-grid team-member-grid">${items.laudos.map(teamLaudoCardHTML).join("")}</div>`;
+    }
+    if (teamMemberTab === "recibos") {
+      if (!items.recibos.length) return teamMemberEmptyHTML("i-receipt", "Nenhum recibo ainda", "Os recibos criados por este dependente aparecem aqui.");
+      return `<div class="record-grid team-grid team-member-grid">${items.recibos.map(teamReciboCardHTML).join("")}</div>`;
+    }
+    if (teamMemberTab === "orcamentos") {
+      if (!items.orcamentos.length) return teamMemberEmptyHTML("i-tag", "Nenhum orçamento ainda", "Os orçamentos criados por este dependente aparecem aqui.");
+      return `<div class="record-grid team-grid team-member-grid">${items.orcamentos.map(teamBudgetCardHTML).join("")}</div>`;
+    }
+    if (teamMemberTab === "clientes") {
+      if (!items.clientes.length) return teamMemberEmptyHTML("i-users", "Nenhum cliente salvo", "Os clientes salvos por este dependente aparecem aqui.");
+      return `<div class="record-grid team-grid team-member-grid">${items.clientes.map(teamClienteCardHTML).join("")}</div>`;
+    }
+    if (teamMemberTab === "agenda") {
+      const ordered = teamMemberSortAgenda(items.agenda);
+      if (!ordered.length) return teamMemberEmptyHTML("i-calendar", "Nenhum compromisso", "A agenda deste dependente está vazia.");
+      return `<div class="record-list team-member-agenda">${ordered.map(teamAgendaCardHTML).join("")}</div>`;
+    }
+    if (teamMemberTab === "financeiro") {
+      const ordered = items.financeiro
+        .slice()
+        .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+      const summary = teamMemberFinanceSummaryHTML(ordered, monthKey);
+      const monthEntries = ordered.filter((item) => financeMonthKey(item.date) === monthKey);
+      const listHtml = monthEntries.length
+        ? `<div class="finance-list team-finance-list">${monthEntries.map(teamFinanceItemHTML).join("")}</div>`
+        : teamMemberEmptyHTML("i-wallet", "Nenhum lançamento neste mês", "Os lançamentos financeiros deste dependente aparecem aqui.");
+      return `${summary}${listHtml}`;
+    }
+    return "";
+  }
+
+  function teamMemberTabCount(items, key) {
+    if (key === "home") return 0;
+    if (key === "financeiro") return items.financeiro.length;
+    return (items[key] || []).length;
+  }
+
+  function renderTeamMemberDialog() {
+    if (!teamMemberOpenId) return;
+    const dialog = $("#teamMemberDialog");
+    if (!dialog) return;
+    const authorId = teamMemberOpenId;
+    const items = teamMemberItems(authorId);
+    const api = cloudApi();
+    const member = api && Array.isArray(api.members) ? api.members.find((m) => m.id === authorId) : null;
+    const name = (member && (member.name || member.email)) || teamMemberOpenName || "Dependente";
+    teamMemberOpenName = name;
+    if (!TEAM_MEMBER_TABS.some((tab) => tab.key === teamMemberTab)) teamMemberTab = "home";
+    const avatar = $("#teamMemberAvatar");
+    if (avatar) avatar.textContent = teamInitial(name);
+    setText("teamMemberName", name);
+    const company = teamSettingsFor(authorId);
+    setText("teamMemberSubtitle", `Sistema de ${name} · somente leitura${company.name ? ` · ${company.name}` : ""}`);
+    const nav = $("#teamMemberNav");
+    if (nav) {
+      nav.innerHTML = TEAM_MEMBER_TABS.map((tab) => {
+        const count = teamMemberTabCount(items, tab.key);
+        const badge = count > 0 && tab.key !== "home" ? `<span class="team-member-tab-count">${count}</span>` : "";
+        return `<button type="button" class="${tab.key === teamMemberTab ? "is-active" : ""}" data-team-tab="${tab.key}" aria-pressed="${tab.key === teamMemberTab ? "true" : "false"}"><svg class="icon"><use href="#${tab.icon}"/></svg><span>${esc(tab.label)}</span>${badge}</button>`;
+      }).join("");
+    }
+    const content = $("#teamMemberBody");
+    if (content) {
+      content.innerHTML = teamMemberTabHTML(items);
+      content.scrollTop = 0;
+    }
+  }
+
+  function openTeamMember(authorId) {
+    if (!authorId) return;
+    const api = cloudApi();
+    const member = api && Array.isArray(api.members) ? api.members.find((m) => m.id === authorId) : null;
+    let name = member ? (member.name || member.email || "") : "";
+    if (!name) {
+      for (const key of CLOUD_COLLECTIONS) {
+        const found = (teamData[key] || []).find((item) => item && item.__authorId === authorId);
+        if (found && found.__authorName) { name = found.__authorName; break; }
+      }
+    }
+    if (!name) {
+      showToast("Dependente não encontrado. Atualize a equipe.", "error");
+      return;
+    }
+    teamMemberOpenId = authorId;
+    teamMemberOpenName = name;
+    teamMemberTab = "home";
+    renderTeamMemberDialog();
+    const dialog = $("#teamMemberDialog");
+    openDialog(dialog);
+    setBodyModalOpenState();
+  }
+
+  function closeTeamMember() {
+    const dialog = $("#teamMemberDialog");
+    if (dialog && dialog.open) dialog.close();
+    teamMemberOpenId = "";
+    teamMemberTab = "home";
+    setBodyModalOpenState();
+    teamDetailToken++;
+  }
+
+  function setBodyModalOpenState() {
+    body.classList.toggle("modal-open", !!document.querySelector("dialog[open]") || !els.busyOverlay.hidden);
+  }
+
   let teamUiWired = false;
   function wireTeamUI() {
     if (teamUiWired) return;
@@ -7955,8 +8472,36 @@
       if (closeX) closeX.addEventListener("click", closeTeamItem);
       if (closeBtn) closeBtn.addEventListener("click", closeTeamItem);
       dialog.addEventListener("click", (e) => { if (e.target === dialog) closeTeamItem(); });
-      dialog.addEventListener("close", () => { body.classList.remove("modal-open"); teamDetailToken++; });
-      dialog.addEventListener("cancel", () => { body.classList.remove("modal-open"); teamDetailToken++; });
+      dialog.addEventListener("close", () => { setBodyModalOpenState(); teamDetailToken++; });
+      dialog.addEventListener("cancel", () => { setBodyModalOpenState(); teamDetailToken++; });
+    }
+    const memberDialog = $("#teamMemberDialog");
+    if (memberDialog) {
+      const closeX = $("#teamMemberCloseX");
+      const closeBtn = $("#teamMemberClose");
+      const refreshBtn = $("#teamMemberRefresh");
+      if (closeX) closeX.addEventListener("click", closeTeamMember);
+      if (closeBtn) closeBtn.addEventListener("click", closeTeamMember);
+      if (refreshBtn) refreshBtn.addEventListener("click", () => {
+        if (refreshBtn.disabled) return;
+        refreshBtn.disabled = true;
+        cloudRefreshTeamData(true).then((ok) => {
+          refreshBtn.disabled = false;
+          if (ok) { showToast("Equipe atualizada."); renderTeamMemberDialog(); }
+          else if (navigator.onLine) showToast("Não foi possível atualizar a equipe agora.", "error");
+        });
+      });
+      memberDialog.addEventListener("click", (e) => { if (e.target === memberDialog) closeTeamMember(); });
+      memberDialog.addEventListener("close", () => {
+        teamMemberOpenId = "";
+        teamMemberTab = "home";
+        setBodyModalOpenState();
+      });
+      memberDialog.addEventListener("cancel", () => {
+        teamMemberOpenId = "";
+        teamMemberTab = "home";
+        setBodyModalOpenState();
+      });
     }
     document.addEventListener("click", (e) => {
       const refresh = e.target.closest("[data-team-refresh]");
@@ -7969,6 +8514,19 @@
           if (ok) showToast("Equipe atualizada.");
           else if (navigator.onLine) showToast("Não foi possível atualizar a equipe agora.", "error");
         });
+        return;
+      }
+      const memberOpen = e.target.closest("[data-team-member-open]");
+      if (memberOpen) {
+        e.preventDefault();
+        openTeamMember(memberOpen.dataset.teamMemberOpen);
+        return;
+      }
+      const tabBtn = e.target.closest("#teamMemberDialog [data-team-tab]");
+      if (tabBtn) {
+        e.preventDefault();
+        teamMemberTab = tabBtn.dataset.teamTab || "home";
+        renderTeamMemberDialog();
         return;
       }
       const view = e.target.closest("[data-team-view]");
@@ -8044,9 +8602,10 @@
     } catch { saved = null; }
 
     if (saved && typeof saved === "object") {
-      const { __id: savedId, __step: savedStep, ...draft } = saved;
+      const { __id: savedId, __step: savedStep, __cityManual: savedCityManual, ...draft } = saved;
       state = { ...emptyState(), ...draft };
       currentLaudoId = savedId && laudos.some((l) => l.id === savedId) ? savedId : null;
+      cityManual.laudo = !!savedCityManual || !!currentLaudoId;
       draftStep = Number.isFinite(savedStep) ? Math.max(0, Math.min(4, savedStep)) : 0;
       photoLabels = Array.isArray(saved.photoLabels) && saved.photoLabels.length === 3
         ? saved.photoLabels.slice()

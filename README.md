@@ -34,6 +34,7 @@ O app abre em um **painel em blocos**, com laudos, recibos, orçamentos, agenda,
 - Garantia de 90 dias para o serviço executado, já impressa no laudo.
 - Três fotos: **Antes**, **Depois** e **Local do reparo** (aceita HEIC do celular).
 - **Assinatura desenhada com o dedo ou o mouse**, salva no aparelho e aplicada em todos os laudos e recibos.
+- **Cidade da assinatura pela localização atual**: ao abrir um laudo, recibo ou orçamento novo, o app usa a localização do aparelho para detectar a cidade (ex.: “Araraquara, 15/12/2026” vira “Matão, 15/12/2026” se você estiver em Matão). A última cidade detectada fica guardada para funcionar offline, e se você digitar a cidade manualmente o app respeita a sua edição.
 - Pré-visualização ao vivo de uma folha A4 idêntica ao laudo impresso.
 - PDF gerado no próprio navegador, sem servidor. No laudo, o PDF é baixado e o WhatsApp abre na conversa do cliente; no recibo, abre a **folha de compartilhamento do celular** (WhatsApp, e-mail etc.).
 - Ao concluir um laudo, o app oferece criar o **recibo do pagamento** com os mesmos dados.
@@ -136,6 +137,8 @@ O app pode funcionar **só no aparelho** (padrão) ou com **conta na nuvem**. Co
 - Cada conta tem os **próprios dados isolados**: laudos, recibos, orçamentos, clientes, agenda, financeiro e dados da empresa. Um **dependente nunca vê os dados do dono** (nem de quem está acima dele).
 - O dependente começa com a **conta zerada** ao entrar pela primeira vez. O que ele criar ou lançar aparece para o dono (e para quem estiver acima dele na hierarquia) em uma **seção separada “da equipe”**, com o nome de quem criou, somente para visualizar.
 - No **financeiro**, o dono continua vendo os próprios cartões (entradas, gastos e lucro do mês) e, abaixo, vê separadamente o resultado de cada dependente e a **soma de todos** (você + equipe) no mês.
+- Na home, o cartão **Equipe** lista os dependentes; ao tocar em um deles abre um **popup com o sistema completo daquele dependente** (Início, Laudos, Recibos, Orçamentos, Agenda, Clientes e Financeiro), somente para visualização, com os dados e os dados da empresa dele.
+- A sincronização usa consultas em lote e chamadas em paralelo para puxar e enviar os dados mais rápido.
 - No **primeiro login do dono**, os dados que já estavam no navegador são enviados para a conta automaticamente (uma cópia continua no aparelho).
 - Sem internet, o app abre com a última cópia local e sincroniza quando a conexão volta.
 
@@ -179,7 +182,7 @@ O dono pode **desativar** um acesso a qualquer momento; a pessoa é bloqueada no
 
 ### Sair da conta
 
-Em **Conta e equipe → Sair da conta**, o app sincroniza tudo, apaga a cópia local e volta para a tela de login. É assim que se troca o aparelho de dono com segurança.
+Em **Conta e equipe → Sair da conta**, o app sincroniza tudo e volta para a tela de login. A cópia local fica marcada para o usuário que saiu e é limpa automaticamente antes de carregar os dados de outra conta que entre no mesmo aparelho — assim um dependente nunca herda dados do dono (e vice-versa).
 
 ---
 
