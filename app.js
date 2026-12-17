@@ -24,8 +24,13 @@
   const GEO_CITY_KEY = "glaudos.geo.city.v1";
   const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
+  const OLD_COMPANY_NAME_RE = /^g\s+servi[cç]os?\s+e\s+ca[cç]a\s+vazamentos$/i;
+  function normalizeCompanyName(name) {
+    return OLD_COMPANY_NAME_RE.test(String(name || "").trim()) ? "GOTA CAÇA VAZAMENTOS" : name;
+  }
+
   const DEFAULT_COMPANY = {
-    name: "G SERVIÇO E CAÇA VAZAMENTOS",
+    name: "GOTA CAÇA VAZAMENTOS",
     legal: "G SERVICOS E CACA VAZAMENTOS LTDA",
     cnpj: "29.911.934/0001-67",
     cep: "14802-424",
@@ -738,6 +743,7 @@
       const saved = JSON.parse(safeStorageGet(COMPANY_KEY) || "null");
       if (saved && typeof saved === "object") company = { ...DEFAULT_COMPANY, ...saved };
       else company = { ...DEFAULT_COMPANY };
+      company.name = normalizeCompanyName(company.name);
     } catch { company = { ...DEFAULT_COMPANY }; }
   }
 
@@ -3849,7 +3855,7 @@
     const service = String(item.service || "").trim();
     const text = [
       `Olá, ${String(item.name || "").trim() || "tudo bem"}!`,
-      `Aqui é da G Serviço e Caça Vazamentos.`,
+      `Aqui é da Gota Caça Vazamentos.`,
       `Confirmando seu atendimento ${when}${service ? ` — ${service}` : ""}.`,
       `Qualquer dúvida, é só responder esta mensagem.`
     ].join(" ");
@@ -6009,7 +6015,7 @@
       pdf.setProperties({
         title,
         subject,
-        author: "G Serviço e Caça Vazamentos",
+        author: "Gota Caça Vazamentos",
         creator: "G Laudos",
         keywords
       });
@@ -6233,7 +6239,7 @@
         fit: applyReceiptFit
       });
 
-      const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — G Serviço e Caça Vazamentos`;
+      const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — Gota Caça Vazamentos`;
       const result = await sharePdf(pdf, filename, message);
 
       if (overflowing) {
@@ -6280,7 +6286,7 @@
         fit: applyBudgetFit
       });
 
-      const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — G Serviço e Caça Vazamentos`;
+      const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — Gota Caça Vazamentos`;
       const result = await sharePdf(pdf, filename, message);
 
       if (overflowing) {
@@ -7370,6 +7376,7 @@
     if (!value || typeof value !== "object") return;
     if (value.company && typeof value.company === "object") {
       company = { ...DEFAULT_COMPANY, ...value.company };
+      company.name = normalizeCompanyName(company.name);
       try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
       applyCompany();
     }
@@ -8245,7 +8252,9 @@
   function teamSettingsFor(authorId) {
     const entry = (teamData.settings || []).find((item) => item && item.__authorId === authorId);
     if (!entry || !entry.company) return { ...DEFAULT_COMPANY };
-    return { ...DEFAULT_COMPANY, ...entry.company };
+    const merged = { ...DEFAULT_COMPANY, ...entry.company };
+    merged.name = normalizeCompanyName(merged.name);
+    return merged;
   }
 
   function teamMemberItems(authorId) {

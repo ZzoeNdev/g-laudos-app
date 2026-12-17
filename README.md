@@ -1,6 +1,6 @@
-# G Laudos - G Serviço e Caça Vazamentos
+# G Laudos - Gota Caça Vazamentos
 
-Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **G Serviço e Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
+Aplicativo web instalável (PWA) para criar, guardar e gerar o laudo técnico da **Gota Caça Vazamentos** direto do celular, com download em PDF no mesmo padrão do laudo original.
 
 O app abre em um **painel em blocos**, com laudos, recibos, orçamentos, agenda, clientes e a assinatura do técnico. Cada laudo é montado em 5 etapas: cliente, serviço, pagamento, fotos e revisão. Os recibos e os orçamentos são emitidos em um formulário único, no mesmo padrão A4. A agenda guarda compromissos, lembra os horários e abre o Waze direto no endereço. O módulo **Lançamentos** controla gastos e recebimentos do mês e mostra o lucro do dia e do mês.
 
