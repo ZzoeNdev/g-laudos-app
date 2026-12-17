@@ -83,7 +83,8 @@
   const PDF_W = 595.5;
   const PDF_H = 842.25;
 
-  const STEP_LABELS = ["Cliente", "Serviço", "Pagamento", "Fotos", "Revisar"];
+  const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Pagamento", "Fotos", "Revisar"];
+  const LAST_STEP = STEP_LABELS.length - 1;
   const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -150,8 +151,9 @@
     propertyId: "",
     clientEmail: "",
     clientPhone: "",
-    services: [{ title: "Caça vazamentos e serviço hidráulico", description: "" }],
+    services: [{ title: "Caça vazamentos e serviço hidráulico" }],
     serviceTitle: "Caça vazamentos e serviço hidráulico",
+    report: "",
     serviceDescription: "",
     paymentModes: ["Cartão de crédito ou pix."],
     paymentMode: "Cartão de crédito ou pix.",
@@ -162,10 +164,14 @@
   function syncLaudoDerivedState(target) {
     const services = Array.isArray(target.services) && target.services.length
       ? target.services
-      : [{ title: target.serviceTitle || "", description: target.serviceDescription || "" }];
-    target.services = services;
-    target.serviceTitle = services.map((item) => String((item && item.title) || "").trim()).filter(Boolean).join(" · ");
-    target.serviceDescription = services.map((item) => String((item && item.description) || "").trim()).filter(Boolean).join("\n\n");
+      : [{ title: target.serviceTitle || "" }];
+    // Serviços guardam só o título; o relatório é um campo próprio do laudo.
+    target.services = services.map((item) => ({ title: String((item && item.title) || "") }));
+    target.serviceTitle = target.services.map((item) => item.title.trim()).filter(Boolean).join(" · ");
+    const report = typeof target.report === "string" ? target.report : "";
+    target.report = report;
+    // Compatibilidade: recibos e telas antigas ainda leem serviceDescription.
+    target.serviceDescription = report;
     const modes = Array.isArray(target.paymentModes)
       ? target.paymentModes
       : (String(target.paymentMode || "").trim() ? [String(target.paymentMode).trim()] : []);
@@ -176,16 +182,20 @@
   }
 
   function normalizeLaudoState(src) {
-    const base = { ...emptyState(), ...(src || {}) };
-    if (Array.isArray(base.services) && base.services.length) {
-      base.services = base.services.map((item) => ({
-        title: String((item && item.title) || ""),
-        description: String((item && item.description) || "")
-      }));
-    } else {
-      base.services = [{ title: String(base.serviceTitle || ""), description: String(base.serviceDescription || "") }];
-    }
-    if (!base.services.length) base.services = [{ title: "", description: "" }];
+    const source = src || {};
+    const legacyServices = Array.isArray(source.services) && source.services.length
+      ? source.services
+      : [{ title: source.serviceTitle || "", description: source.serviceDescription || "" }];
+    // Laudos antigos guardavam o relatório dentro de cada serviço.
+    const legacyReport = legacyServices
+      .map((item) => String((item && item.description) || "").trim())
+      .filter(Boolean)
+      .join("\n\n");
+    const base = { ...emptyState(), ...source };
+    const hasOwnReport = typeof source.report === "string";
+    base.report = hasOwnReport ? source.report : (legacyReport || String(source.serviceDescription || ""));
+    base.services = legacyServices.map((item) => ({ title: String((item && item.title) || "") }));
+    if (!base.services.length) base.services = [{ title: "" }];
     if (!Array.isArray(base.paymentModes)) {
       const legacy = String(base.paymentMode || "").trim();
       base.paymentModes = legacy ? [legacy] : [];
@@ -726,7 +736,7 @@
   function saveDraft() {
     if (teamEditing) return;
     bumpCounterFromCurrent();
-    const payload = { ...state, __id: currentLaudoId, __step: draftStep, __cityManual: !!cityManual.laudo };
+    const payload = { ...state, __id: currentLaudoId, __step: draftStep, __stepV: 2, __cityManual: !!cityManual.laudo };
     safeStorageSet(DRAFT_KEY, JSON.stringify(payload));
   }
   function scheduleSave() {
@@ -1372,7 +1382,7 @@
     const list = $("#servicesList");
     if (!list) return;
     if (!Array.isArray(state.services) || !state.services.length) {
-      state.services = [{ title: state.serviceTitle || "", description: state.serviceDescription || "" }];
+      state.services = [{ title: state.serviceTitle || "" }];
     }
     const services = state.services;
     list.innerHTML = services.map((svc, index) => `
@@ -1385,12 +1395,7 @@
           <label for="serviceTitle${index}">Serviço <span class="req">*</span></label>
           <input id="serviceTitle${index}" data-service-title="${index}" type="text" list="serviceOptions" maxlength="70" placeholder="Ex.: Caça vazamentos e reparo hidráulico" value="${esc(svc.title || "")}" />
         </div>
-        <div class="field">
-          <label for="serviceDescription${index}">Relatório do serviço</label>
-          <textarea id="serviceDescription${index}" data-service-desc="${index}" rows="3" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado...">${esc(svc.description || "")}</textarea>
-        </div>
       </div>`).join("");
-    requestAnimationFrame(growAllTextareas);
   }
 
   function bindForm() {
@@ -1454,7 +1459,7 @@
     const a = state.additionalInfo || "";
     if (els.infoCounter) els.infoCounter.textContent = `${a.length}/240`;
     if (els.descCounter) {
-      const d = state.serviceDescription || "";
+      const d = state.report || "";
       els.descCounter.textContent = `${d.length}/280`;
     }
   }
@@ -1584,18 +1589,17 @@
     show($("#rowClientPhone"), !!phone);
     show($("#clientRight"), !!(email || phone));
 
-    // Services (titles) and Report (descriptions) stay in separate sections.
-    const services = (state.services || [])
-      .map((svc) => ({ title: String((svc && svc.title) || "").trim(), description: String((svc && svc.description) || "").trim() }))
-      .filter((svc) => svc.title || svc.description);
+    // Services (titles only) and Report are independent sections.
+    const titles = (state.services || [])
+      .map((svc) => String((svc && svc.title) || "").trim())
+      .filter(Boolean);
     const serviceListEl = $("#paperServiceList");
     if (serviceListEl) {
-      const titles = services.filter((svc) => svc.title);
       serviceListEl.innerHTML = titles.length
-        ? titles.map((svc) => `<div class="service-title">${esc(svc.title)}</div>`).join("")
+        ? titles.map((title) => `<div class="service-title">${esc(title)}</div>`).join("")
         : `<div class="service-title">—</div>`;
     }
-    const reportText = services.map((svc) => svc.description).filter(Boolean).join("\n\n");
+    const reportText = String(state.report || "").trim();
     setText("paperReport", reportText || "—");
     show($("#sectionReport"), !!reportText);
 
@@ -1718,8 +1722,8 @@
       ["Endereço", [address, location, state.clientCep ? `CEP ${state.clientCep}` : ""].filter(Boolean).join(" · ")],
       ["Imóvel / matrícula", (state.propertyId || "").trim()],
       ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
+      ["Relatório", (state.report || "").trim()],
       ["Serviços", (state.serviceTitle || "").trim()],
-      ["Relatório", (state.serviceDescription || "").trim()],
       ["Pagamento", paymentText()],
       ["Fotos", (() => { const n = photos.filter(Boolean).length; return n ? `${n} foto${n > 1 ? "s" : ""} anexada${n > 1 ? "s" : ""}` : "Nenhuma foto anexada"; })()],
       ["Observações", (state.additionalInfo || "").trim()]
@@ -2926,7 +2930,7 @@
       return false;
     }
     if (!String(state.laudoDate || "").trim()) {
-      setStep(4);
+      setStep(LAST_STEP);
       focusField("laudoDate");
       showToast("Defina a data do laudo.", "error");
       return false;
@@ -3686,7 +3690,7 @@
       (state.clientEmail || "").trim() ||
       (state.clientAddress || "").trim() ||
       (state.clientCep || "").trim() ||
-      (state.serviceDescription || "").trim() ||
+      (state.report || "").trim() ||
       (state.additionalInfo || "").trim() ||
       photos.some(Boolean)
     );
@@ -3773,7 +3777,7 @@
   /* ---------------- wizard ---------------- */
 
   function setStep(step) {
-    currentStep = Math.max(0, Math.min(4, step));
+    currentStep = Math.max(0, Math.min(LAST_STEP, step));
     draftStep = currentStep;
     $$("[data-step-panel]", els.form).forEach((panel) => {
       panel.hidden = Number(panel.dataset.stepPanel) !== currentStep;
@@ -3785,12 +3789,12 @@
       btn.setAttribute("aria-selected", index === currentStep ? "true" : "false");
     });
     if (els.wizardBack) els.wizardBack.disabled = currentStep === 0;
-    if (els.wizardSkip) els.wizardSkip.hidden = currentStep === 4;
-    if (els.wizardNext) els.wizardNext.hidden = currentStep === 4;
-    if (els.wizardSave) els.wizardSave.hidden = currentStep !== 4;
-    if (els.wizardDownload) els.wizardDownload.hidden = currentStep !== 4;
-    if (els.wizardStatus) els.wizardStatus.textContent = `Etapa ${currentStep + 1} de 5 · ${STEP_LABELS[currentStep]}`;
-    if (currentStep === 4) renderReview();
+    if (els.wizardSkip) els.wizardSkip.hidden = currentStep === LAST_STEP;
+    if (els.wizardNext) els.wizardNext.hidden = currentStep === LAST_STEP;
+    if (els.wizardSave) els.wizardSave.hidden = currentStep !== LAST_STEP;
+    if (els.wizardDownload) els.wizardDownload.hidden = currentStep !== LAST_STEP;
+    if (els.wizardStatus) els.wizardStatus.textContent = `Etapa ${currentStep + 1} de ${STEP_LABELS.length} · ${STEP_LABELS[currentStep]}`;
+    if (currentStep === LAST_STEP) renderReview();
     saveDraft();
     invalidatePreparedLaudo();
     requestAnimationFrame(() => {
@@ -3813,7 +3817,7 @@
   function validate() {
     const checks = [
       { key: "clientName", step: 0, msg: "Informe o nome do cliente." },
-      { key: "laudoDate", step: 4, msg: "Defina a data do laudo." }
+      { key: "laudoDate", step: LAST_STEP, msg: "Defina a data do laudo." }
     ];
     $$(".invalid", els.form).forEach((el) => el.classList.remove("invalid"));
 
@@ -3833,7 +3837,7 @@
       return false;
     }
     if (!String(state.laudoDate || "").trim()) {
-      setStep(4);
+      setStep(LAST_STEP);
       if (body.classList.contains("preview-open")) closePreview();
       focusField("laudoDate");
       showToast("Defina a data do laudo.", "error");
@@ -3886,7 +3890,7 @@
   async function openLaudo(id) {
     if (id === currentLaudoId) {
       navigate("novo");
-      setStep(4);
+      setStep(LAST_STEP);
       return;
     }
     if (draftNeedsConfirm()) {
@@ -3930,13 +3934,13 @@
       }
       currentLaudoId = id;
       draftDirty = false;
-      draftStep = 4;
+      draftStep = LAST_STEP;
       cityManual.laudo = true;
       renderAll();
       saveDraft();
       schedulePhotoSave();
       navigate("novo");
-      setStep(4);
+      setStep(LAST_STEP);
       showToast("Laudo aberto para revisão.");
     } finally {
       setBusy(false);
@@ -4030,7 +4034,7 @@
       .filter(Boolean)
       .join(", "));
     receipt.serviceTitle = state.serviceTitle || "";
-    receipt.serviceDescription = state.serviceDescription || "";
+    receipt.serviceDescription = state.report || "";
     currentReciboId = null;
     cityManual.recibo = false;
     payerCollapsed = true;
@@ -6489,16 +6493,12 @@
     if (list) {
       list.addEventListener("input", (e) => {
         const titleEl = e.target.closest("[data-service-title]");
-        const descEl = e.target.closest("[data-service-desc]");
-        if (!titleEl && !descEl) return;
-        const el = titleEl || descEl;
-        const index = Number(el.dataset.serviceTitle ?? el.dataset.serviceDesc);
-        if (!Array.isArray(state.services)) state.services = [{ title: "", description: "" }];
-        if (!state.services[index]) state.services[index] = { title: "", description: "" };
-        if (titleEl) state.services[index].title = titleEl.value;
-        else state.services[index].description = descEl.value;
-        el.classList.remove("invalid");
-        if (descEl) growTextarea(descEl);
+        if (!titleEl) return;
+        const index = Number(titleEl.dataset.serviceTitle);
+        if (!Array.isArray(state.services)) state.services = [{ title: "" }];
+        if (!state.services[index]) state.services[index] = { title: "" };
+        state.services[index].title = titleEl.value;
+        titleEl.classList.remove("invalid");
         syncLaudoDerivedState(state);
         draftDirty = true;
         renderPaper();
@@ -6524,8 +6524,8 @@
     const addBtn = $("#serviceAddBtn");
     if (addBtn) {
       addBtn.addEventListener("click", () => {
-        if (!Array.isArray(state.services)) state.services = [{ title: "", description: "" }];
-        state.services.push({ title: "", description: "" });
+        if (!Array.isArray(state.services)) state.services = [{ title: "" }];
+        state.services.push({ title: "" });
         syncLaudoDerivedState(state);
         draftDirty = true;
         renderServicesForm();
@@ -6581,6 +6581,7 @@
       }
       draftDirty = true;
       renderPaper();
+      if (key === "report") renderReview();
       renderDraftBanner();
       scheduleSave();
     });
@@ -6822,7 +6823,7 @@
 
   function laudoShareReady() {
     return (
-      currentStep === 4 &&
+      currentStep === LAST_STEP &&
       body.classList.contains("view-novo") &&
       !!String(state.clientName || "").trim() &&
       firstMissingServiceIndex() === -1 &&
@@ -9427,13 +9428,12 @@
       const st = normalizeLaudoState(item.state || {});
       const address = normalizeCityText([st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", "));
       const payment = teamPaymentText(st);
-      const services = Array.isArray(st.services) && st.services.length
-        ? st.services
-        : [{ title: st.serviceTitle || "", description: st.serviceDescription || "" }];
-      const servicesHtml = services
-        .filter((entry) => String(entry.title || "").trim() || String(entry.description || "").trim())
-        .map((entry) => `<div class="team-detail-item team-detail-service">
-          <span><strong>${esc(String(entry.title || "").trim() || "Serviço")}</strong>${String(entry.description || "").trim() ? `<small>${esc(String(entry.description || "").trim())}</small>` : ""}</span>
+      const titles = (Array.isArray(st.services) ? st.services : [])
+        .map((entry) => String((entry && entry.title) || "").trim())
+        .filter(Boolean);
+      const servicesHtml = titles
+        .map((serviceTitle) => `<div class="team-detail-item team-detail-service">
+          <span><strong>${esc(serviceTitle)}</strong></span>
         </div>`).join("");
       icon = "i-file";
       title = `Laudo${item.number ? ` Nº ${item.number}` : ""}`;
@@ -9442,10 +9442,11 @@
         ${teamDetailRow("Cliente", st.clientName || item.clientName)}
         ${teamDetailRow("Data", dateText || formatDateBR(st.laudoDate))}
         ${teamDetailRow("Endereço", address)}
+        ${teamDetailRow("Relatório", st.report)}
         ${teamDetailRow("Pagamento", payment)}
         ${teamDetailRow("Observações", st.additionalInfo)}
       </div>
-      ${servicesHtml ? `<h4 class="team-detail-subtitle">Serviços e relatório</h4><div class="team-detail-items">${servicesHtml}</div>` : ""}
+      ${servicesHtml ? `<h4 class="team-detail-subtitle">Serviços</h4><div class="team-detail-items">${servicesHtml}</div>` : ""}
       <div class="team-detail-photos" hidden></div>`;
     } else if (kind === "recibos") {
       const st = item.state || {};
@@ -9986,11 +9987,14 @@
     } catch { saved = null; }
 
     if (saved && typeof saved === "object") {
-      const { __id: savedId, __step: savedStep, __cityManual: savedCityManual, ...draft } = saved;
+      const { __id: savedId, __step: savedStep, __stepV: savedStepV, __cityManual: savedCityManual, ...draft } = saved;
       state = normalizeLaudoState(draft);
       currentLaudoId = savedId && laudos.some((l) => l.id === savedId) ? savedId : null;
       cityManual.laudo = !!savedCityManual || !!currentLaudoId;
-      draftStep = Number.isFinite(savedStep) ? Math.max(0, Math.min(4, savedStep)) : 0;
+      // Rascunhos antigos tinham 5 etapas (sem a etapa Relatório): desloca as etapas 2+ em uma posição.
+      const rawStep = Number.isFinite(savedStep) ? savedStep : 0;
+      const migratedStep = savedStepV === 2 ? rawStep : (rawStep >= 2 ? rawStep + 1 : rawStep);
+      draftStep = Math.max(0, Math.min(LAST_STEP, migratedStep));
       photoLabels = Array.isArray(saved.photoLabels) && saved.photoLabels.length === 3
         ? saved.photoLabels.slice()
         : [...DEFAULT_LABELS];

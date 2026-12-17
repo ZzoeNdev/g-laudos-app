@@ -1030,9 +1030,10 @@
           <div class="stepper" id="stepper" role="tablist" aria-label="Etapas do laudo">
             <button type="button" class="step" data-step="0" role="tab"><span class="step-num">1</span><span class="step-label">Cliente</span></button>
             <button type="button" class="step" data-step="1" role="tab"><span class="step-num">2</span><span class="step-label">Serviço</span></button>
-            <button type="button" class="step" data-step="2" role="tab"><span class="step-num">3</span><span class="step-label">Pagamento</span></button>
-            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Fotos</span></button>
-            <button type="button" class="step" data-step="4" role="tab"><span class="step-num">5</span><span class="step-label">Revisar</span></button>
+            <button type="button" class="step" data-step="2" role="tab"><span class="step-num">3</span><span class="step-label">Relatório</span></button>
+            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Pagamento</span></button>
+            <button type="button" class="step" data-step="4" role="tab"><span class="step-num">5</span><span class="step-label">Fotos</span></button>
+            <button type="button" class="step" data-step="5" role="tab"><span class="step-num">6</span><span class="step-label">Revisar</span></button>
           </div>
 
           <form id="laudoForm" novalidate autocomplete="on">
@@ -1120,7 +1121,7 @@
               <div class="card-head">
                 <span class="card-icon"><svg class="icon"><use href="#i-drop"/></svg></span>
                 <div>
-                  <h2>Serviço oferecido</h2>
+                  <h2>Serviços oferecidos</h2>
                   <p>O que foi executado no local</p>
                 </div>
               </div>
@@ -1144,6 +1145,23 @@
             </section>
 
             <section class="step-panel card" data-step-panel="2" hidden>
+              <div class="card-head">
+                <span class="card-icon"><svg class="icon"><use href="#i-pen"/></svg></span>
+                <div>
+                  <h2>Relatório</h2>
+                  <p>Descreva o problema encontrado e o reparo executado</p>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="label-row">
+                  <label for="report">Relatório do serviço</label>
+                  <span class="counter" id="descCounter">0/280</span>
+                </div>
+                <textarea id="report" data-bind="report" rows="5" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado..."></textarea>
+              </div>
+            </section>
+
+            <section class="step-panel card" data-step-panel="3" hidden>
               <div class="card-head">
                 <span class="card-icon"><svg class="icon"><use href="#i-card"/></svg></span>
                 <div>
@@ -1169,7 +1187,7 @@
               </div>
             </section>
 
-            <section class="step-panel card" data-step-panel="3" hidden>
+            <section class="step-panel card" data-step-panel="4" hidden>
               <div class="card-head">
                 <span class="card-icon"><svg class="icon"><use href="#i-camera"/></svg></span>
                 <div>
@@ -1249,7 +1267,7 @@
               </div>
             </section>
 
-            <section class="step-panel card" data-step-panel="4" hidden>
+            <section class="step-panel card" data-step-panel="5" hidden>
               <div class="card-head">
                 <span class="card-icon"><svg class="icon"><use href="#i-file"/></svg></span>
                 <div>
@@ -1365,18 +1383,18 @@
                   </div>
                 </section>
 
+                <section class="doc-section report" id="sectionReport">
+                  <div class="section-head">Relatório</div>
+                  <div class="section-body">
+                    <div class="service-desc" id="paperReport"></div>
+                  </div>
+                </section>
+
                 <section class="doc-section services">
                   <div class="section-head">Serviços</div>
                   <div class="section-body">
                     <div class="service-list" id="paperServiceList"><div class="service-title">—</div></div>
                     <div class="service-guarantee">Garantia de 90 dias para o serviço executado.</div>
-                  </div>
-                </section>
-
-                <section class="doc-section report" id="sectionReport">
-                  <div class="section-head">Relatório</div>
-                  <div class="section-body">
-                    <div class="service-desc" id="paperReport"></div>
                   </div>
                 </section>
 
