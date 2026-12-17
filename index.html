@@ -517,6 +517,10 @@
     <section class="view" id="view-recibo" data-view="recibo" hidden>
       <div class="wizard-shell">
         <div class="wizard-main">
+          <div class="team-edit-bar" id="teamEditBarRecibo" hidden>
+            <span class="team-edit-bar-text" id="teamEditBarReciboText"></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-team-edit-cancel>Cancelar edição</button>
+          </div>
           <div class="wizard-top">
             <button type="button" class="link-btn" data-nav="recibos"><svg class="icon"><use href="#i-arrow-left"/></svg> Recibos</button>
             <span class="wizard-status" id="reciboStatus">Novo recibo</span>
@@ -632,7 +636,7 @@
           <div class="wizard-actions recibo-actions">
             <button type="button" class="btn btn-ghost" data-nav="recibos"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
             <button type="button" class="btn btn-ghost" id="reciboSave"><svg class="icon"><use href="#i-check"/></svg><span>Salvar</span></button>
-            <button type="button" class="btn btn-primary" id="reciboDownload"><svg class="icon"><use href="#i-whatsapp"/></svg><span>Compartilhar</span></button>
+            <button type="button" class="btn btn-primary" id="reciboDownload"><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
           </div>
         </div>
 
@@ -642,7 +646,7 @@
             <div class="preview-actions">
               <button type="button" class="btn-icon" id="reciboClosePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
               <button type="button" class="btn btn-primary btn-sm" id="reciboPreviewDownloadBtn">
-                <svg class="icon"><use href="#i-whatsapp"/></svg>
+                <svg class="icon"><use href="#i-share"/></svg>
                 <span>Compartilhar</span>
               </button>
             </div>
@@ -697,16 +701,21 @@
                 <section class="doc-section services receipt-services">
                   <div class="section-head">Serviços</div>
                   <div class="section-body">
-                    <div class="label-mini">Descrição</div>
-                    <div class="service-title with-space" id="receiptServiceTitle">—</div>
+                    <div class="service-title" id="receiptServiceTitle">—</div>
+                  </div>
+                </section>
+
+                <section class="doc-section report receipt-report" id="receiptReportSection">
+                  <div class="section-head">Relatório</div>
+                  <div class="section-body">
                     <div class="service-desc" id="receiptServiceDesc"></div>
                   </div>
                 </section>
 
                 <section class="doc-section payment receipt-payment">
-                  <div class="section-head">Pagamento</div>
+                  <div class="section-head">Forma de pagamento</div>
                   <div class="section-body">
-                    <div class="service-title">Meios de pagamento</div>
+                    <div class="label-mini">Meios de pagamento</div>
                     <div class="payment-value" id="receiptPayment">—</div>
                   </div>
                 </section>
@@ -759,6 +768,10 @@
     <section class="view" id="view-orcamento" data-view="orcamento" hidden>
       <div class="wizard-shell">
         <div class="wizard-main">
+          <div class="team-edit-bar" id="teamEditBarOrcamento" hidden>
+            <span class="team-edit-bar-text" id="teamEditBarOrcamentoText"></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-team-edit-cancel>Cancelar edição</button>
+          </div>
           <div class="wizard-top">
             <button type="button" class="link-btn" data-nav="orcamentos"><svg class="icon"><use href="#i-arrow-left"/></svg> Orçamentos</button>
             <span class="wizard-status" id="orcamentoStatus">Novo orçamento</span>
@@ -873,7 +886,7 @@
           <div class="wizard-actions budget-actions">
             <button type="button" class="btn btn-ghost" data-nav="orcamentos"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
             <button type="button" class="btn btn-ghost" id="orcamentoSave"><svg class="icon"><use href="#i-check"/></svg><span>Salvar</span></button>
-            <button type="button" class="btn btn-primary" id="orcamentoDownload"><svg class="icon"><use href="#i-whatsapp"/></svg><span>Compartilhar</span></button>
+            <button type="button" class="btn btn-primary" id="orcamentoDownload"><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
           </div>
         </div>
 
@@ -883,7 +896,7 @@
             <div class="preview-actions">
               <button type="button" class="btn-icon" id="budgetClosePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
               <button type="button" class="btn btn-primary btn-sm" id="budgetPreviewDownloadBtn">
-                <svg class="icon"><use href="#i-whatsapp"/></svg>
+                <svg class="icon"><use href="#i-share"/></svg>
                 <span>Compartilhar</span>
               </button>
             </div>
@@ -1004,6 +1017,10 @@
     <section class="view" id="view-novo" data-view="novo" hidden>
       <div class="wizard-shell">
         <div class="wizard-main">
+          <div class="team-edit-bar" id="teamEditBarLaudo" hidden>
+            <span class="team-edit-bar-text" id="teamEditBarLaudoText"></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-team-edit-cancel>Cancelar edição</button>
+          </div>
           <div class="wizard-top">
             <button type="button" class="link-btn" data-nav="home"><svg class="icon"><use href="#i-arrow-left"/></svg> Início</button>
             <span class="wizard-status" id="wizardStatus">Rascunho salvo neste aparelho</span>
@@ -1108,26 +1125,17 @@
                 </div>
               </div>
               <div class="card-body">
-                <div class="field">
-                  <label for="serviceTitle">Serviço <span class="req">*</span></label>
-                  <input id="serviceTitle" data-bind="serviceTitle" type="text" list="serviceOptions" maxlength="70" placeholder="Ex.: Caça vazamentos e reparo hidráulico" />
-                  <datalist id="serviceOptions">
-                    <option value="Caça vazamentos e serviço hidráulico"></option>
-                    <option value="Detecção de vazamento"></option>
-                    <option value="Reparo de vazamento"></option>
-                    <option value="Instalação hidráulica"></option>
-                    <option value="Manutenção hidráulica"></option>
-                    <option value="Desentupimento"></option>
-                    <option value="Outro serviço"></option>
-                  </datalist>
-                </div>
-                <div class="field">
-                  <div class="label-row">
-                    <label for="serviceDescription">Descrição do serviço</label>
-                    <span class="counter" id="descCounter">0/280</span>
-                  </div>
-                  <textarea id="serviceDescription" data-bind="serviceDescription" rows="3" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado..."></textarea>
-                </div>
+                <div class="services-form" id="servicesList"></div>
+                <datalist id="serviceOptions">
+                  <option value="Caça vazamentos e serviço hidráulico"></option>
+                  <option value="Detecção de vazamento"></option>
+                  <option value="Reparo de vazamento"></option>
+                  <option value="Instalação hidráulica"></option>
+                  <option value="Manutenção hidráulica"></option>
+                  <option value="Desentupimento"></option>
+                  <option value="Outro serviço"></option>
+                </datalist>
+                <button type="button" class="btn btn-ghost btn-sm service-add-btn" id="serviceAddBtn"><svg class="icon"><use href="#i-plus"/></svg><span>Adicionar serviço</span></button>
                 <div class="fixed-note">
                   <svg class="icon"><use href="#i-shield"/></svg>
                   <span>Garantia de 90 dias para o serviço executado.</span>
@@ -1140,19 +1148,19 @@
                 <span class="card-icon"><svg class="icon"><use href="#i-card"/></svg></span>
                 <div>
                   <h2>Forma de pagamento</h2>
-                  <p>Escolha uma opção</p>
+                  <p>Marque uma ou mais formas de pagamento</p>
                 </div>
               </div>
               <div class="card-body">
                 <div class="payment-grid" id="paymentGrid">
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de crédito ou pix." /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito ou pix.</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
-                  <label class="pay-chip"><input type="radio" name="paymentMode" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de crédito ou pix." /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito ou pix.</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
                 </div>
                 <div class="field custom-payment" id="paymentCustomWrap" hidden>
                   <label for="paymentCustom">Descreva a forma de pagamento</label>
@@ -1166,21 +1174,26 @@
                 <span class="card-icon"><svg class="icon"><use href="#i-camera"/></svg></span>
                 <div>
                   <h2>Fotos do serviço</h2>
-                  <p>Antes, depois e local do reparo</p>
+                  <p>Opcional — até 3 fotos, tiradas na hora ou da galeria</p>
                 </div>
               </div>
               <div class="card-body">
-                <p class="field-hint">Toque para enviar uma foto. A data do laudo aparece abaixo de cada imagem.</p>
+                <p class="field-hint">Adicione 1, 2 ou nenhuma foto. Use a câmera na hora ou escolha da galeria; depois ajuste o enquadramento arrastando, com zoom ou girando a imagem.</p>
                 <div class="photo-grid-form">
                   <div class="photo-card" data-photo-index="0">
                     <div class="photo-thumb-wrap">
                       <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Antes">
                         <img alt="" data-photo-img hidden />
                         <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Ajustar</span>
                       </button>
-                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Antes" />
+                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Antes da galeria" />
                     </div>
+                    <div class="photo-actions">
+                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
+                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
+                    </div>
+                    <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Antes com a câmera" />
                     <div class="photo-caption-row">
                       <input class="caption-input" data-photo-label type="text" maxlength="28" value="Antes" aria-label="Legenda da foto 1" />
                       <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -1191,10 +1204,15 @@
                       <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Depois">
                         <img alt="" data-photo-img hidden />
                         <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Ajustar</span>
                       </button>
-                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Depois" />
+                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Depois da galeria" />
                     </div>
+                    <div class="photo-actions">
+                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
+                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
+                    </div>
+                    <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Depois com a câmera" />
                     <div class="photo-caption-row">
                       <input class="caption-input" data-photo-label type="text" maxlength="28" value="Depois" aria-label="Legenda da foto 2" />
                       <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -1205,10 +1223,15 @@
                       <button type="button" class="photo-thumb" data-action="pick" tabindex="-1" aria-label="Adicionar foto Local do reparo">
                         <img alt="" data-photo-img hidden />
                         <span class="photo-placeholder"><svg class="icon"><use href="#i-camera"/></svg><span>Adicionar</span></span>
-                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Trocar</span>
+                        <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Ajustar</span>
                       </button>
-                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Adicionar foto Local do reparo" />
+                      <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Local do reparo da galeria" />
                     </div>
+                    <div class="photo-actions">
+                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
+                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
+                    </div>
+                    <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Local do reparo com a câmera" />
                     <div class="photo-caption-row">
                       <input class="caption-input" data-photo-label type="text" maxlength="28" value="Local do reparo" aria-label="Legenda da foto 3" />
                       <button type="button" class="icon-btn-soft" data-action="remove" aria-label="Remover foto" hidden><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -1265,7 +1288,7 @@
             <button type="button" class="btn btn-ghost" id="wizardBack"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
             <button type="button" class="link-btn wizard-skip" id="wizardSkip">Pular etapa</button>
             <button type="button" class="btn btn-primary" id="wizardNext"><span>Próximo</span><svg class="icon"><use href="#i-arrow-right"/></svg></button>
-            <button type="button" class="btn btn-primary" id="wizardDownload" hidden><svg class="icon"><use href="#i-whatsapp"/></svg><span>Compartilhar</span></button>
+            <button type="button" class="btn btn-primary" id="wizardDownload" hidden><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
             <button type="button" class="btn btn-ghost" id="wizardSave" hidden><svg class="icon"><use href="#i-check"/></svg><span>Salvar laudo</span></button>
           </div>
         </div>
@@ -1276,7 +1299,7 @@
             <div class="preview-actions">
               <button type="button" class="btn-icon" id="closePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
               <button type="button" class="btn btn-primary btn-sm" id="previewDownloadBtn">
-                <svg class="icon"><use href="#i-whatsapp"/></svg>
+                <svg class="icon"><use href="#i-share"/></svg>
                 <span>Compartilhar</span>
               </button>
             </div>
@@ -1345,17 +1368,22 @@
                 <section class="doc-section services">
                   <div class="section-head">Serviços</div>
                   <div class="section-body">
-                    <div class="label-mini">Descrição</div>
-                    <div class="service-title with-space" id="paperServiceTitle">—</div>
-                    <div class="service-desc" id="paperServiceDesc"></div>
+                    <div class="service-list" id="paperServiceList"><div class="service-title">—</div></div>
                     <div class="service-guarantee">Garantia de 90 dias para o serviço executado.</div>
                   </div>
                 </section>
 
-                <section class="doc-section payment">
-                  <div class="section-head">Pagamento</div>
+                <section class="doc-section report" id="sectionReport">
+                  <div class="section-head">Relatório</div>
                   <div class="section-body">
-                    <div class="service-title">Meios de pagamento</div>
+                    <div class="service-desc" id="paperReport"></div>
+                  </div>
+                </section>
+
+                <section class="doc-section payment">
+                  <div class="section-head">Forma de pagamento</div>
+                  <div class="section-body">
+                    <div class="label-mini">Meios de pagamento</div>
                     <div class="payment-value" id="paperPayment">—</div>
                   </div>
                 </section>
@@ -1378,33 +1406,33 @@
                   <div class="sign-role">Encanador técnico</div>
                 </div>
 
-                <section class="doc-section photos-section">
+                <section class="doc-section photos-section" id="paperPhotosSection">
                   <div class="section-head">Fotos</div>
                   <div class="photo-grid">
-                    <figure class="photo-item">
+                    <figure class="photo-item" id="paperPhotoItem0" hidden>
                       <div class="photo-frame">
                         <img id="paperPhoto0" alt="Foto antes do reparo" hidden />
-                        <div class="photo-empty" id="paperPhotoEmpty0"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                        <div class="photo-empty" id="paperPhotoEmpty0" hidden><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
                       </div>
                       <figcaption>
                         <div class="photo-date" id="paperPhotoDate0"></div>
                         <div class="photo-label" id="paperPhotoLabel0">Antes</div>
                       </figcaption>
                     </figure>
-                    <figure class="photo-item">
+                    <figure class="photo-item" id="paperPhotoItem1" hidden>
                       <div class="photo-frame">
                         <img id="paperPhoto1" alt="Foto depois do reparo" hidden />
-                        <div class="photo-empty" id="paperPhotoEmpty1"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                        <div class="photo-empty" id="paperPhotoEmpty1" hidden><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
                       </div>
                       <figcaption>
                         <div class="photo-date" id="paperPhotoDate1"></div>
                         <div class="photo-label" id="paperPhotoLabel1">Depois</div>
                       </figcaption>
                     </figure>
-                    <figure class="photo-item">
+                    <figure class="photo-item" id="paperPhotoItem2" hidden>
                       <div class="photo-frame">
                         <img id="paperPhoto2" alt="Foto do local do reparo" hidden />
-                        <div class="photo-empty" id="paperPhotoEmpty2"><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
+                        <div class="photo-empty" id="paperPhotoEmpty2" hidden><svg class="doc-photo-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.3"/><path d="m21 15-5-5L5 21"/></svg><span>Foto não anexada</span></div>
                       </div>
                       <figcaption>
                         <div class="photo-date" id="paperPhotoDate2"></div>
@@ -1434,7 +1462,7 @@
 
   <div class="mobile-bar" id="mobileBar">
     <button type="button" class="btn btn-ghost" id="mobilePreviewBtn"><svg class="icon"><use href="#i-eye"/></svg><span>Prévia</span></button>
-    <button type="button" class="btn btn-primary" id="mobileDownloadBtn"><svg class="icon"><use href="#i-whatsapp"/></svg><span>Compartilhar</span></button>
+    <button type="button" class="btn btn-primary" id="mobileDownloadBtn"><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
   </div>
 
   <dialog class="modal" id="installDialog">
@@ -1459,6 +1487,38 @@
         <button class="btn btn-primary" value="close">Entendi</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="modal" id="photoAdjustDialog">
+    <div class="modal-card photo-adjust-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-camera"/></svg></div>
+        <div>
+          <h3>Ajustar foto</h3>
+          <p>Arraste para centralizar, use o zoom e gire se precisar.</p>
+        </div>
+        <button type="button" class="btn-icon" id="photoAdjustClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <div class="photo-adjust-stage">
+          <canvas id="photoAdjustCanvas" width="720" height="720" aria-label="Prévia do enquadramento da foto"></canvas>
+        </div>
+        <div class="photo-adjust-controls">
+          <label class="photo-adjust-zoom" for="photoAdjustZoom">
+            <span>Zoom</span>
+            <input type="range" id="photoAdjustZoom" min="1" max="3" step="0.01" value="1" />
+          </label>
+          <div class="photo-adjust-buttons">
+            <button type="button" class="btn btn-ghost btn-sm" id="photoAdjustRotate"><svg class="icon"><use href="#i-refresh"/></svg><span>Girar</span></button>
+            <button type="button" class="btn btn-ghost btn-sm" id="photoAdjustReset"><span>Centralizar</span></button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="photoAdjustCancel">Cancelar</button>
+        <button type="button" class="btn btn-primary" id="photoAdjustApply"><svg class="icon"><use href="#i-check"/></svg><span>Usar foto</span></button>
+      </div>
+    </div>
   </dialog>
 
   <dialog class="modal" id="signatureDialog">
@@ -1612,6 +1672,22 @@
         <button type="button" class="btn-icon" value="close" id="companyClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>
       <div class="modal-body">
+        <div class="company-logo-field">
+          <label>Logo dos documentos</label>
+          <div class="company-logo-row">
+            <div class="company-logo-preview-wrap">
+              <img id="companyLogoPreview" src="assets/logo.jpg" alt="Prévia da logo" />
+            </div>
+            <div class="company-logo-actions">
+              <div class="company-logo-buttons">
+                <button type="button" class="btn btn-ghost btn-sm" id="companyLogoPick"><svg class="icon"><use href="#i-image"/></svg><span>Escolher imagem</span></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="companyLogoReset" hidden>Usar logo padrão</button>
+              </div>
+              <p class="field-hint">JPG ou PNG. Substitui a logo no cabeçalho de laudos, recibos e orçamentos.</p>
+              <input type="file" id="companyLogoInput" accept="image/*" hidden />
+            </div>
+          </div>
+        </div>
         <div class="grid-2">
           <div class="field span-2">
             <label for="companyName">Nome no cabeçalho</label>
@@ -1981,8 +2057,11 @@
         <button type="button" class="btn-icon" id="teamItemCloseX" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>
       <div class="modal-body team-item-body" id="teamItemBody"></div>
-      <div class="modal-actions">
-        <button type="button" class="btn btn-primary" id="teamItemClose">Fechar</button>
+      <div class="modal-actions team-item-actions">
+        <button type="button" class="btn btn-ghost danger team-item-delete" id="teamItemDelete" hidden><svg class="icon"><use href="#i-trash"/></svg><span>Excluir</span></button>
+        <button type="button" class="btn btn-ghost" id="teamItemDownload" hidden><svg class="icon"><use href="#i-download"/></svg><span>Baixar PDF</span></button>
+        <button type="button" class="btn btn-primary" id="teamItemEdit" hidden><svg class="icon"><use href="#i-pen"/></svg><span>Editar</span></button>
+        <button type="button" class="btn btn-ghost" id="teamItemClose">Fechar</button>
       </div>
     </div>
   </dialog>
@@ -1993,7 +2072,7 @@
         <div class="modal-icon team-member-avatar" id="teamMemberAvatar">D</div>
         <div>
           <h3 id="teamMemberName">Dependente</h3>
-          <p id="teamMemberSubtitle">Sistema do dependente · somente leitura</p>
+          <p id="teamMemberSubtitle">Sistema do dependente</p>
         </div>
         <button type="button" class="btn-icon" id="teamMemberCloseX" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>

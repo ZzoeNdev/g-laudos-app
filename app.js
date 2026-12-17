@@ -29,6 +29,28 @@
     return OLD_COMPANY_NAME_RE.test(String(name || "").trim()) ? "GOTA CAÇA VAZAMENTOS" : name;
   }
 
+  const METRO_CITY_RE = /^regi[ãa]o metropolitana de\s+(.+)$/i;
+  function cleanCityName(value) {
+    let name = String(value || "").replace(/\s+/g, " ").trim();
+    if (!name) return "";
+    const metro = name.match(METRO_CITY_RE);
+    if (metro) name = metro[1].trim();
+    return name;
+  }
+  function normalizeCityText(value) {
+    const text = String(value || "");
+    if (!text) return "";
+    return text.replace(/regi[ãa]o metropolitana de\s+([^,;\n]+)/gi, (_, city) => cleanCityName(city));
+  }
+  function cityWithState(city, state) {
+    const name = cleanCityName(city);
+    const uf = String(state || "").trim().toUpperCase();
+    if (!name) return "";
+    if (!uf) return name;
+    if (new RegExp(`[-/]\\s*${uf}$`, "i").test(name)) return name;
+    return `${name}-${uf}`;
+  }
+
   const DEFAULT_COMPANY = {
     name: "GOTA CAÇA VAZAMENTOS",
     legal: "G SERVICOS E CACA VAZAMENTOS LTDA",
@@ -41,8 +63,20 @@
     phone: "+55 (16) 99220-2303",
     tagline: "Economize água, preserve seu patrimônio!",
     signerName: "José Rocha",
-    signerRole: "Encanador técnico"
+    signerRole: "Encanador técnico",
+    logo: ""
   };
+  const DEFAULT_LOGO_SRC = "assets/logo.jpg";
+  const PAYMENT_OPTIONS = [
+    "Cartão de crédito ou pix.",
+    "Pix",
+    "Dinheiro",
+    "Cartão de crédito",
+    "Cartão de débito",
+    "Transferência bancária",
+    "Boleto",
+    "Outro"
+  ];
 
   const PAPER_W = 794;   // 595.5pt @ 96dpi
   const PAPER_H = 1123;  // 842.25pt @ 96dpi
@@ -116,12 +150,64 @@
     propertyId: "",
     clientEmail: "",
     clientPhone: "",
+    services: [{ title: "Caça vazamentos e serviço hidráulico", description: "" }],
     serviceTitle: "Caça vazamentos e serviço hidráulico",
     serviceDescription: "",
+    paymentModes: ["Cartão de crédito ou pix."],
     paymentMode: "Cartão de crédito ou pix.",
     paymentCustom: "",
     additionalInfo: ""
   });
+
+  function syncLaudoDerivedState(target) {
+    const services = Array.isArray(target.services) && target.services.length
+      ? target.services
+      : [{ title: target.serviceTitle || "", description: target.serviceDescription || "" }];
+    target.services = services;
+    target.serviceTitle = services.map((item) => String((item && item.title) || "").trim()).filter(Boolean).join(" · ");
+    target.serviceDescription = services.map((item) => String((item && item.description) || "").trim()).filter(Boolean).join("\n\n");
+    const modes = Array.isArray(target.paymentModes)
+      ? target.paymentModes
+      : (String(target.paymentMode || "").trim() ? [String(target.paymentMode).trim()] : []);
+    target.paymentModes = modes.map((mode) => String(mode || "").trim()).filter(Boolean);
+    target.paymentMode = target.paymentModes.join(", ");
+    if (target.clientCity) target.clientCity = normalizeCityText(target.clientCity);
+    return target;
+  }
+
+  function normalizeLaudoState(src) {
+    const base = { ...emptyState(), ...(src || {}) };
+    if (Array.isArray(base.services) && base.services.length) {
+      base.services = base.services.map((item) => ({
+        title: String((item && item.title) || ""),
+        description: String((item && item.description) || "")
+      }));
+    } else {
+      base.services = [{ title: String(base.serviceTitle || ""), description: String(base.serviceDescription || "") }];
+    }
+    if (!base.services.length) base.services = [{ title: "", description: "" }];
+    if (!Array.isArray(base.paymentModes)) {
+      const legacy = String(base.paymentMode || "").trim();
+      base.paymentModes = legacy ? [legacy] : [];
+    }
+    return syncLaudoDerivedState(base);
+  }
+
+  function normalizeDocCityFields() {
+    laudos.forEach((item) => {
+      if (!item) return;
+      if (item.clientCity) item.clientCity = normalizeCityText(item.clientCity);
+      if (item.state) {
+        if (item.state.clientCity) item.state.clientCity = normalizeCityText(item.state.clientCity);
+        if (item.state.city) item.state.city = normalizeCityText(item.state.city);
+      }
+    });
+    recibos.forEach((item) => {
+      if (!item || !item.state) return;
+      if (item.state.payerAddress) item.state.payerAddress = normalizeCityText(item.state.payerAddress);
+      if (item.state.city) item.state.city = normalizeCityText(item.state.city);
+    });
+  }
 
   const emptyReceipt = () => ({
     number: "",
@@ -199,6 +285,12 @@
   let photoLabels = [...DEFAULT_LABELS];
   let signatureData = "";
   let company = { ...DEFAULT_COMPANY };
+  let companyLogoDraft = "";
+  let teamEditing = null;
+  let teamItemContext = null;
+  let suppressPreparedInvalidate = false;
+  let photoAdjust = null;
+  let photoAdjustWired = false;
   let pendingClientId = null;
   let editingClientId = null;
   let clientCepTimer = null;
@@ -391,12 +483,35 @@
       .finally(() => clearTimeout(timer));
   }
 
+  function bigDataCityCandidate(data) {
+    if (!data) return "";
+    const usable = (value) => {
+      const text = String(value || "").replace(/\s+/g, " ").trim();
+      return text && !METRO_CITY_RE.test(text) ? text : "";
+    };
+    // Em regiões metropolitanas o campo `city` do BigDataCloud pode vir como
+    // "Região Metropolitana de ..."; a cidade real está em `locality` ou no
+    // nível administrativo municipal (adminLevel 8 no Brasil).
+    const realCity = usable(data.city);
+    if (realCity) return realCity;
+    const admin = Array.isArray(data.localityInfo && data.localityInfo.administrative)
+      ? data.localityInfo.administrative
+      : [];
+    const municipal = admin
+      .filter((entry) => entry && Number(entry.adminLevel) >= 8 && usable(entry.name))
+      .sort((a, b) => Number(b.adminLevel) - Number(a.adminLevel));
+    if (municipal.length) return usable(municipal[0].name);
+    const locality = usable(data.locality);
+    if (locality) return locality;
+    return usable(data.principalSubdivision);
+  }
+
   async function reverseGeocodeCity(lat, lon) {
     // 1) BigDataCloud: gratuito, sem chave e com CORS liberado.
     try {
       const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=pt`;
       const data = await geoFetchJson(url);
-      const city = String((data && (data.city || data.locality || data.principalSubdivision)) || "").trim();
+      const city = bigDataCityCandidate(data);
       if (city) return city;
     } catch { /* tenta a alternativa */ }
     // 2) OpenStreetMap Nominatim como alternativa.
@@ -405,7 +520,7 @@
       const data = await geoFetchJson(url);
       const address = (data && data.address) || {};
       const city = String(address.city || address.town || address.village || address.municipality || "").trim();
-      if (city) return city;
+      if (city && !METRO_CITY_RE.test(city)) return city;
     } catch { /* offline ou bloqueado */ }
     return "";
   }
@@ -609,6 +724,7 @@
   })();
 
   function saveDraft() {
+    if (teamEditing) return;
     bumpCounterFromCurrent();
     const payload = { ...state, __id: currentLaudoId, __step: draftStep, __cityManual: !!cityManual.laudo };
     safeStorageSet(DRAFT_KEY, JSON.stringify(payload));
@@ -618,6 +734,7 @@
     saveTimer = setTimeout(saveDraft, 320);
   }
   function schedulePhotoSave() {
+    if (teamEditing) return;
     clearTimeout(photoSaveTimer);
     photoSaveTimer = setTimeout(() => {
       idb.set(DRAFT_PHOTOS_KEY, { photos: photos.slice(), photoLabels: photoLabels.slice() });
@@ -775,6 +892,11 @@
     $$(".sign-company").forEach((el) => { el.textContent = c.name || DEFAULT_COMPANY.name; });
     $$(".sign-name").forEach((el) => { el.textContent = c.signerName || ""; });
     $$(".sign-role").forEach((el) => { el.textContent = c.signerRole || ""; el.hidden = !c.signerRole; });
+    const logoSrc = String(c.logo || "").trim() || DEFAULT_LOGO_SRC;
+    $$(".doc-logo").forEach((el) => {
+      if (el.getAttribute("src") !== logoSrc) el.setAttribute("src", logoSrc);
+      el.hidden = false;
+    });
   }
 
   const COMPANY_FIELDS = {
@@ -792,11 +914,61 @@
     signerRole: "signerRole"
   };
 
+  function renderCompanyLogoPreview() {
+    const img = $("#companyLogoPreview");
+    if (img) img.src = companyLogoDraft || DEFAULT_LOGO_SRC;
+    const reset = $("#companyLogoReset");
+    if (reset) reset.hidden = !companyLogoDraft;
+  }
+
+  async function processCompanyLogo(file) {
+    if (!file) return;
+    const type = String(file.type || "").toLowerCase();
+    if (!(type.startsWith("image/") || /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name || ""))) {
+      showToast("Escolha um arquivo de imagem.", "error");
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      showToast("A imagem é muito grande. Use uma logo com menos de 12 MB.", "error");
+      return;
+    }
+    showToast("Preparando logo…");
+    try {
+      const decoded = await decodePhoto(file);
+      try {
+        const { image, width, height } = decoded;
+        const maxW = 720;
+        const maxH = 300;
+        const scale = Math.min(1, maxW / width, maxH / height);
+        const w = Math.max(1, Math.round(width * scale));
+        const h = Math.max(1, Math.round(height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("no-canvas");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(image, 0, 0, w, h);
+        const useJpeg = type === "image/jpeg" || type === "image/jpg" || type === "image/webp";
+        companyLogoDraft = useJpeg ? canvas.toDataURL("image/jpeg", 0.9) : canvas.toDataURL("image/png");
+        renderCompanyLogoPreview();
+        showToast("Logo carregada. Salve os dados para aplicar.");
+      } finally {
+        decoded.cleanup();
+      }
+    } catch {
+      showToast("Não foi possível ler esta imagem. Tente outra logo em JPG ou PNG.", "error");
+    }
+  }
+
   function openCompanyDialog() {
     Object.entries(COMPANY_FIELDS).forEach(([id, key]) => {
       const input = document.getElementById(id);
       if (input) input.value = company[key] || "";
     });
+    companyLogoDraft = String(company.logo || "");
+    renderCompanyLogoPreview();
     body.classList.add("modal-open");
     openDialog(els.companyDialog);
   }
@@ -809,6 +981,7 @@
     });
     next.cnpj = formatCpfCnpj(next.cnpj);
     next.cep = formatCep(next.cep);
+    next.logo = companyLogoDraft || "";
     company = next;
     persistCompany();
     applyCompany();
@@ -816,6 +989,7 @@
     body.classList.remove("modal-open");
     renderPaper();
     renderReceipt();
+    renderBudgetPreview();
     showToast("Dados da empresa atualizados.");
   }
 
@@ -926,9 +1100,9 @@
     if (!String(receipt.payerName || "").trim()) {
       receipt.payerName = tradeName || companyName;
     }
-    const address = [info.street, info.number, info.neighborhood, info.city]
+    const address = normalizeCityText([info.street, info.number, info.neighborhood, info.city]
       .filter(Boolean)
-      .join(", ") + (info.cep ? `, CEP ${info.cep}` : "");
+      .join(", ")) + (info.cep ? `, CEP ${info.cep}` : "");
     receipt.payerAddress = address;
     if (info.cep) receipt.payerCep = info.cep;
     if (info.phone && !String(receipt.payerPhone || "").trim()) receipt.payerPhone = info.phone;
@@ -972,12 +1146,12 @@
         setReceiptCepStatus("CEP não encontrado. Confira o número.", "error");
         return;
       }
-      receipt.payerAddress = [
+      receipt.payerAddress = normalizeCityText([
         data.street,
         data.neighborhood,
-        data.city,
+        cityWithState(data.city, data.state) || data.city,
         `CEP ${receipt.payerCep || formatCep(cep)}`
-      ].filter(Boolean).join(", ");
+      ].filter(Boolean).join(", "));
       bindReceiptForm();
       renderReceipt();
       setReceiptCepStatus("Endereço preenchido pelo CEP.", "ok");
@@ -1057,7 +1231,8 @@
       cepAutofill.neighborhood = data.neighborhood;
     }
     if (data.city) {
-      updates.push(["clientCity", data.state ? `${data.city}-${data.state}` : data.city]);
+      const cityLabel = cityWithState(data.city, data.state) || data.city;
+      updates.push(["clientCity", cityLabel]);
       cepAutofill.city = data.city;
     }
 
@@ -1180,12 +1355,43 @@
     cepTimer = setTimeout(() => lookupCep(cep), 360);
   }
 
-  function paymentText() {
-    if (state.paymentMode === "Outro") return (state.paymentCustom || "").trim() || "Outro";
-    return (state.paymentMode || "").trim();
+  function paymentText(src = state) {
+    const modes = Array.isArray(src.paymentModes)
+      ? src.paymentModes
+      : (String(src.paymentMode || "").trim() ? [String(src.paymentMode).trim()] : []);
+    const parts = modes.map((mode) => {
+      if (mode === "Outro") return (src.paymentCustom || "").trim() || "Outro";
+      return String(mode || "").trim();
+    }).filter(Boolean);
+    return parts.join(", ");
   }
 
   /* ---------------- render form ---------------- */
+
+  function renderServicesForm() {
+    const list = $("#servicesList");
+    if (!list) return;
+    if (!Array.isArray(state.services) || !state.services.length) {
+      state.services = [{ title: state.serviceTitle || "", description: state.serviceDescription || "" }];
+    }
+    const services = state.services;
+    list.innerHTML = services.map((svc, index) => `
+      <div class="service-block" data-service-index="${index}">
+        <div class="service-block-head">
+          <span class="service-block-title">Serviço ${index + 1}</span>
+          ${services.length > 1 ? `<button type="button" class="icon-btn-soft" data-service-remove="${index}" aria-label="Remover serviço" title="Remover serviço"><svg class="icon"><use href="#i-trash"/></svg></button>` : ""}
+        </div>
+        <div class="field">
+          <label for="serviceTitle${index}">Serviço <span class="req">*</span></label>
+          <input id="serviceTitle${index}" data-service-title="${index}" type="text" list="serviceOptions" maxlength="70" placeholder="Ex.: Caça vazamentos e reparo hidráulico" value="${esc(svc.title || "")}" />
+        </div>
+        <div class="field">
+          <label for="serviceDescription${index}">Relatório do serviço</label>
+          <textarea id="serviceDescription${index}" data-service-desc="${index}" rows="3" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado...">${esc(svc.description || "")}</textarea>
+        </div>
+      </div>`).join("");
+    requestAnimationFrame(growAllTextareas);
+  }
 
   function bindForm() {
     cancelCepLookup();
@@ -1193,13 +1399,15 @@
     cepAutofill.neighborhood = "";
     cepAutofill.city = "";
     setCepStatus("");
+    syncLaudoDerivedState(state);
     $$("[data-bind]", els.form).forEach((el) => {
       const key = el.dataset.bind;
       el.value = state[key] ?? "";
     });
-    $$('input[name="paymentMode"]', els.form).forEach((radio) => {
-      radio.checked = radio.value === state.paymentMode;
+    $$('input[name="paymentModes"]', els.form).forEach((box) => {
+      box.checked = (state.paymentModes || []).includes(box.value);
     });
+    renderServicesForm();
     updatePaymentUI(false);
     updateCounters();
     fillSavedClientSelect();
@@ -1235,18 +1443,20 @@
   }
 
   function updatePaymentUI(focus = false) {
-    const isOther = state.paymentMode === "Outro";
-    els.paymentCustomWrap.hidden = !isOther;
+    const isOther = (state.paymentModes || []).includes("Outro");
+    if (els.paymentCustomWrap) els.paymentCustomWrap.hidden = !isOther;
     if (isOther && focus) {
-      requestAnimationFrame(() => $("#paymentCustom").focus());
+      requestAnimationFrame(() => { const input = $("#paymentCustom"); if (input) input.focus(); });
     }
   }
 
   function updateCounters() {
-    const d = state.serviceDescription || "";
     const a = state.additionalInfo || "";
-    els.descCounter.textContent = `${d.length}/280`;
-    els.infoCounter.textContent = `${a.length}/240`;
+    if (els.infoCounter) els.infoCounter.textContent = `${a.length}/240`;
+    if (els.descCounter) {
+      const d = state.serviceDescription || "";
+      els.descCounter.textContent = `${d.length}/280`;
+    }
   }
 
   function growTextarea(el) {
@@ -1274,12 +1484,14 @@
         img.hidden = false;
         placeholder.hidden = true;
         thumb.classList.add("has-image");
+        thumb.setAttribute("aria-label", `Ajustar foto ${photoLabels[i] || DEFAULT_LABELS[i] || i + 1}`);
         removeBtn.hidden = false;
       } else {
         img.removeAttribute("src");
         img.hidden = true;
         placeholder.hidden = false;
         thumb.classList.remove("has-image");
+        thumb.setAttribute("aria-label", `Adicionar foto ${DEFAULT_LABELS[i] || i + 1}`);
         removeBtn.hidden = true;
       }
       if (labelInput && labelInput.value !== photoLabels[i]) labelInput.value = photoLabels[i] || "";
@@ -1327,6 +1539,7 @@
   }
 
   function renderPaper() {
+    syncLaudoDerivedState(state);
     const fdate = formatDateBR(state.laudoDate);
     applyCompany();
 
@@ -1350,7 +1563,7 @@
     const neighborhood = (state.clientNeighborhood || "").trim();
     const clientCity = (state.clientCity || "").trim();
     setText("paperClientNeighborhood", neighborhood);
-    setText("paperClientCity", clientCity);
+    setText("paperClientCity", normalizeCityText(clientCity));
     show($("#rowClientLocation"), !!(neighborhood || clientCity));
     const sep = $("#rowClientLocation .loc-sep");
     if (sep) sep.hidden = !(neighborhood && clientCity);
@@ -1371,9 +1584,20 @@
     show($("#rowClientPhone"), !!phone);
     show($("#clientRight"), !!(email || phone));
 
-    // Service
-    setText("paperServiceTitle", (state.serviceTitle || "").trim() || "—");
-    setText("paperServiceDesc", (state.serviceDescription || "").trim());
+    // Services (titles) and Report (descriptions) stay in separate sections.
+    const services = (state.services || [])
+      .map((svc) => ({ title: String((svc && svc.title) || "").trim(), description: String((svc && svc.description) || "").trim() }))
+      .filter((svc) => svc.title || svc.description);
+    const serviceListEl = $("#paperServiceList");
+    if (serviceListEl) {
+      const titles = services.filter((svc) => svc.title);
+      serviceListEl.innerHTML = titles.length
+        ? titles.map((svc) => `<div class="service-title">${esc(svc.title)}</div>`).join("")
+        : `<div class="service-title">—</div>`;
+    }
+    const reportText = services.map((svc) => svc.description).filter(Boolean).join("\n\n");
+    setText("paperReport", reportText || "—");
+    show($("#sectionReport"), !!reportText);
 
     // Payment
     setText("paperPayment", paymentText() || "—");
@@ -1384,7 +1608,7 @@
     show($("#sectionAdditional"), !!additional);
 
     // Signature
-    const city = (state.city || "").trim();
+    const city = normalizeCityText(state.city).trim();
     let sign = "";
     if (city && fdate) sign = `${city}, ${fdate}`;
     else if (city) sign = city;
@@ -1392,17 +1616,23 @@
     setText("paperSignDate", sign);
     applySignatureToPaper();
 
-    // Photos
+    // Photos: optional slots; only attached photos are shown.
+    const attachedCount = photos.filter(Boolean).length;
+    const photosSectionEl = $("#paperPhotosSection");
+    if (photosSectionEl) photosSectionEl.hidden = attachedCount === 0;
     for (let i = 0; i < 3; i++) {
       const img = document.getElementById(`paperPhoto${i}`);
       const empty = document.getElementById(`paperPhotoEmpty${i}`);
+      const item = document.getElementById(`paperPhotoItem${i}`);
       const src = photos[i];
+      if (item) item.hidden = !src;
       if (img) {
         if (src) {
           if (img.getAttribute("src") !== src) {
             img.onerror = () => {
               img.hidden = true;
               if (empty) empty.hidden = false;
+              if (item) item.hidden = true;
             };
             img.src = src;
           }
@@ -1411,7 +1641,7 @@
         } else {
           img.removeAttribute("src");
           img.hidden = true;
-          if (empty) empty.hidden = false;
+          if (empty) empty.hidden = true;
         }
       }
       setText(`paperPhotoDate${i}`, fdate);
@@ -1445,14 +1675,16 @@
     setText("receiptPayerName", String(receipt.payerName || "").trim() || "—");
     setText("receiptDocType", receiptDocLabel());
     setText("receiptPayerDoc", String(receipt.payerDoc || "").trim() || "—");
-    setText("receiptPayerAddress", String(receipt.payerAddress || "").trim() || "—");
+    setText("receiptPayerAddress", normalizeCityText(receipt.payerAddress).trim() || "—");
     setText("receiptAmount", formatBRL(receipt.amount) || "R$ 0,00");
     setText("receiptDateInline", fdate || "—");
     setText("receiptServiceTitle", String(receipt.serviceTitle || "").trim() || "—");
-    setText("receiptServiceDesc", String(receipt.serviceDescription || "").trim());
+    const receiptDesc = String(receipt.serviceDescription || "").trim();
+    setText("receiptServiceDesc", receiptDesc);
+    show($("#receiptReportSection"), !!receiptDesc);
     setText("receiptPayment", receiptPaymentText());
 
-    const city = String(receipt.city || "").trim();
+    const city = normalizeCityText(receipt.city).trim();
     let sign = "";
     if (city && fdate) sign = `${city}, ${fdate}`;
     else if (city) sign = city;
@@ -1486,10 +1718,10 @@
       ["Endereço", [address, location, state.clientCep ? `CEP ${state.clientCep}` : ""].filter(Boolean).join(" · ")],
       ["Imóvel / matrícula", (state.propertyId || "").trim()],
       ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
-      ["Serviço", (state.serviceTitle || "").trim()],
-      ["Descrição", (state.serviceDescription || "").trim()],
+      ["Serviços", (state.serviceTitle || "").trim()],
+      ["Relatório", (state.serviceDescription || "").trim()],
       ["Pagamento", paymentText()],
-      ["Fotos", `${photos.filter(Boolean).length} de 3 anexadas`],
+      ["Fotos", (() => { const n = photos.filter(Boolean).length; return n ? `${n} foto${n > 1 ? "s" : ""} anexada${n > 1 ? "s" : ""}` : "Nenhuma foto anexada"; })()],
       ["Observações", (state.additionalInfo || "").trim()]
     ];
     box.innerHTML = rows.map(([key, value]) => (
@@ -1511,10 +1743,14 @@
     // The paper is display:none while the mobile preview is closed; measuring
     // it then would report a false overflow.
     if (!el.offsetHeight) return false;
-    const photosSection = $(".photos-section", el);
     const footer = $(".doc-footer", el);
-    if (!photosSection || !footer) return false;
-    const bottom = photosSection.offsetTop + photosSection.offsetHeight;
+    if (!footer) return false;
+    let bottom = 0;
+    Array.from(el.children).forEach((child) => {
+      if (child === footer || child.hidden) return;
+      if (!child.offsetHeight) return;
+      bottom = Math.max(bottom, child.offsetTop + child.offsetHeight);
+    });
     return bottom > footer.offsetTop - 10;
   }
 
@@ -1792,35 +2028,253 @@
     }
   }
 
-  async function cropToSquare(file) {
-    const decoded = await decodePhoto(file);
+  function decodePhotoSource(source) {
+    if (source && typeof source === "object" && typeof source.arrayBuffer === "function") {
+      return decodePhoto(source);
+    }
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.onload = () => {
+        if (!img.naturalWidth || !img.naturalHeight) {
+          reject(new Error("empty-image"));
+          return;
+        }
+        resolve({
+          image: img,
+          width: img.naturalWidth,
+          height: img.naturalHeight,
+          cleanup: () => {}
+        });
+      };
+      img.onerror = () => reject(new Error("decode"));
+      img.src = String(source || "");
+    });
+  }
+
+  function photoAdjustGeometry() {
+    if (!photoAdjust || !photoAdjust.decoded) return null;
+    const { width, height } = photoAdjust.decoded;
+    const { rotation, zoom } = photoAdjust;
+    const swapped = rotation % 180 !== 0;
+    const minSide = Math.min(width, height);
+    const dw = ((swapped ? height : width) / minSide) * zoom;
+    const dh = ((swapped ? width : height) / minSide) * zoom;
+    return {
+      maxOx: Math.max(0, (dw - 1) / 2),
+      maxOy: Math.max(0, (dh - 1) / 2)
+    };
+  }
+
+  function clampPhotoAdjust() {
+    const geo = photoAdjustGeometry();
+    if (!geo || !photoAdjust) return;
+    photoAdjust.ox = Math.max(-geo.maxOx, Math.min(geo.maxOx, photoAdjust.ox));
+    photoAdjust.oy = Math.max(-geo.maxOy, Math.min(geo.maxOy, photoAdjust.oy));
+  }
+
+  function drawPhotoAdjust(ctx, size) {
+    if (!photoAdjust || !photoAdjust.decoded) return;
+    const { image, width, height } = photoAdjust.decoded;
+    const { rotation, zoom } = photoAdjust;
+    const minSide = Math.min(width, height);
+    const scale = (size / minSide) * zoom;
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.translate(size / 2 + photoAdjust.ox * size, size / 2 + photoAdjust.oy * size);
+    ctx.rotate((rotation * Math.PI) / 180);
+    ctx.drawImage(image, (-width * scale) / 2, (-height * scale) / 2, width * scale, height * scale);
+    ctx.restore();
+  }
+
+  function renderPhotoAdjustPreview() {
+    const canvas = $("#photoAdjustCanvas");
+    if (!canvas || !photoAdjust || !photoAdjust.decoded) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) drawPhotoAdjust(ctx, canvas.width);
+  }
+
+  function syncPhotoAdjustControls() {
+    const zoomInput = $("#photoAdjustZoom");
+    if (zoomInput && photoAdjust) zoomInput.value = String(photoAdjust.zoom);
+  }
+
+  function openPhotoAdjust(index, source, { existing = false } = {}) {
+    const dialog = $("#photoAdjustDialog");
+    if (!dialog) return;
+    if (photoAdjust) closePhotoAdjust({ keepDialog: true });
+    const token = { index, existing, decoded: null, rotation: 0, zoom: 1, ox: 0, oy: 0, dragging: false, pointerId: null, lastX: 0, lastY: 0 };
+    photoAdjust = token;
+    decodePhotoSource(source).then((decoded) => {
+      if (photoAdjust !== token) { decoded.cleanup(); return; }
+      token.decoded = decoded;
+      const canvas = $("#photoAdjustCanvas");
+      if (canvas) {
+        canvas.width = 720;
+        canvas.height = 720;
+      }
+      clampPhotoAdjust();
+      renderPhotoAdjustPreview();
+      syncPhotoAdjustControls();
+      body.classList.add("modal-open");
+      openDialog(dialog);
+    }).catch(() => {
+      if (photoAdjust === token) {
+        photoAdjust = null;
+        showToast("Não foi possível ler esta imagem. Tente outra foto ou converta para JPG.", "error");
+      }
+    });
+  }
+
+  function closePhotoAdjust({ keepDialog = false } = {}) {
+    const dialog = $("#photoAdjustDialog");
+    if (dialog && dialog.open && !keepDialog) dialog.close();
+    if (photoAdjust && photoAdjust.decoded) photoAdjust.decoded.cleanup();
+    photoAdjust = null;
+    if (!keepDialog) setBodyModalOpenState();
+  }
+
+  function applyPhotoAdjust() {
+    if (!photoAdjust || !photoAdjust.decoded) return;
+    const { decoded, index, existing } = photoAdjust;
+    const { width, height } = decoded;
+    const out = Math.min(1000, Math.max(600, Math.min(width, height)));
+    const canvas = document.createElement("canvas");
+    canvas.width = out;
+    canvas.height = out;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      showToast("Não foi possível ajustar esta foto.", "error");
+      return;
+    }
+    drawPhotoAdjust(ctx, out);
+    let dataUrl = "";
     try {
-      const { image, width, height } = decoded;
-      const side = Math.min(width, height);
-      const out = Math.min(1000, Math.max(600, side));
-      const canvas = document.createElement("canvas");
-      canvas.width = out;
-      canvas.height = out;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) throw new Error("no-canvas");
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(
-        image,
-        (width - side) / 2,
-        (height - side) / 2,
-        side,
-        side,
-        0,
-        0,
-        out,
-        out
-      );
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-      if (!dataUrl || dataUrl.length < 64) throw new Error("encode");
-      return dataUrl;
-    } finally {
-      decoded.cleanup();
+      dataUrl = canvas.toDataURL("image/jpeg", 0.88);
+    } catch { dataUrl = ""; }
+    if (!dataUrl || dataUrl.length < 64) {
+      showToast("Não foi possível ajustar esta foto.", "error");
+      return;
+    }
+    photos[index] = dataUrl;
+    draftDirty = true;
+    renderPhotosForm();
+    renderPaper();
+    renderReview();
+    schedulePhotoSave();
+    scheduleSave();
+    closePhotoAdjust();
+    showToast(existing ? "Foto ajustada." : "Foto adicionada.");
+  }
+
+  function wirePhotoAdjust() {
+    if (photoAdjustWired) return;
+    photoAdjustWired = true;
+    const dialog = $("#photoAdjustDialog");
+    if (!dialog) return;
+    const canvas = $("#photoAdjustCanvas");
+    const zoomInput = $("#photoAdjustZoom");
+
+    const closeFromDialog = () => {
+      if (photoAdjust) closePhotoAdjust();
+      else setBodyModalOpenState();
+    };
+    const closeX = $("#photoAdjustClose");
+    const cancel = $("#photoAdjustCancel");
+    if (closeX) closeX.addEventListener("click", closeFromDialog);
+    if (cancel) cancel.addEventListener("click", closeFromDialog);
+    dialog.addEventListener("click", (e) => { if (e.target === dialog) closeFromDialog(); });
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeFromDialog();
+    });
+    dialog.addEventListener("close", () => {
+      if (photoAdjust) {
+        if (photoAdjust.decoded) photoAdjust.decoded.cleanup();
+        photoAdjust = null;
+      }
+      setBodyModalOpenState();
+    });
+
+    const apply = $("#photoAdjustApply");
+    if (apply) apply.addEventListener("click", applyPhotoAdjust);
+
+    const rotate = $("#photoAdjustRotate");
+    if (rotate) {
+      rotate.addEventListener("click", () => {
+        if (!photoAdjust || !photoAdjust.decoded) return;
+        photoAdjust.rotation = (photoAdjust.rotation + 90) % 360;
+        clampPhotoAdjust();
+        renderPhotoAdjustPreview();
+      });
+    }
+    const reset = $("#photoAdjustReset");
+    if (reset) {
+      reset.addEventListener("click", () => {
+        if (!photoAdjust || !photoAdjust.decoded) return;
+        photoAdjust.rotation = 0;
+        photoAdjust.zoom = 1;
+        photoAdjust.ox = 0;
+        photoAdjust.oy = 0;
+        syncPhotoAdjustControls();
+        renderPhotoAdjustPreview();
+      });
+    }
+    if (zoomInput) {
+      zoomInput.addEventListener("input", () => {
+        if (!photoAdjust || !photoAdjust.decoded) return;
+        const value = parseFloat(zoomInput.value);
+        photoAdjust.zoom = Number.isFinite(value) ? Math.max(1, Math.min(3, value)) : 1;
+        clampPhotoAdjust();
+        renderPhotoAdjustPreview();
+      });
+    }
+    if (canvas) {
+      const endDrag = (e) => {
+        if (!photoAdjust) return;
+        photoAdjust.dragging = false;
+        if (photoAdjust.pointerId !== null && canvas.hasPointerCapture && canvas.hasPointerCapture(photoAdjust.pointerId)) {
+          try { canvas.releasePointerCapture(photoAdjust.pointerId); } catch { /* ignore */ }
+        }
+        photoAdjust.pointerId = null;
+      };
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!photoAdjust || !photoAdjust.decoded) return;
+        e.preventDefault();
+        photoAdjust.dragging = true;
+        photoAdjust.pointerId = e.pointerId;
+        photoAdjust.lastX = e.clientX;
+        photoAdjust.lastY = e.clientY;
+        try { canvas.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      });
+      canvas.addEventListener("pointermove", (e) => {
+        if (!photoAdjust || !photoAdjust.decoded || !photoAdjust.dragging) return;
+        e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const dx = (e.clientX - photoAdjust.lastX) / rect.width;
+        const dy = (e.clientY - photoAdjust.lastY) / rect.height;
+        photoAdjust.lastX = e.clientX;
+        photoAdjust.lastY = e.clientY;
+        photoAdjust.ox += dx;
+        photoAdjust.oy += dy;
+        clampPhotoAdjust();
+        renderPhotoAdjustPreview();
+      });
+      canvas.addEventListener("pointerup", endDrag);
+      canvas.addEventListener("pointercancel", endDrag);
+      canvas.addEventListener("wheel", (e) => {
+        if (!photoAdjust || !photoAdjust.decoded) return;
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 0.08 : -0.08;
+        photoAdjust.zoom = Math.max(1, Math.min(3, photoAdjust.zoom + step));
+        clampPhotoAdjust();
+        syncPhotoAdjustControls();
+        renderPhotoAdjustPreview();
+      }, { passive: false });
     }
   }
 
@@ -1840,15 +2294,7 @@
     }
     showToast("Preparando foto…");
     try {
-      const dataUrl = await cropToSquare(file);
-      photos[index] = dataUrl;
-      draftDirty = true;
-      renderPhotosForm();
-      renderPaper();
-      renderReview();
-      schedulePhotoSave();
-      scheduleSave();
-      showToast("Foto adicionada.");
+      openPhotoAdjust(index, file, { existing: false });
     } catch {
       showToast("Não foi possível ler esta imagem. Tente outra foto ou converta para JPG.", "error");
     }
@@ -1859,9 +2305,19 @@
       const wrap = $(".photo-thumb-wrap", card) || card;
       const thumb = $(".photo-thumb", card);
       const input = $("[data-photo-input]", card);
+      const cameraInput = $("[data-photo-camera]", card);
+      const cameraBtn = $('[data-action="camera"]', card);
+      const galleryBtn = $('[data-action="gallery"]', card);
       const removeBtn = $('[data-action="remove"]', card);
       const labelInput = $("[data-photo-label]", card);
 
+      if (thumb) {
+        thumb.addEventListener("click", (e) => {
+          e.preventDefault();
+          if (photos[index]) openPhotoAdjust(index, photos[index], { existing: true });
+          else input.click();
+        });
+      }
       input.addEventListener("click", () => {
         // Clear before the picker opens so the same file can be chosen again.
         input.value = "";
@@ -1871,6 +2327,20 @@
         if (file) await handlePhotoFile(index, file);
         input.value = "";
       });
+      if (cameraInput) {
+        cameraInput.addEventListener("click", () => { cameraInput.value = ""; });
+        cameraInput.addEventListener("change", async () => {
+          const file = cameraInput.files && cameraInput.files[0];
+          if (file) await handlePhotoFile(index, file);
+          cameraInput.value = "";
+        });
+      }
+      if (cameraBtn && cameraInput) {
+        cameraBtn.addEventListener("click", () => cameraInput.click());
+      }
+      if (galleryBtn) {
+        galleryBtn.addEventListener("click", () => input.click());
+      }
 
       removeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2185,6 +2655,7 @@
       return category === item.category ? item : { ...item, category };
     });
     finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    normalizeDocCityFields();
   }
 
   function loadImageFromSrc(src) {
@@ -2360,7 +2831,11 @@
 
   async function saveRecibo({ silent = false } = {}) {
     if (!validateRecibo()) return false;
-    const existing = recibos.find((r) => r.id === currentReciboId);
+    const isTeam = !!(teamEditing && teamEditing.kind === "recibos");
+    const teamAuthorId = isTeam ? teamEditing.authorId : "";
+    const existing = isTeam
+      ? teamData.recibos.find((r) => r.id === currentReciboId && r.__authorId === teamAuthorId)
+      : recibos.find((r) => r.id === currentReciboId);
     const now = new Date().toISOString();
     const id = currentReciboId || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
     const rec = {
@@ -2376,6 +2851,13 @@
       updatedAt: now,
       state: { ...receipt }
     };
+    if (isTeam) {
+      const saved = await saveTeamEditedItem("recibos", rec, { silent, authorId: teamAuthorId });
+      if (!saved) return false;
+      currentReciboId = id;
+      renderReceipt();
+      return true;
+    }
     if (existing) recibos = recibos.map((item) => (item.id === id ? rec : item));
     else recibos.unshift(rec);
     recibos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
@@ -2410,6 +2892,23 @@
       </article>`;
   }
 
+  function focusServiceField(index = 0) {
+    const input = $(`[data-service-title="${index}"]`, els.form) || $("[data-service-title]", els.form);
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
+  function firstMissingServiceIndex() {
+    if (!Array.isArray(state.services) || !state.services.length) return 0;
+    const index = state.services.findIndex((svc) => !String((svc && svc.title) || "").trim());
+    if (index !== -1) return index;
+    return state.services.some((svc) => String((svc && svc.title) || "").trim()) ? -1 : 0;
+  }
+
   async function saveLaudo({ silent = false } = {}) {
     if (!String(state.clientName || "").trim()) {
       setStep(0);
@@ -2418,10 +2917,11 @@
       showToast("Informe o nome do cliente para salvar.", "error");
       return false;
     }
-    if (!String(state.serviceTitle || "").trim()) {
+    const missingService = firstMissingServiceIndex();
+    if (missingService !== -1) {
       setStep(1);
       if (body.classList.contains("preview-open")) closePreview();
-      focusField("serviceTitle");
+      focusServiceField(missingService);
       showToast("Informe o serviço oferecido.", "error");
       return false;
     }
@@ -2432,7 +2932,11 @@
       return false;
     }
 
-    const existing = laudos.find((l) => l.id === currentLaudoId);
+    syncLaudoDerivedState(state);
+    const isTeam = !!(teamEditing && teamEditing.kind === "laudos");
+    const existing = isTeam
+      ? teamData.laudos.find((l) => l.id === currentLaudoId && l.__authorId === teamEditing.authorId)
+      : laudos.find((l) => l.id === currentLaudoId);
     const now = new Date().toISOString();
     const id = currentLaudoId || `l${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
     const thumb = await makeThumb(photos.find(Boolean));
@@ -2445,11 +2949,20 @@
       serviceTitle: (state.serviceTitle || "").trim(),
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
-      state: { ...state },
+      state: JSON.parse(JSON.stringify(state)),
       photoLabels: photoLabels.slice(),
       photoCount: photos.filter(Boolean).length,
       thumb
     };
+    if (isTeam) {
+      const canPushPhotos = teamEditing.photosLoaded !== false || photos.some(Boolean);
+      return saveTeamEditedItem("laudos", rec, {
+        silent,
+        photos: canPushPhotos ? photos.slice() : null,
+        photoLabels: canPushPhotos ? photoLabels.slice() : null,
+        authorId: teamEditing.authorId
+      });
+    }
 
     if (existing) laudos = laudos.map((item) => (item.id === id ? rec : item));
     else laudos.unshift(rec);
@@ -3015,7 +3528,11 @@
 
   async function saveOrcamento({ silent = false } = {}) {
     if (!validateOrcamento()) return false;
-    const existing = orcamentos.find((r) => r.id === currentBudgetId);
+    const isTeam = !!(teamEditing && teamEditing.kind === "orcamentos");
+    const teamAuthorId = isTeam ? teamEditing.authorId : "";
+    const existing = isTeam
+      ? teamData.orcamentos.find((r) => r.id === currentBudgetId && r.__authorId === teamAuthorId)
+      : orcamentos.find((r) => r.id === currentBudgetId);
     const now = new Date().toISOString();
     const id = currentBudgetId || `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
     if (!String(budget.number || "").trim()) budget.number = nextBudgetNumber();
@@ -3041,6 +3558,13 @@
       updatedAt: now,
       state: { ...budget, items }
     };
+    if (isTeam) {
+      const saved = await saveTeamEditedItem("orcamentos", rec, { silent, authorId: teamAuthorId });
+      if (!saved) return false;
+      currentBudgetId = id;
+      renderBudgetPreview();
+      return true;
+    }
     if (existing) orcamentos = orcamentos.map((item) => (item.id === id ? rec : item));
     else orcamentos.unshift(rec);
     orcamentos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
@@ -3057,6 +3581,8 @@
   }
 
   function startNewOrcamento(client = null) {
+    teamEditing = null;
+    renderTeamEditBars();
     budget = emptyBudget();
     budget.number = nextBudgetNumber();
     budget.date = todayISO();
@@ -3076,6 +3602,8 @@
   function openOrcamento(id) {
     const rec = orcamentos.find((r) => r.id === id);
     if (!rec) return;
+    teamEditing = null;
+    renderTeamEditBars();
     budget = { ...emptyBudget(), ...(rec.state || {}) };
     delete budget.paymentMode;
     delete budget.paymentCustom;
@@ -3138,6 +3666,7 @@
   function renderDraftBanner() {
     const banner = $("#draftBanner");
     if (!banner) return;
+    if (teamEditing) { banner.hidden = true; return; }
     const visible = draftHasContent() && (!currentLaudoId || draftDirty);
     banner.hidden = !visible;
     if (!visible) return;
@@ -3284,24 +3813,38 @@
   function validate() {
     const checks = [
       { key: "clientName", step: 0, msg: "Informe o nome do cliente." },
-      { key: "serviceTitle", step: 1, msg: "Informe o serviço oferecido." },
       { key: "laudoDate", step: 4, msg: "Defina a data do laudo." }
     ];
     $$(".invalid", els.form).forEach((el) => el.classList.remove("invalid"));
 
-    for (const check of checks) {
-      if (!String(state[check.key] || "").trim()) {
-        setStep(check.step);
-        if (body.classList.contains("preview-open")) closePreview();
-        focusField(check.key);
-        showToast(check.msg, "error");
-        return false;
-      }
+    if (!String(state.clientName || "").trim()) {
+      setStep(0);
+      if (body.classList.contains("preview-open")) closePreview();
+      focusField("clientName");
+      showToast("Informe o nome do cliente.", "error");
+      return false;
+    }
+    const missingService = firstMissingServiceIndex();
+    if (missingService !== -1) {
+      setStep(1);
+      if (body.classList.contains("preview-open")) closePreview();
+      focusServiceField(missingService);
+      showToast("Informe o serviço oferecido.", "error");
+      return false;
+    }
+    if (!String(state.laudoDate || "").trim()) {
+      setStep(4);
+      if (body.classList.contains("preview-open")) closePreview();
+      focusField("laudoDate");
+      showToast("Defina a data do laudo.", "error");
+      return false;
     }
     return true;
   }
 
   function startNewLaudo() {
+    teamEditing = null;
+    renderTeamEditBars();
     state = emptyState();
     state.laudoNumber = nextDocumentNumber();
     state.laudoDate = todayISO();
@@ -3324,6 +3867,7 @@
   }
 
   function draftNeedsConfirm() {
+    if (teamEditing && teamEditing.kind === "laudos") return false;
     return draftHasContent() && (!currentLaudoId || draftDirty);
   }
 
@@ -3372,7 +3916,8 @@
           await idb.set(`laudo:${id}`, stored);
         }
       }
-      state = { ...emptyState(), ...(rec.state || {}) };
+      teamEditing = null;
+      state = normalizeLaudoState(rec.state || {});
       photoLabels = Array.isArray(rec.photoLabels) && rec.photoLabels.length === 3
         ? rec.photoLabels.slice()
         : [...DEFAULT_LABELS];
@@ -3422,6 +3967,8 @@
   }
 
   function startNewRecibo() {
+    teamEditing = null;
+    renderTeamEditBars();
     receipt = emptyReceipt();
     receipt.number = nextDocumentNumber();
     receipt.date = todayISO();
@@ -3440,6 +3987,8 @@
 
   function startReciboForClient(client) {
     if (!client) return startNewRecibo();
+    teamEditing = null;
+    renderTeamEditBars();
     receipt = emptyReceipt();
     receipt.number = nextDocumentNumber();
     receipt.date = todayISO();
@@ -3448,9 +3997,9 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
+    receipt.payerAddress = normalizeCityText([client.address, client.number, client.neighborhood, client.city]
       .filter(Boolean)
-      .join(", ");
+      .join(", "));
     currentReciboId = null;
     cityManual.recibo = false;
     payerCollapsed = true;
@@ -3466,6 +4015,8 @@
 
   function startReciboFromLaudo() {
     const client = clientes.find((c) => norm(c.name) === norm(state.clientName));
+    teamEditing = null;
+    renderTeamEditBars();
     receipt = emptyReceipt();
     receipt.number = nextDocumentNumber();
     receipt.date = todayISO();
@@ -3474,9 +4025,10 @@
     receipt.payerDoc = state.clientCnpj || (client && client.cnpj) || "";
     receipt.payerCep = state.clientCep || (client && client.cep) || "";
     receipt.payerPhone = state.clientPhone || (client && client.phone) || "";
-    receipt.payerAddress = [paperAddress(), state.clientNeighborhood, state.clientCity]
+    syncLaudoDerivedState(state);
+    receipt.payerAddress = normalizeCityText([paperAddress(), state.clientNeighborhood, state.clientCity]
       .filter(Boolean)
-      .join(", ");
+      .join(", "));
     receipt.serviceTitle = state.serviceTitle || "";
     receipt.serviceDescription = state.serviceDescription || "";
     currentReciboId = null;
@@ -3531,6 +4083,10 @@
     if (!rec) return;
     receipt = { ...emptyReceipt(), ...(rec.state || {}) };
     if (!receipt.number) receipt.number = rec.number || "";
+    receipt.payerAddress = normalizeCityText(receipt.payerAddress);
+    receipt.city = normalizeCityText(receipt.city);
+    teamEditing = null;
+    renderTeamEditBars();
     currentReciboId = id;
     payerCollapsed = false;
     cityManual.recibo = true;
@@ -3571,9 +4127,9 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = [client.address, client.number, client.neighborhood, client.city]
+    receipt.payerAddress = normalizeCityText([client.address, client.number, client.neighborhood, client.city]
       .filter(Boolean)
-      .join(", ");
+      .join(", "));
     payerCollapsed = true;
     bindReceiptForm();
     renderReceipt();
@@ -3595,6 +4151,8 @@
   function doUseCliente(id) {
     const client = clientes.find((c) => c.id === id);
     if (!client) return;
+    teamEditing = null;
+    renderTeamEditBars();
     state = {
       ...emptyState(),
       laudoNumber: nextDocumentNumber(),
@@ -3649,22 +4207,54 @@
     el.classList.toggle("is-error", tone === "error");
   }
 
-  function openClientDialog(id) {
-    const client = clientes.find((c) => c.id === id);
-    if (!client) return;
-    editingClientId = id;
+  function fillClientDialogFields(client) {
     Object.entries(CLIENT_EDIT_FIELDS).forEach(([fieldId, key]) => {
       const input = document.getElementById(fieldId);
       if (input) input.value = client[key] || "";
     });
     cnpjStatus($("#clientEditCnpjStatus"), "");
     setClientCepStatus("");
+  }
+
+  function openClientDialog(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    if (teamEditing && teamEditing.kind === "clientes") {
+      teamEditing = null;
+      renderTeamEditBars();
+    }
+    editingClientId = id;
+    const deleteBtn = $("#clientDeleteBtn");
+    if (deleteBtn) deleteBtn.hidden = false;
+    fillClientDialogFields(client);
+    body.classList.add("modal-open");
+    openDialog(els.clientDialog);
+  }
+
+  function openTeamClientEdit(item, ctx) {
+    if (!item) return;
+    teamEditing = { ...ctx, kind: "clientes", authorId: ctx.authorId, id: item.id };
+    renderTeamEditBars();
+    editingClientId = item.id;
+    const deleteBtn = $("#clientDeleteBtn");
+    if (deleteBtn) deleteBtn.hidden = true;
+    fillClientDialogFields(item);
     body.classList.add("modal-open");
     openDialog(els.clientDialog);
   }
 
   function closeClientDialog() {
+    const ctx = teamEditing && teamEditing.kind === "clientes" ? { ...teamEditing } : null;
     if (els.clientDialog.open) els.clientDialog.close();
+    if (ctx) {
+      editingClientId = null;
+      teamEditing = null;
+      renderTeamEditBars();
+      body.classList.remove("modal-open");
+      finishTeamEdit(ctx, "clientes");
+      showToast("Edição cancelada.");
+      return;
+    }
     body.classList.remove("modal-open");
   }
 
@@ -3733,9 +4323,16 @@
     clientCepTimer = setTimeout(() => lookupClientEditCep(cep), 350);
   }
 
-  function saveClientDialog() {
-    const client = clientes.find((c) => c.id === editingClientId);
-    if (!client) return closeClientDialog();
+  async function saveClientDialog() {
+    const isTeam = !!(teamEditing && teamEditing.kind === "clientes");
+    const teamCtx = isTeam ? { ...teamEditing } : null;
+    const client = isTeam
+      ? teamData.clientes.find((c) => c.id === editingClientId && c.__authorId === teamCtx.authorId)
+      : clientes.find((c) => c.id === editingClientId);
+    if (!client) {
+      closeClientDialog();
+      return;
+    }
     const values = {};
     Object.entries(CLIENT_EDIT_FIELDS).forEach(([fieldId, key]) => {
       const input = document.getElementById(fieldId);
@@ -3753,6 +4350,14 @@
     values.cnpj = formatCpfCnpj(values.cnpj);
     values.cep = formatCep(values.cep);
     const rec = { ...client, ...values, updatedAt: new Date().toISOString() };
+    if (isTeam) {
+      const saved = await saveTeamEditedItem("clientes", rec, { authorId: teamCtx.authorId });
+      if (!saved) return;
+      if (els.clientDialog.open) els.clientDialog.close();
+      body.classList.remove("modal-open");
+      finishTeamEdit(teamCtx, "clientes");
+      return;
+    }
     clientes = clientes.map((c) => (c.id === client.id ? rec : c));
     clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     persistClientes();
@@ -4273,6 +4878,10 @@
   }
 
   function resetAgendaForm() {
+    if (teamEditing && teamEditing.kind === "agenda") {
+      teamEditing = null;
+      renderTeamEditBars();
+    }
     agendaEditingId = null;
     agendaCepData = null;
     agendaCepDataCep = "";
@@ -4333,10 +4942,9 @@
     setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
   }
 
-  function editAgenda(id) {
-    const item = agenda.find((entry) => entry.id === id);
+  function fillAgendaFormFromItem(item) {
     if (!item) return;
-    agendaEditingId = id;
+    agendaEditingId = item.id;
     cancelAgendaCepLookup();
     Object.entries(AGENDA_FIELDS).forEach(([fieldId, key]) => {
       const el = document.getElementById(fieldId);
@@ -4364,12 +4972,34 @@
     toggleAgendaNumber(Boolean(cep));
     setAgendaCepStatus(cep ? "Endereço preenchido pelo CEP. Informe apenas o número." : "");
     const idInput = $("#agendaId");
-    if (idInput) idInput.value = id;
+    if (idInput) idInput.value = item.id;
     const sel = $("#agendaClientSelect");
     if (sel) sel.value = item.clientId || "";
-    setText("agendaFormTitle", "Editar compromisso");
+    setText("agendaFormTitle", teamEditing && teamEditing.kind === "agenda" ? `Editar compromisso de ${item.__authorName || "dependente"}` : "Editar compromisso");
     const cancel = $("#agendaCancelEdit");
     if (cancel) cancel.hidden = false;
+  }
+
+  function editAgenda(id) {
+    const item = agenda.find((entry) => entry.id === id);
+    if (!item) return;
+    if (teamEditing) {
+      teamEditing = null;
+      renderTeamEditBars();
+    }
+    fillAgendaFormFromItem(item);
+    navigate("agenda");
+    requestAnimationFrame(() => {
+      const form = $(".agenda-form-card");
+      if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  function openTeamAgendaEdit(item, ctx) {
+    if (!item) return;
+    teamEditing = { ...ctx, kind: "agenda", authorId: ctx.authorId, id: item.id };
+    renderTeamEditBars();
+    fillAgendaFormFromItem(item);
     navigate("agenda");
     requestAnimationFrame(() => {
       const form = $(".agenda-form-card");
@@ -4425,7 +5055,9 @@
     requestDeleteAgenda(id);
   }
 
-  function saveAgendaForm() {
+  async function saveAgendaForm() {
+    const isTeam = !!(teamEditing && teamEditing.kind === "agenda");
+    const teamCtx = isTeam ? { ...teamEditing } : null;
     const values = {};
     Object.entries(AGENDA_FIELDS).forEach(([fieldId, key]) => {
       const el = document.getElementById(fieldId);
@@ -4463,7 +5095,13 @@
       return false;
     }
 
-    const existing = agenda.find((item) => item.id === agendaEditingId);
+    const existing = isTeam
+      ? teamData.agenda.find((item) => item.id === agendaEditingId && item.__authorId === teamCtx.authorId)
+      : agenda.find((item) => item.id === agendaEditingId);
+    if (isTeam && !existing) {
+      showToast("Compromisso não encontrado. Atualize a equipe.", "error");
+      return false;
+    }
     const now = new Date().toISOString();
     const rec = {
       id: existing ? existing.id : `a${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
@@ -4473,6 +5111,13 @@
       updatedAt: now,
       notifiedReminders: []
     };
+    if (isTeam) {
+      const ok = await saveTeamEditedItem("agenda", rec, { authorId: teamCtx.authorId });
+      if (!ok) return false;
+      resetAgendaForm();
+      finishTeamEdit(teamCtx, "agenda");
+      return true;
+    }
     if (existing) agenda = agenda.map((item) => (item.id === rec.id ? rec : item));
     else agenda.unshift(rec);
     persistAgenda();
@@ -4856,6 +5501,10 @@
   }
 
   function openFinanceDialog(options = {}) {
+    if (teamEditing && teamEditing.kind === "financeiro") {
+      teamEditing = null;
+      renderTeamEditBars();
+    }
     const entry = options.id ? finances.find((item) => item.id === options.id) : null;
     const data = entry ? { ...entry } : { ...options };
     financeSource = entry ? entry.source || "manual" : (options.source || "manual");
@@ -4867,8 +5516,32 @@
     });
   }
 
+  function openTeamFinanceDialog(item, ctx) {
+    if (!item) return;
+    teamEditing = { ...ctx, kind: "financeiro", authorId: ctx.authorId, id: item.id };
+    renderTeamEditBars();
+    const data = { ...item };
+    financeSource = item.source || "manual";
+    resetFinanceForm({ ...data, id: item.id });
+    openDialog(els.financeDialog);
+    requestAnimationFrame(() => {
+      const target = data.amount ? $("#financeCategory") : $("#financeQuick");
+      if (target) target.focus({ preventScroll: true });
+    });
+  }
+
   function closeFinanceDialog() {
+    const ctx = teamEditing && teamEditing.kind === "financeiro" ? { ...teamEditing } : null;
     if (els.financeDialog && els.financeDialog.open) els.financeDialog.close();
+    if (ctx) {
+      financeEditingId = null;
+      teamEditing = null;
+      renderTeamEditBars();
+      body.classList.remove("modal-open");
+      finishTeamEdit(ctx, "financeiro");
+      showToast("Edição cancelada.");
+      return;
+    }
     body.classList.remove("modal-open");
   }
 
@@ -4914,7 +5587,9 @@
     });
   }
 
-  function saveFinanceEntry({ force = false } = {}) {
+  async function saveFinanceEntry({ force = false } = {}) {
+    const isTeam = !!(teamEditing && teamEditing.kind === "financeiro");
+    const teamCtx = isTeam ? { ...teamEditing } : null;
     const amount = parseAmount($("#financeAmount") ? $("#financeAmount").value : "");
     if (!amount || amount <= 0) {
       const input = $("#financeAmount");
@@ -4928,7 +5603,13 @@
     const date = $("#financeDate") && $("#financeDate").value ? $("#financeDate").value : todayISO();
     const category = financeCategoryName(($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros"));
     const description = (($("#financeDesc") && $("#financeDesc").value) || "").trim();
-    const existing = financeEditingId ? finances.find((item) => item.id === financeEditingId) : null;
+    const existing = isTeam
+      ? teamData.financeiro.find((item) => item.id === financeEditingId && item.__authorId === teamCtx.authorId)
+      : (financeEditingId ? finances.find((item) => item.id === financeEditingId) : null);
+    if (isTeam && !existing) {
+      showToast("Lançamento não encontrado. Atualize a equipe.", "error");
+      return false;
+    }
     const now = new Date().toISOString();
     const entry = {
       id: existing ? existing.id : `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
@@ -4941,6 +5622,18 @@
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now
     };
+
+    if (isTeam) {
+      const ok = await saveTeamEditedItem("financeiro", entry, { authorId: teamCtx.authorId });
+      if (!ok) return false;
+      financeEditingId = null;
+      if (els.financeDialog && els.financeDialog.open) els.financeDialog.close();
+      teamEditing = null;
+      renderTeamEditBars();
+      body.classList.remove("modal-open");
+      finishTeamEdit(teamCtx, "financeiro");
+      return true;
+    }
 
     if (!force && !existing) {
       const duplicate = findFinanceDuplicate(entry);
@@ -5759,7 +6452,7 @@
       if (data.doc) receipt.payerDoc = data.doc;
       if (data.phone) receipt.payerPhone = data.phone;
       if (data.cep) receipt.payerCep = data.cep;
-      const fullAddress = [data.address, data.number, data.neighborhood, data.city].filter(Boolean).join(", ");
+      const fullAddress = normalizeCityText([data.address, data.number, data.neighborhood, data.city].filter(Boolean).join(", "));
       if (fullAddress) receipt.payerAddress = fullAddress;
       payerCollapsed = false;
       bindReceiptForm();
@@ -5773,7 +6466,7 @@
       if (data.address) state.clientAddress = data.address;
       if (data.number) state.clientNumber = data.number;
       if (data.neighborhood) state.clientNeighborhood = data.neighborhood;
-      if (data.city) state.clientCity = data.city;
+      if (data.city) state.clientCity = normalizeCityText(data.city);
       if (data.propertyId) state.propertyId = data.propertyId;
       state.fromClient = false;
       draftDirty = true;
@@ -5791,7 +6484,63 @@
 
   /* ---------------- form events ---------------- */
 
+  function wireServicesForm() {
+    const list = $("#servicesList");
+    if (list) {
+      list.addEventListener("input", (e) => {
+        const titleEl = e.target.closest("[data-service-title]");
+        const descEl = e.target.closest("[data-service-desc]");
+        if (!titleEl && !descEl) return;
+        const el = titleEl || descEl;
+        const index = Number(el.dataset.serviceTitle ?? el.dataset.serviceDesc);
+        if (!Array.isArray(state.services)) state.services = [{ title: "", description: "" }];
+        if (!state.services[index]) state.services[index] = { title: "", description: "" };
+        if (titleEl) state.services[index].title = titleEl.value;
+        else state.services[index].description = descEl.value;
+        el.classList.remove("invalid");
+        if (descEl) growTextarea(descEl);
+        syncLaudoDerivedState(state);
+        draftDirty = true;
+        renderPaper();
+        renderReview();
+        renderDraftBanner();
+        scheduleSave();
+      });
+      list.addEventListener("click", (e) => {
+        const remove = e.target.closest("[data-service-remove]");
+        if (!remove) return;
+        if (!Array.isArray(state.services) || state.services.length <= 1) return;
+        const index = Number(remove.dataset.serviceRemove);
+        state.services.splice(index, 1);
+        syncLaudoDerivedState(state);
+        draftDirty = true;
+        renderServicesForm();
+        renderPaper();
+        renderReview();
+        renderDraftBanner();
+        scheduleSave();
+      });
+    }
+    const addBtn = $("#serviceAddBtn");
+    if (addBtn) {
+      addBtn.addEventListener("click", () => {
+        if (!Array.isArray(state.services)) state.services = [{ title: "", description: "" }];
+        state.services.push({ title: "", description: "" });
+        syncLaudoDerivedState(state);
+        draftDirty = true;
+        renderServicesForm();
+        renderPaper();
+        renderDraftBanner();
+        scheduleSave();
+        const inputs = $$("[data-service-title]", els.form);
+        const last = inputs[inputs.length - 1];
+        if (last) setTimeout(() => last.focus({ preventScroll: false }), 60);
+      });
+    }
+  }
+
   function wireForm() {
+    wireServicesForm();
     els.form.addEventListener("input", (e) => {
       const el = e.target;
       if (!el.matches("[data-bind]")) return;
@@ -5852,11 +6601,16 @@
         }
         return;
       }
-      if (el.matches('input[name="paymentMode"]')) {
-        state.paymentMode = el.value;
-        updatePaymentUI(el.value === "Outro");
+      if (el.matches('input[name="paymentModes"]')) {
+        const selected = new Set(Array.isArray(state.paymentModes) ? state.paymentModes : []);
+        if (el.checked) selected.add(el.value);
+        else selected.delete(el.value);
+        state.paymentModes = PAYMENT_OPTIONS.filter((mode) => selected.has(mode))
+          .concat([...selected].filter((mode) => !PAYMENT_OPTIONS.includes(mode)));
+        updatePaymentUI(el.checked && el.value === "Outro");
         draftDirty = true;
         renderPaper();
+        renderReview();
         scheduleSave();
       }
     });
@@ -5947,7 +6701,19 @@
   }
 
   function nextFrame() {
-    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      try {
+        requestAnimationFrame(() => requestAnimationFrame(finish));
+      } catch { finish(); }
+      // Se a aba estiver em segundo plano o navegador pausa o rAF; o timer evita travar.
+      setTimeout(finish, 120);
+    });
   }
 
   function pdfLibrariesReady() {
@@ -6059,7 +6825,7 @@
       currentStep === 4 &&
       body.classList.contains("view-novo") &&
       !!String(state.clientName || "").trim() &&
-      !!String(state.serviceTitle || "").trim() &&
+      firstMissingServiceIndex() === -1 &&
       !!String(state.laudoDate || "").trim()
     );
   }
@@ -6076,6 +6842,7 @@
   }
 
   function invalidatePreparedLaudo() {
+    if (suppressPreparedInvalidate) return;
     preparedLaudo = null;
     clearTimeout(prepareLaudoTimer);
     prepareLaudoTimer = null;
@@ -6103,64 +6870,20 @@
     }
   }
 
-  function laudoWhatsAppChatUrl() {
-    let digits = String(state.clientPhone || "").replace(/\D/g, "");
-    if (!digits) return "";
-    if (digits.startsWith("0")) digits = digits.replace(/^0+/, "");
-    if (digits.length === 10 || digits.length === 11) digits = `55${digits}`;
-    if (digits.length < 12) return "";
-    return `whatsapp://send?phone=${encodeURIComponent(digits)}`;
+  function laudoShareMessage() {
+    return `Laudo${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — Gota Caça Vazamentos`;
   }
 
-  function whatsAppAppAvailable() {
-    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  }
-
-  function downloadLaudoPdf(pdf, filename) {
-    saveBlobFile(pdf.output("blob"), filename);
-  }
-
-  function sendLaudoPdfToWhatsApp(pdf, filename, overflowing) {
-    downloadLaudoPdf(pdf, filename);
-    const url = laudoWhatsAppChatUrl();
-    const direct = !!url && whatsAppAppAvailable();
-    if (!direct) {
-      showToast(
-        url
-          ? "PDF baixado no aparelho."
-          : "PDF baixado. Informe o telefone do cliente para abrir a conversa no WhatsApp.",
-        url ? "" : "error"
-      );
-      return Promise.resolve("downloaded");
+  async function shareLaudoPdf(pdf, filename, overflowing) {
+    const result = await sharePdf(pdf, filename, laudoShareMessage());
+    if (overflowing) {
+      showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+    } else if (result === "shared") {
+      showToast("Laudo pronto para compartilhar!");
+    } else if (result === "downloaded") {
+      showToast("Laudo baixado no aparelho.");
     }
-    pendingLaudoAttachment = true;
-    showToast(
-      overflowing
-        ? "PDF baixado. O conteúdo pode ter sido reduzido. Anexe no WhatsApp em Anexar > Documento."
-        : "PDF baixado. Anexe no WhatsApp em Anexar > Documento.",
-      overflowing ? "error" : ""
-    );
-    // Keep this inside the click gesture so Android and iOS allow the
-    // whatsapp:// deep link. The download above is already queued.
-    location.href = url;
-    return Promise.resolve("whatsapp");
-  }
-
-  function offerLaudoShare(pdf, filename, overflowing) {
-    const phone = formatPhoneBR(state.clientPhone);
-    const direct = !!laudoWhatsAppChatUrl() && whatsAppAppAvailable();
-    askConfirm({
-      title: "PDF pronto",
-      text: overflowing
-        ? `O conteúdo ficou longo e pode ter sido reduzido. ${direct ? `O PDF será baixado e o WhatsApp abrirá na conversa ${phone}. Anexe em Anexar > Documento.` : "O PDF será baixado no aparelho."}`
-        : direct
-          ? `O PDF será baixado e o WhatsApp abrirá na conversa ${phone}. Anexe o PDF em Anexar > Documento.`
-          : "O PDF será baixado no aparelho.",
-      okLabel: direct ? "Abrir WhatsApp" : "Baixar PDF"
-    }, async () => {
-      const result = await sendLaudoPdfToWhatsApp(pdf, filename, overflowing);
-      if (result === "downloaded") offerReciboAfterLaudo();
-    });
+    return result;
   }
 
   async function downloadPdf() {
@@ -6168,22 +6891,22 @@
 
     const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
+    const isTeam = !!(teamEditing && teamEditing.kind === "laudos");
 
     const prepared =
       preparedLaudo && preparedLaudo.fingerprint === laudoShareFingerprint()
         ? preparedLaudo
         : null;
 
-    // Fast path: the PDF was already prepared on the review step. Downloading
-    // now keeps the browser's user activation for the WhatsApp deep link.
+    // Fast path: the PDF was already prepared on the review step, so the
+    // native share sheet keeps the browser's user activation.
     if (prepared) {
       preparedLaudo = null;
-      const sharePromise = sendLaudoPdfToWhatsApp(prepared.pdf, prepared.filename, prepared.overflowing);
       const savePromise = saveLaudo({ silent: true });
-      const result = await sharePromise;
+      const result = await shareLaudoPdf(prepared.pdf, prepared.filename, prepared.overflowing);
       const saved = await savePromise;
       buttons.forEach((b) => { if (b) b.disabled = false; });
-      if (result === "downloaded" && saved) offerReciboAfterLaudo();
+      if (result !== "cancelled" && saved && !isTeam) offerReciboAfterLaudo();
       return;
     }
 
@@ -6208,7 +6931,10 @@
       setBusy(false);
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
-    if (generated) offerLaudoShare(generated.pdf, generated.filename, generated.overflowing);
+    if (generated) {
+      const result = await shareLaudoPdf(generated.pdf, generated.filename, generated.overflowing);
+      if (result !== "cancelled" && !isTeam) offerReciboAfterLaudo();
+    }
   }
 
   function reciboPdfFilename() {
@@ -6221,6 +6947,7 @@
   async function downloadReciboPdf() {
     if (!validateRecibo() || !pdfLibrariesReady()) return;
 
+    const isTeam = !!(teamEditing && teamEditing.kind === "recibos");
     const buttons = [$("#reciboDownload"), $("#reciboPreviewDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
     setBusy(true);
@@ -6249,7 +6976,7 @@
       } else if (result === "downloaded") {
         showToast("Recibo baixado no aparelho.");
       }
-      if (result !== "cancelled") setTimeout(() => offerFinanceAfterRecibo(financeSnapshot), 400);
+      if (result !== "cancelled" && !isTeam) setTimeout(() => offerFinanceAfterRecibo(financeSnapshot), 400);
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
@@ -6308,6 +7035,7 @@
   /* ---------------- UI events ---------------- */
 
   function wireUI() {
+    wirePhotoAdjust();
     $("#newLaudoBtn").addEventListener("click", newLaudo);
     $("#homeNewBtn").addEventListener("click", newLaudo);
 
@@ -6340,6 +7068,10 @@
     const agendaCancelEdit = $("#agendaCancelEdit");
     if (agendaCancelEdit) {
       agendaCancelEdit.addEventListener("click", () => {
+        if (teamEditing && teamEditing.kind === "agenda") {
+          cancelTeamEdit();
+          return;
+        }
         resetAgendaForm();
         showToast("Edição cancelada.");
       });
@@ -6535,6 +7267,12 @@
       els.financeDialog.addEventListener("close", () => {
         body.classList.remove("modal-open");
         financeEditingId = null;
+        if (teamEditing && teamEditing.kind === "financeiro") {
+          const ctx = { ...teamEditing };
+          teamEditing = null;
+          renderTeamEditBars();
+          finishTeamEdit(ctx, "financeiro");
+        }
       });
     }
     const financeGroupClose = $("#financeGroupClose");
@@ -6643,6 +7381,26 @@
       if (els.companyDialog.open) els.companyDialog.close();
       body.classList.remove("modal-open");
     });
+    const companyLogoPick = $("#companyLogoPick");
+    const companyLogoInput = $("#companyLogoInput");
+    if (companyLogoPick && companyLogoInput) {
+      companyLogoPick.addEventListener("click", () => {
+        companyLogoInput.value = "";
+        companyLogoInput.click();
+      });
+      companyLogoInput.addEventListener("change", async () => {
+        const file = companyLogoInput.files && companyLogoInput.files[0];
+        if (file) await processCompanyLogo(file);
+        companyLogoInput.value = "";
+      });
+    }
+    const companyLogoReset = $("#companyLogoReset");
+    if (companyLogoReset) {
+      companyLogoReset.addEventListener("click", () => {
+        companyLogoDraft = "";
+        renderCompanyLogoPreview();
+      });
+    }
 
     const clientSave = $("#clientSave");
     if (clientSave) {
@@ -6711,11 +7469,15 @@
     els.wizardNext.addEventListener("click", () => setStep(currentStep + 1));
     els.wizardSkip.addEventListener("click", () => setStep(currentStep + 1));
     els.wizardSave.addEventListener("click", async () => {
+      const teamCtx = teamEditing && teamEditing.kind === "laudos" ? { ...teamEditing } : null;
       const saved = await saveLaudo();
-      if (saved) {
-        navigate("laudos");
-        offerReciboAfterLaudo();
+      if (!saved) return;
+      if (teamCtx) {
+        finishTeamEdit(teamCtx, "laudos");
+        return;
       }
+      navigate("laudos");
+      offerReciboAfterLaudo();
     });
     els.wizardDownload.addEventListener("click", downloadPdf);
 
@@ -6793,12 +7555,16 @@
     $("#reciboDownload").addEventListener("click", downloadReciboPdf);
     $("#reciboPreviewDownloadBtn").addEventListener("click", downloadReciboPdf);
     $("#reciboSave").addEventListener("click", async () => {
+      const teamCtx = teamEditing && teamEditing.kind === "recibos" ? { ...teamEditing } : null;
       const snapshot = { ...receipt };
       const saved = await saveRecibo();
-      if (saved) {
-        navigate("recibos");
-        offerFinanceAfterRecibo(snapshot);
+      if (!saved) return;
+      if (teamCtx) {
+        finishTeamEdit(teamCtx, "recibos");
+        return;
       }
+      navigate("recibos");
+      offerFinanceAfterRecibo(snapshot);
     });
 
     // Orçamento
@@ -6924,8 +7690,14 @@
     const orcamentoSave = $("#orcamentoSave");
     if (orcamentoSave) {
       orcamentoSave.addEventListener("click", async () => {
+        const teamCtx = teamEditing && teamEditing.kind === "orcamentos" ? { ...teamEditing } : null;
         const saved = await saveOrcamento();
-        if (saved) navigate("orcamentos");
+        if (!saved) return;
+        if (teamCtx) {
+          finishTeamEdit(teamCtx, "orcamentos");
+          return;
+        }
+        navigate("orcamentos");
       });
     }
 
@@ -6981,9 +7753,26 @@
       confirmCancelAction = null;
     });
 
+    [els.clientDialog, els.financeDialog].forEach((dialog) => {
+      if (!dialog) return;
+      dialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        if (dialog === els.clientDialog) closeClientDialog();
+        else closeFinanceDialog();
+      });
+    });
+
     [els.signatureDialog, els.installDialog, els.docChoiceDialog, els.companyDialog, els.clientDialog].forEach((dialog) => {
       if (!dialog) return;
       dialog.addEventListener("click", (e) => {
+        if (dialog === els.clientDialog) {
+          const isCloser = e.target.closest('button[value="close"]');
+          if (isCloser || e.target === dialog) {
+            e.preventDefault();
+            closeClientDialog();
+            return;
+          }
+        }
         const closer = e.target.closest('button[value="close"]');
         if (closer) {
           e.preventDefault();
@@ -7310,6 +8099,7 @@
       });
       finances.sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
     }
+    normalizeDocCityFields();
   }
 
   function cloudPersistAllLocal() {
@@ -7461,6 +8251,476 @@
 
   /* ---------------- equipe: dados dos dependentes ---------------- */
 
+  function stripTeamMeta(item) {
+    const out = {};
+    Object.keys(item || {}).forEach((key) => {
+      if (!key.startsWith("__")) out[key] = item[key];
+    });
+    return out;
+  }
+
+  function teamPaymentText(st) {
+    if (!st) return "";
+    if (Array.isArray(st.paymentModes) && st.paymentModes.length) {
+      return st.paymentModes
+        .map((mode) => (mode === "Outro" ? (String(st.paymentCustom || "").trim() || "Outro") : String(mode || "").trim()))
+        .filter(Boolean)
+        .join(" · ");
+    }
+    if (st.paymentMode === "Outro") return String(st.paymentCustom || "").trim() || "Outro";
+    return st.paymentMode || "";
+  }
+
+  function teamEditErrorToast(api, fallback) {
+    const outdated = !!(api && api.schemaOutdated);
+    if (outdated) {
+      showToast("Não foi possível salvar no dependente. Atualize o banco no Supabase executando supabase/schema.sql novamente.", "error");
+    } else {
+      showToast(fallback || "Não foi possível salvar a alteração agora. Tente novamente.", "error");
+    }
+  }
+
+  function renderTeamEditBars() {
+    const map = [
+      ["laudos", "teamEditBarLaudo", "teamEditBarLaudoText", "laudo"],
+      ["recibos", "teamEditBarRecibo", "teamEditBarReciboText", "recibo"],
+      ["orcamentos", "teamEditBarOrcamento", "teamEditBarOrcamentoText", "orçamento"]
+    ];
+    map.forEach(([kind, barId, textId, label]) => {
+      const bar = document.getElementById(barId);
+      if (!bar) return;
+      const active = !!(teamEditing && teamEditing.kind === kind);
+      bar.hidden = !active;
+      const text = document.getElementById(textId);
+      if (text && active) {
+        text.textContent = `Editando ${label} de ${teamEditing.authorName || "dependente"}`;
+      }
+    });
+  }
+
+  function teamSnapshotCurrent(kind) {
+    if (kind === "laudos") {
+      return {
+        state: JSON.parse(JSON.stringify(state)),
+        photos: photos.slice(),
+        photoLabels: photoLabels.slice(),
+        currentLaudoId,
+        draftDirty,
+        draftStep,
+        cityManualLaudo: !!cityManual.laudo
+      };
+    }
+    if (kind === "recibos") {
+      return {
+        receipt: JSON.parse(JSON.stringify(receipt)),
+        currentReciboId,
+        cityManualRecibo: !!cityManual.recibo
+      };
+    }
+    if (kind === "orcamentos") {
+      return {
+        budget: JSON.parse(JSON.stringify(budget)),
+        currentBudgetId,
+        cityManualOrcamento: !!cityManual.orcamento
+      };
+    }
+    return null;
+  }
+
+  function restoreTeamEditPrev(ctx) {
+    const prev = ctx && ctx.prev;
+    if (!prev) return;
+    if (ctx.kind === "laudos") {
+      state = prev.state;
+      photos = prev.photos;
+      photoLabels = prev.photoLabels;
+      currentLaudoId = prev.currentLaudoId || null;
+      draftDirty = !!prev.draftDirty;
+      cityManual.laudo = !!prev.cityManualLaudo;
+      renderAll();
+      setStep(Number.isFinite(prev.draftStep) ? prev.draftStep : 0);
+      schedulePhotoSave();
+    } else if (ctx.kind === "recibos") {
+      receipt = prev.receipt;
+      currentReciboId = prev.currentReciboId || null;
+      cityManual.recibo = !!prev.cityManualRecibo;
+      bindReceiptForm();
+      renderReceipt();
+    } else if (ctx.kind === "orcamentos") {
+      budget = prev.budget;
+      currentBudgetId = prev.currentBudgetId || null;
+      cityManual.orcamento = !!prev.cityManualOrcamento;
+      bindBudgetForm();
+      renderBudgetPreview();
+    }
+  }
+
+  function finishTeamEdit(ctx, tab) {
+    const reopen = !!(ctx && ctx.reopenMember);
+    teamEditing = null;
+    renderTeamEditBars();
+    restoreTeamEditPrev(ctx);
+    if (reopen) {
+      navigate((ctx && ctx.returnView) || "home");
+      teamMemberOpenId = ctx.memberId || "";
+      teamMemberOpenName = ctx.memberName || "";
+      teamMemberTab = tab || "home";
+      renderTeamMemberDialog();
+      const dialog = $("#teamMemberDialog");
+      if (dialog && teamMemberOpenId) {
+        openDialog(dialog);
+        setBodyModalOpenState();
+      }
+    } else {
+      navigate((ctx && ctx.returnView) || "home");
+    }
+  }
+
+  function cancelTeamEdit() {
+    const ctx = teamEditing;
+    if (!ctx) return;
+    if (ctx.kind === "agenda") {
+      resetAgendaForm();
+      finishTeamEdit(ctx, "agenda");
+      showToast("Edição cancelada.");
+      return;
+    }
+    if (ctx.kind === "financeiro") {
+      closeFinanceDialog();
+      return;
+    }
+    if (ctx.kind === "clientes") {
+      closeClientDialog();
+      return;
+    }
+    if (ctx.kind === "laudos" || ctx.kind === "recibos" || ctx.kind === "orcamentos") {
+      finishTeamEdit(ctx, ctx.kind);
+      showToast("Edição cancelada.");
+    }
+  }
+
+  async function saveTeamEditedItem(kind, rec, { silent = false, photos: photoBundle = null, photoLabels: photoLabelsArg = null, authorId: authorIdArg = "" } = {}) {
+    const authorId = authorIdArg || (teamEditing && teamEditing.authorId) || rec.__authorId || "";
+    const list = Array.isArray(teamData[kind]) ? teamData[kind] : [];
+    const index = list.findIndex((item) => item && item.id === rec.id && item.__authorId === authorId);
+    if (index === -1) {
+      showToast("Registro não encontrado. Atualize a equipe.", "error");
+      return false;
+    }
+    const api = cloudApi();
+    if (!api || !api.profile) {
+      showToast("Entre na sua conta para editar dados da equipe.", "error");
+      return false;
+    }
+    if (!navigator.onLine) {
+      showToast("Sem conexão para salvar alterações da equipe.", "error");
+      return false;
+    }
+    const previous = list.slice();
+    const existing = list[index];
+    const updatedItem = {
+      ...stripTeamMeta(rec),
+      __team: true,
+      __authorId: authorId,
+      __authorName: existing.__authorName || "Dependente"
+    };
+    const nextList = list.map((item, i) => (i === index ? updatedItem : item));
+    teamData[kind] = nextList;
+    try {
+      const ok = await api.pushCollections([{ key: kind, payload: nextList.map(stripTeamMeta), authorId }]);
+      if (!ok) {
+        teamData[kind] = previous;
+        teamEditErrorToast(api);
+        return false;
+      }
+      if (kind === "laudos" && photoBundle) {
+        try {
+          await api.pushPhotos(rec.id, { photos: photoBundle, photoLabels: photoLabelsArg || [] }, authorId);
+        } catch (err) {
+          console.warn("team photos", err);
+        }
+        if (api.schemaOutdated) {
+          showToast("Laudo atualizado, mas as fotos não foram enviadas. Atualize o banco no Supabase.", "error");
+        } else if (!silent) {
+          showToast("Laudo atualizado.");
+        }
+      } else if (!silent) {
+        const labels = {
+          laudos: "Laudo atualizado.",
+          recibos: "Recibo atualizado.",
+          orcamentos: "Orçamento atualizado.",
+          clientes: "Cliente atualizado.",
+          agenda: "Compromisso atualizado.",
+          financeiro: "Lançamento atualizado."
+        };
+        showToast(labels[kind] || "Item atualizado.");
+      }
+      teamLastFetch = Date.now();
+      saveTeamCache();
+      renderTeamViews();
+      return true;
+    } catch (err) {
+      console.warn("team save", err);
+      teamData[kind] = previous;
+      teamEditErrorToast(api);
+      return false;
+    }
+  }
+
+  async function deleteTeamItem(kind, authorId, id) {
+    if (!navigator.onLine) {
+      showToast("Sem conexão para excluir dados da equipe.", "error");
+      return false;
+    }
+    const api = cloudApi();
+    if (!api || !api.profile) {
+      showToast("Entre na sua conta para excluir dados da equipe.", "error");
+      return false;
+    }
+    const list = Array.isArray(teamData[kind]) ? teamData[kind] : [];
+    const previous = list.slice();
+    const nextList = list.filter((item) => !(item && item.id === id && item.__authorId === authorId));
+    if (nextList.length === previous.length) return false;
+    teamData[kind] = nextList;
+    try {
+      const ok = await api.pushCollections([{ key: kind, payload: nextList.map(stripTeamMeta), authorId }]);
+      if (!ok) {
+        teamData[kind] = previous;
+        teamEditErrorToast(api, "Não foi possível excluir agora. Tente novamente.");
+        return false;
+      }
+      if (kind === "laudos") {
+        try {
+          await api.pushPhotos(id, { photos: [null, null, null], photoLabels: ["", "", ""] }, authorId);
+        } catch (err) {
+          console.warn("team photos delete", err);
+        }
+      }
+      teamLastFetch = Date.now();
+      saveTeamCache();
+      renderTeamViews();
+      showToast("Item excluído.");
+      return true;
+    } catch (err) {
+      console.warn("team delete", err);
+      teamData[kind] = previous;
+      teamEditErrorToast(api, "Não foi possível excluir agora. Tente novamente.");
+      return false;
+    }
+  }
+
+  function teamSignatureFor(authorId) {
+    const entry = (teamData.settings || []).find((item) => item && item.__authorId === authorId);
+    return entry && typeof entry.signature === "string" ? entry.signature : "";
+  }
+
+  async function editTeamLaudo(item, ctx) {
+    const prev = teamSnapshotCurrent("laudos");
+    const api = cloudApi();
+    let bundle = null;
+    if (api && api.profile && navigator.onLine) {
+      try { bundle = await api.pullPhotos(item.id, ctx.authorId); } catch { bundle = null; }
+    }
+    state = normalizeLaudoState(JSON.parse(JSON.stringify(item.state || {})));
+    if (!String(state.laudoNumber || "").trim()) state.laudoNumber = item.number || "";
+    if (!String(state.laudoDate || "").trim()) state.laudoDate = item.date || todayISO();
+    photos = bundle && Array.isArray(bundle.photos)
+      ? [0, 1, 2].map((i) => bundle.photos[i] || null)
+      : [null, null, null];
+    photoLabels = bundle && Array.isArray(bundle.photoLabels) && bundle.photoLabels.length === 3
+      ? bundle.photoLabels.slice()
+      : (Array.isArray(item.photoLabels) && item.photoLabels.length === 3 ? item.photoLabels.slice() : [...DEFAULT_LABELS]);
+    const photosLoaded = !!(bundle && Array.isArray(bundle.photos)) || !item.photoCount;
+    currentLaudoId = item.id;
+    cityManual.laudo = true;
+    draftDirty = false;
+    teamEditing = { ...ctx, kind: "laudos", id: item.id, prev, photosLoaded };
+    renderTeamEditBars();
+    if (body.classList.contains("preview-open")) closePreview();
+    renderAll();
+    setStep(0);
+    navigate("novo");
+    showToast("Editando laudo do dependente.");
+  }
+
+  function editTeamRecibo(item, ctx) {
+    const prev = teamSnapshotCurrent("recibos");
+    receipt = { ...emptyReceipt(), ...JSON.parse(JSON.stringify(item.state || {})) };
+    if (!receipt.number) receipt.number = item.number || "";
+    if (!receipt.date) receipt.date = item.date || todayISO();
+    if (!receipt.payerName) receipt.payerName = item.payerName || "";
+    if (!String(receipt.amount || "").trim() && item.amount) receipt.amount = formatBRL(item.amount) || "";
+    receipt.payerAddress = normalizeCityText(receipt.payerAddress);
+    receipt.city = normalizeCityText(receipt.city);
+    currentReciboId = item.id;
+    payerCollapsed = false;
+    cityManual.recibo = true;
+    teamEditing = { ...ctx, kind: "recibos", id: item.id, prev };
+    renderTeamEditBars();
+    if (body.classList.contains("preview-open")) closePreview();
+    bindReceiptForm();
+    renderReceipt();
+    navigate("recibo");
+    showToast("Editando recibo do dependente.");
+  }
+
+  function editTeamOrcamento(item, ctx) {
+    const prev = teamSnapshotCurrent("orcamentos");
+    budget = { ...emptyBudget(), ...JSON.parse(JSON.stringify(item.state || {})) };
+    delete budget.paymentMode;
+    delete budget.paymentCustom;
+    if (!String(budget.number || "").trim()) budget.number = item.number || "";
+    if (!String(budget.date || "").trim()) budget.date = item.date || todayISO();
+    if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
+    budget.items = budget.items.map((entry) => ({ ...emptyBudgetItem(), ...entry }));
+    currentBudgetId = item.id;
+    cityManual.orcamento = true;
+    teamEditing = { ...ctx, kind: "orcamentos", id: item.id, prev };
+    renderTeamEditBars();
+    if (body.classList.contains("preview-open")) closePreview();
+    bindBudgetForm();
+    renderBudgetPreview();
+    navigate("orcamento");
+    showToast("Editando orçamento do dependente.");
+  }
+
+  function beginTeamEdit(kind, authorId, id) {
+    if (!navigator.onLine) {
+      showToast("Sem conexão para editar dados da equipe.", "error");
+      return;
+    }
+    const list = teamData[kind] || [];
+    const item = list.find((entry) => entry && entry.id === id && entry.__authorId === authorId);
+    if (!item) {
+      showToast("Registro não encontrado. Atualize a equipe.", "error");
+      return;
+    }
+    const reopenMember = !!teamMemberOpenId;
+    const ctx = {
+      authorId,
+      authorName: item.__authorName || "Dependente",
+      reopenMember,
+      memberId: teamMemberOpenId,
+      memberName: teamMemberOpenName,
+      returnView: VIEWS.find((name) => body.classList.contains(`view-${name}`)) || "home"
+    };
+    closeTeamItem();
+    if (teamMemberOpenId) closeTeamMember();
+    if (kind === "laudos") return editTeamLaudo(item, ctx);
+    if (kind === "recibos") return editTeamRecibo(item, ctx);
+    if (kind === "orcamentos") return editTeamOrcamento(item, ctx);
+    if (kind === "clientes") return openTeamClientEdit(item, { ...ctx, kind: "clientes", id: item.id });
+    if (kind === "agenda") return openTeamAgendaEdit(item, ctx);
+    if (kind === "financeiro") return openTeamFinanceDialog(item, ctx);
+  }
+
+  async function downloadTeamItemPdf(kind, item) {
+    if (!item || !["laudos", "recibos", "orcamentos"].includes(kind)) return;
+    if (!pdfLibrariesReady()) return;
+    const api = cloudApi();
+    const authorId = item.__authorId || "";
+    const prevState = state;
+    const prevPhotos = photos.slice();
+    const prevPhotoLabels = photoLabels.slice();
+    const prevReceipt = receipt;
+    const prevBudget = budget;
+    const prevCompany = company;
+    const prevSignature = signatureData;
+    suppressPreparedInvalidate = true;
+    setBusy(true);
+    await nextFrame();
+    try {
+      company = teamSettingsFor(authorId);
+      signatureData = teamSignatureFor(authorId);
+      let paperEl = null;
+      let exportOpts = null;
+      if (kind === "laudos") {
+        let bundle = null;
+        if (api && api.profile && navigator.onLine) {
+          try { bundle = await api.pullPhotos(item.id, authorId); } catch { bundle = null; }
+        }
+        state = normalizeLaudoState(JSON.parse(JSON.stringify(item.state || {})));
+        if (!String(state.laudoNumber || "").trim()) state.laudoNumber = item.number || "";
+        if (!String(state.laudoDate || "").trim()) state.laudoDate = item.date || todayISO();
+        photos = bundle && Array.isArray(bundle.photos)
+          ? [0, 1, 2].map((i) => bundle.photos[i] || null)
+          : [null, null, null];
+        photoLabels = bundle && Array.isArray(bundle.photoLabels) && bundle.photoLabels.length === 3
+          ? bundle.photoLabels.slice()
+          : (Array.isArray(item.photoLabels) && item.photoLabels.length === 3 ? item.photoLabels.slice() : [...DEFAULT_LABELS]);
+        renderPaper();
+        const filename = pdfFilename();
+        paperEl = els.paper;
+        exportOpts = {
+          filename,
+          title: state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico",
+          subject: "Laudo técnico hidráulico",
+          keywords: "laudo técnico, caça vazamentos, serviço hidráulico",
+          fit: applyFit
+        };
+      } else if (kind === "recibos") {
+        receipt = { ...emptyReceipt(), ...JSON.parse(JSON.stringify(item.state || {})) };
+        if (!receipt.number) receipt.number = item.number || "";
+        if (!receipt.date) receipt.date = item.date || todayISO();
+        if (!receipt.payerName) receipt.payerName = item.payerName || "";
+        if (!String(receipt.amount || "").trim() && item.amount) receipt.amount = formatBRL(item.amount) || "";
+        receipt.payerAddress = normalizeCityText(receipt.payerAddress);
+        receipt.city = normalizeCityText(receipt.city);
+        renderReceipt();
+        paperEl = els.receiptPaper;
+        exportOpts = {
+          filename: reciboPdfFilename(),
+          title: receipt.number ? `Recibo ${receipt.number}` : "Recibo",
+          subject: "Recibo de pagamento",
+          keywords: "recibo, pagamento, caça vazamentos, serviço hidráulico",
+          fit: applyReceiptFit
+        };
+      } else {
+        budget = { ...emptyBudget(), ...JSON.parse(JSON.stringify(item.state || {})) };
+        delete budget.paymentMode;
+        delete budget.paymentCustom;
+        if (!String(budget.number || "").trim()) budget.number = item.number || "";
+        if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
+        budget.items = budget.items.map((entry) => ({ ...emptyBudgetItem(), ...entry }));
+        renderBudgetPreview();
+        paperEl = els.budgetPaper;
+        exportOpts = {
+          filename: orcamentoPdfFilename(),
+          title: budget.number ? `Orçamento ${budget.number}` : "Orçamento",
+          subject: "Orçamento de serviços hidráulicos",
+          keywords: "orçamento, caça vazamentos, serviço hidráulico",
+          fit: applyBudgetFit
+        };
+      }
+      await nextFrame();
+      const { overflowing, pdf, filename } = await exportPaper(paperEl, exportOpts);
+      saveBlobFile(pdf.output("blob"), filename);
+      if (overflowing) showToast("PDF baixado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+      else showToast("PDF baixado no aparelho.");
+    } catch (err) {
+      console.error(err);
+      showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
+    } finally {
+      state = prevState;
+      photos = prevPhotos;
+      photoLabels = prevPhotoLabels;
+      receipt = prevReceipt;
+      budget = prevBudget;
+      company = prevCompany;
+      signatureData = prevSignature;
+      applyCompany();
+      applySignatureToPaper();
+      applySignatureToReceipt();
+      applySignatureToBudget();
+      renderPaper();
+      renderReceipt();
+      renderBudgetPreview();
+      suppressPreparedInvalidate = false;
+      setBusy(false);
+      invalidatePreparedLaudo();
+    }
+  }
+
   const TEAM_KIND_LABEL = {
     laudos: "laudo",
     recibos: "recibo",
@@ -7534,6 +8794,7 @@
           __authorId: authorId,
           __authorName: authorName,
           company: row.data.company && typeof row.data.company === "object" ? row.data.company : null,
+          signature: typeof row.data.signature === "string" ? row.data.signature : "",
           updatedAt: row.updatedAt || ""
         });
         return;
@@ -7696,7 +8957,7 @@
 
   /* ---------------- equipe: exibição somente leitura ---------------- */
 
-  const TEAM_PANEL_NOTE = "Criados pelos dependentes, separados por pessoa. Somente leitura.";
+  const TEAM_PANEL_NOTE = "Criados pelos dependentes, separados por pessoa. Toque para abrir, editar, baixar ou excluir.";
 
   function teamPanelHeadHTML(title, icon, note) {
     return `
@@ -7820,13 +9081,15 @@
     const count = teamClientLaudoCount(client);
     const meta = [client.phone, client.city].filter(Boolean).join(" · ");
     return `
-      <article class="record-card client-card is-team team-static">
-        <span class="client-avatar">${esc(initials || "?")}</span>
-        <span class="record-body">
-          <strong class="record-title">${esc(client.name)}</strong>
-          <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
-          <span class="record-foot"><span class="pill-soft">${esc(teamCountText(count, "laudo", "laudos"))}</span>${teamAuthorPill(client)}</span>
-        </span>
+      <article class="record-card client-card is-team">
+        <button type="button" class="client-main team-card-main" data-team-view="clientes" data-team-id="${esc(client.id)}" data-team-author="${esc(client.__authorId || "")}">
+          <span class="client-avatar">${esc(initials || "?")}</span>
+          <span class="record-body">
+            <strong class="record-title">${esc(client.name)}</strong>
+            <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
+            <span class="record-foot"><span class="pill-soft">${esc(teamCountText(count, "laudo", "laudos"))}</span>${teamAuthorPill(client)}</span>
+          </span>
+        </button>
       </article>`;
   }
 
@@ -7851,6 +9114,7 @@
           <span class="team-agenda-by">${teamAuthorPill(item)}</span>
         </div>
         <div class="agenda-card-actions">
+          <button type="button" class="agenda-action" data-team-view="agenda" data-team-id="${esc(item.id)}" data-team-author="${esc(item.__authorId || "")}"><svg class="icon"><use href="#i-list"/></svg><span>Detalhes</span></button>
           ${waze ? `<a class="agenda-action primary" href="${esc(waze)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-navigation"/></svg><span>Waze</span></a>` : ""}
           ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps (alternativa)"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
           ${whats ? `<a class="agenda-action whats" href="${esc(whats)}"><svg class="icon"><use href="#i-whatsapp"/></svg><span>WhatsApp</span></a>` : ""}
@@ -7862,16 +9126,16 @@
     const isIncome = item.type === "income";
     const amount = formatBRL(item.amount) || "R$ 0,00";
     return `
-      <article class="finance-item is-readonly ${isIncome ? "income" : "expense"}">
+      <article class="finance-item ${isIncome ? "income" : "expense"}">
         <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
-        <div class="finance-item-body">
+        <button type="button" class="finance-item-body" data-team-view="financeiro" data-team-id="${esc(item.id)}" data-team-author="${esc(item.__authorId || "")}">
           <span class="finance-item-top">
             <span class="finance-item-cat">${esc(financeCategoryOf(item))}</span>
             <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
           </span>
           <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
           <span class="team-finance-by">${teamAuthorPill(item)}</span>
-        </div>
+        </button>
         <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
       </article>`;
   }
@@ -7886,7 +9150,7 @@
       icon: "i-file",
       items,
       cardFn: teamLaudoCardHTML,
-      note: "Laudos criados pelos dependentes, separados por pessoa. Abra para ver os detalhes; só quem criou pode editar."
+      note: "Laudos criados pelos dependentes, separados por pessoa. Toque para ver, editar, baixar ou excluir."
     });
     box.hidden = !html;
     box.innerHTML = html;
@@ -7902,7 +9166,7 @@
       icon: "i-receipt",
       items,
       cardFn: teamReciboCardHTML,
-      note: "Recibos criados pelos dependentes, separados por pessoa. Somente leitura."
+      note: "Recibos criados pelos dependentes, separados por pessoa. Toque para ver, editar, baixar ou excluir."
     });
     box.hidden = !html;
     box.innerHTML = html;
@@ -7918,7 +9182,7 @@
       icon: "i-tag",
       items,
       cardFn: teamBudgetCardHTML,
-      note: "Orçamentos criados pelos dependentes, separados por pessoa. Somente leitura."
+      note: "Orçamentos criados pelos dependentes, separados por pessoa. Toque para ver, editar, baixar ou excluir."
     });
     box.hidden = !html;
     box.innerHTML = html;
@@ -7934,7 +9198,7 @@
       icon: "i-users",
       items,
       cardFn: teamClienteCardHTML,
-      note: "Clientes salvos pelos dependentes, separados por pessoa. Somente leitura."
+      note: "Clientes salvos pelos dependentes, separados por pessoa. Toque para ver, editar ou excluir."
     });
     box.hidden = !html;
     box.innerHTML = html;
@@ -7956,7 +9220,7 @@
       icon: "i-calendar",
       items,
       cardFn: teamAgendaCardHTML,
-      note: "Compromissos criados pelos dependentes, separados por pessoa. Somente leitura."
+      note: "Compromissos criados pelos dependentes, separados por pessoa. Toque em Detalhes para ver, editar ou excluir."
     });
     box.hidden = !html;
     box.innerHTML = html;
@@ -8037,7 +9301,7 @@
         </div>
         <p class="team-finance-summary-note">Os seus valores continuam nos cartões acima. Cada dependente aparece separado abaixo, com o próprio resultado.</p>
       </div>`;
-    box.innerHTML = `${teamPanelHeadHTML("Financeiro da equipe", "i-wallet", `Seus números e os dos dependentes em ${financeMonthLabel(monthKey)}, separados por pessoa. Somente leitura.`)}${summaryHtml}<div class="team-groups">${groupsHtml}</div>`;
+    box.innerHTML = `${teamPanelHeadHTML("Financeiro da equipe", "i-wallet", `Seus números e os dos dependentes em ${financeMonthLabel(monthKey)}, separados por pessoa. Toque em um lançamento para ver, editar ou excluir.`)}${summaryHtml}<div class="team-groups">${groupsHtml}</div>`;
     box.hidden = false;
   }
 
@@ -8126,8 +9390,20 @@
   function closeTeamItem() {
     const dialog = $("#teamItemDialog");
     if (dialog && dialog.open) dialog.close();
-    setBodyModalOpenState();
+    teamItemContext = null;
     teamDetailToken++;
+    setBodyModalOpenState();
+  }
+
+  function teamItemButtons(kind) {
+    const editable = !!TEAM_KIND_LABEL[kind] || ["laudos", "recibos", "orcamentos", "clientes", "agenda", "financeiro"].includes(kind);
+    const downloadable = ["laudos", "recibos", "orcamentos"].includes(kind);
+    const edit = $("#teamItemEdit");
+    const del = $("#teamItemDelete");
+    const download = $("#teamItemDownload");
+    if (edit) edit.hidden = !editable;
+    if (del) del.hidden = !editable;
+    if (download) download.hidden = !downloadable;
   }
 
   function openTeamItem(kind, authorId, id) {
@@ -8140,6 +9416,7 @@
     }
     const dialog = $("#teamItemDialog");
     if (!dialog) return;
+    teamItemContext = { kind, authorId: item.__authorId || authorId || "", id: item.id };
     let icon = "i-file";
     let title = "Detalhes";
     let bodyHtml = "";
@@ -8147,25 +9424,32 @@
     const dateText = item.date ? formatDateBR(item.date) : "";
 
     if (kind === "laudos") {
-      const st = item.state || {};
-      const address = [st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", ");
-      const payment = st.paymentMode === "Outro" ? (st.paymentCustom || "Outro") : (st.paymentMode || "");
+      const st = normalizeLaudoState(item.state || {});
+      const address = normalizeCityText([st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", "));
+      const payment = teamPaymentText(st);
+      const services = Array.isArray(st.services) && st.services.length
+        ? st.services
+        : [{ title: st.serviceTitle || "", description: st.serviceDescription || "" }];
+      const servicesHtml = services
+        .filter((entry) => String(entry.title || "").trim() || String(entry.description || "").trim())
+        .map((entry) => `<div class="team-detail-item team-detail-service">
+          <span><strong>${esc(String(entry.title || "").trim() || "Serviço")}</strong>${String(entry.description || "").trim() ? `<small>${esc(String(entry.description || "").trim())}</small>` : ""}</span>
+        </div>`).join("");
       icon = "i-file";
       title = `Laudo${item.number ? ` Nº ${item.number}` : ""}`;
       bodyHtml = `<div class="team-detail-grid">
         ${teamDetailRow("Feito por", authorText)}
-        ${teamDetailRow("Cliente", item.clientName)}
-        ${teamDetailRow("Serviço", item.serviceTitle)}
-        ${teamDetailRow("Data", dateText)}
+        ${teamDetailRow("Cliente", st.clientName || item.clientName)}
+        ${teamDetailRow("Data", dateText || formatDateBR(st.laudoDate))}
         ${teamDetailRow("Endereço", address)}
         ${teamDetailRow("Pagamento", payment)}
-        ${teamDetailRow("Descrição", st.serviceDescription)}
         ${teamDetailRow("Observações", st.additionalInfo)}
       </div>
+      ${servicesHtml ? `<h4 class="team-detail-subtitle">Serviços e relatório</h4><div class="team-detail-items">${servicesHtml}</div>` : ""}
       <div class="team-detail-photos" hidden></div>`;
     } else if (kind === "recibos") {
       const st = item.state || {};
-      const payment = st.paymentMode === "Outro" ? (st.paymentCustom || "Outro") : (st.paymentMode || "");
+      const payment = teamPaymentText(st);
       icon = "i-receipt";
       title = `Recibo${item.number ? ` Nº ${item.number}` : ""}`;
       bodyHtml = `<div class="team-detail-grid">
@@ -8175,7 +9459,7 @@
         ${teamDetailRow("Valor", item.amountText || formatBRL(item.amount))}
         ${teamDetailRow("Data", dateText)}
         ${teamDetailRow("Serviço", item.serviceTitle)}
-        ${teamDetailRow("Descrição", st.serviceDescription)}
+        ${teamDetailRow("Relatório", st.serviceDescription)}
         ${teamDetailRow("Pagamento", payment)}
         ${teamDetailRow("Cidade", st.city)}
       </div>`;
@@ -8205,6 +9489,48 @@
         ${teamDetailRow("Relatório", st.notes)}
       </div>
       ${itemsHtml ? `<h4 class="team-detail-subtitle">Serviços</h4>${itemsHtml}` : ""}`;
+    } else if (kind === "clientes") {
+      const address = [item.address, item.number, item.neighborhood, item.city].filter(Boolean).join(", ");
+      icon = "i-user";
+      title = "Cliente";
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Nome", item.name)}
+        ${teamDetailRow("Empresa", item.company)}
+        ${teamDetailRow("CPF/CNPJ", item.cnpj)}
+        ${teamDetailRow("Telefone", item.phone)}
+        ${teamDetailRow("E-mail", item.email)}
+        ${teamDetailRow("CEP", item.cep)}
+        ${teamDetailRow("Endereço", address)}
+      </div>`;
+    } else if (kind === "agenda") {
+      const status = agendaStatusInfo(item);
+      const address = [item.address, item.number, item.neighborhood, item.city].filter(Boolean).join(", ");
+      icon = "i-calendar";
+      title = "Compromisso";
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Nome", item.name || "Cliente")}
+        ${teamDetailRow("Telefone", item.phone)}
+        ${teamDetailRow("Serviço", item.service)}
+        ${teamDetailRow("Data", dateText)}
+        ${teamDetailRow("Horário", item.time)}
+        ${teamDetailRow("Duração", item.duration ? `${Number(item.duration)} min` : "")}
+        ${teamDetailRow("Status", status.label)}
+        ${teamDetailRow("Endereço", address)}
+      </div>`;
+    } else if (kind === "financeiro") {
+      const isIncome = item.type === "income";
+      icon = "i-wallet";
+      title = "Lançamento";
+      bodyHtml = `<div class="team-detail-grid">
+        ${teamDetailRow("Feito por", authorText)}
+        ${teamDetailRow("Tipo", isIncome ? "Entrada" : "Gasto")}
+        ${teamDetailRow("Valor", formatBRL(item.amount) || "R$ 0,00")}
+        ${teamDetailRow("Categoria", financeCategoryOf(item))}
+        ${teamDetailRow("Descrição", item.description)}
+        ${teamDetailRow("Data", dateText)}
+      </div>`;
     } else {
       return;
     }
@@ -8214,9 +9540,11 @@
     setText("teamItemSubtitle", `Feito por ${authorText}`);
     const iconUse = $("#teamItemIcon use");
     if (iconUse) iconUse.setAttribute("href", `#${icon}`);
+    teamItemButtons(kind);
     const bodyEl = $("#teamItemBody");
     if (bodyEl) bodyEl.innerHTML = bodyHtml;
     openDialog(dialog);
+    setBodyModalOpenState();
 
     if (kind === "laudos") {
       const api = cloudApi();
@@ -8417,7 +9745,7 @@
     if (avatar) avatar.textContent = teamInitial(name);
     setText("teamMemberName", name);
     const company = teamSettingsFor(authorId);
-    setText("teamMemberSubtitle", `Sistema de ${name} · somente leitura${company.name ? ` · ${company.name}` : ""}`);
+    setText("teamMemberSubtitle", `Sistema de ${name}${company.name ? ` · ${company.name}` : ""}`);
     const nav = $("#teamMemberNav");
     if (nav) {
       nav.innerHTML = TEAM_MEMBER_TABS.map((tab) => {
@@ -8481,8 +9809,49 @@
       if (closeX) closeX.addEventListener("click", closeTeamItem);
       if (closeBtn) closeBtn.addEventListener("click", closeTeamItem);
       dialog.addEventListener("click", (e) => { if (e.target === dialog) closeTeamItem(); });
-      dialog.addEventListener("close", () => { setBodyModalOpenState(); teamDetailToken++; });
-      dialog.addEventListener("cancel", () => { setBodyModalOpenState(); teamDetailToken++; });
+      dialog.addEventListener("close", () => { teamItemContext = null; setBodyModalOpenState(); teamDetailToken++; });
+      dialog.addEventListener("cancel", () => { teamItemContext = null; setBodyModalOpenState(); teamDetailToken++; });
+      const editBtn = $("#teamItemEdit");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => {
+          const ctx = teamItemContext;
+          if (!ctx) return;
+          beginTeamEdit(ctx.kind, ctx.authorId, ctx.id);
+        });
+      }
+      const downloadBtn = $("#teamItemDownload");
+      if (downloadBtn) {
+        downloadBtn.addEventListener("click", () => {
+          const ctx = teamItemContext;
+          if (!ctx) return;
+          const item = (teamData[ctx.kind] || []).find((entry) => entry.id === ctx.id && entry.__authorId === ctx.authorId);
+          if (item) downloadTeamItemPdf(ctx.kind, item);
+        });
+      }
+      const deleteBtn = $("#teamItemDelete");
+      if (deleteBtn) {
+        deleteBtn.addEventListener("click", () => {
+          const ctx = teamItemContext;
+          if (!ctx) return;
+          const labels = {
+            laudos: "laudo",
+            recibos: "recibo",
+            orcamentos: "orçamento",
+            clientes: "cliente",
+            agenda: "compromisso",
+            financeiro: "lançamento"
+          };
+          askConfirm({
+            title: `Excluir este ${labels[ctx.kind] || "item"}?`,
+            text: "O item será removido do dependente e não poderá ser recuperado.",
+            okLabel: "Excluir",
+            danger: true
+          }, async () => {
+            const ok = await deleteTeamItem(ctx.kind, ctx.authorId, ctx.id);
+            if (ok) closeTeamItem();
+          });
+        });
+      }
     }
     const memberDialog = $("#teamMemberDialog");
     if (memberDialog) {
@@ -8513,6 +9882,12 @@
       });
     }
     document.addEventListener("click", (e) => {
+      const cancelEdit = e.target.closest("[data-team-edit-cancel]");
+      if (cancelEdit) {
+        e.preventDefault();
+        cancelTeamEdit();
+        return;
+      }
       const refresh = e.target.closest("[data-team-refresh]");
       if (refresh) {
         e.preventDefault();
@@ -8612,7 +9987,7 @@
 
     if (saved && typeof saved === "object") {
       const { __id: savedId, __step: savedStep, __cityManual: savedCityManual, ...draft } = saved;
-      state = { ...emptyState(), ...draft };
+      state = normalizeLaudoState(draft);
       currentLaudoId = savedId && laudos.some((l) => l.id === savedId) ? savedId : null;
       cityManual.laudo = !!savedCityManual || !!currentLaudoId;
       draftStep = Number.isFinite(savedStep) ? Math.max(0, Math.min(4, savedStep)) : 0;

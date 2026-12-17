@@ -4810,3 +4810,222 @@ body.auth-locked { overflow: hidden; }
   .team-group-meta { justify-content: flex-start; margin-left: 0; width: 100%; }
   .team-grid { grid-template-columns: 1fr; }
 }
+
+/* ============================================================
+   v41: documentos, fotos, logo e equipe
+   ============================================================ */
+.doc-title,
+.section-head,
+.label-mini,
+.receipt-band-title,
+.budget-table-head,
+.sign-company,
+.doc-company-name {
+  text-transform: uppercase;
+}
+.label-mini { letter-spacing: 0.03em; }
+.service-list { display: flex; flex-direction: column; gap: 2pt; }
+.service-list .service-title + .service-title { margin-top: 1.5pt; }
+.paper .doc-section.report { margin-top: 8.5pt; }
+.receipt-paper .doc-section.report { margin-top: 8.5pt; }
+.paper.tight .doc-section.report { margin-top: 5pt; }
+.paper.tighter .doc-section.report { margin-top: 4pt; }
+.paper.tight .service-list { gap: 1pt; }
+.paper.tighter .service-list { gap: 0.5pt; }
+.doc-section[hidden] { display: none !important; }
+
+/* Fotos no formulário */
+.photo-actions {
+  display: flex;
+  gap: 5px;
+  margin-top: 6px;
+}
+.photo-action-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border: 1px solid var(--stroke, #d9e9f1);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text-soft, #345565);
+  font-size: 10.5px;
+  font-weight: 650;
+  line-height: 1.1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.photo-action-btn .icon { width: 13px; height: 13px; flex: none; }
+.photo-action-btn:hover { border-color: var(--blue-600, #14a5d2); color: var(--blue-700, #087da5); }
+.photo-camera-input { display: none !important; }
+@media (max-width: 390px) {
+  .photo-action-btn { font-size: 9.5px; padding: 5px 2px; gap: 2px; }
+  .photo-action-btn .icon { width: 11px; height: 11px; }
+}
+
+/* Logo da empresa */
+.company-logo-field { margin-bottom: 14px; }
+.company-logo-field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-soft, #345565);
+}
+.company-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--stroke, #d9e9f1);
+  border-radius: 12px;
+  background: #fbfdff;
+}
+.company-logo-preview-wrap {
+  width: 142px;
+  height: 68px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border-radius: 8px;
+  background: #fff;
+  border: 1px solid #e3eef4;
+  overflow: hidden;
+}
+.company-logo-preview-wrap img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.company-logo-actions { min-width: 0; flex: 1; }
+.company-logo-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+.company-logo-actions .field-hint { margin: 0; font-size: 11px; line-height: 1.4; }
+@media (max-width: 480px) {
+  .company-logo-row { flex-direction: column; align-items: stretch; }
+  .company-logo-preview-wrap { width: 100%; height: 76px; }
+}
+
+/* Ações do item da equipe */
+.team-item-actions { flex-wrap: wrap; gap: 8px; }
+.team-item-actions .team-item-delete { margin-right: auto; }
+@media (max-width: 480px) {
+  .team-item-actions .team-item-delete { margin-right: 0; }
+  .team-item-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* Ajuste manual da foto */
+.photo-adjust-modal { max-width: 460px; width: min(460px, calc(100vw - 24px)); }
+.photo-adjust-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 14px;
+  background: #0d2d3a;
+}
+.photo-adjust-stage canvas {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  border-radius: 10px;
+  background: #fff;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.photo-adjust-stage canvas:active { cursor: grabbing; }
+.photo-adjust-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+}
+.photo-adjust-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  color: #345565;
+}
+.photo-adjust-zoom input[type="range"] { flex: 1; min-width: 0; accent-color: #087da5; }
+.photo-adjust-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.photo-adjust-buttons .btn { flex: 1 1 auto; justify-content: center; }
+
+/* Fotos: miniatura clicável para ajustar */
+.photo-thumb { padding: 0; }
+.photo-thumb.has-image + .photo-input { pointer-events: none; }
+.photo-card .photo-actions { margin-top: 9px; }
+
+/* Pagamento com múltipla escolha */
+.pay-chip-multi .pay-check { border-radius: 5px; }
+.pay-chip-multi:has(input:checked) .pay-check { border-radius: 5px; }
+
+/* Serviços do laudo */
+.services-form { display: flex; flex-direction: column; gap: 12px; }
+.service-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #dfeef5;
+  border-radius: 12px;
+  background: #fbfdff;
+}
+.service-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.service-block-title {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #5f8ea1;
+}
+.service-add-btn { margin-top: 12px; }
+
+/* Barra de edição de item da equipe */
+.team-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #f0d9a8;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #6b4b10;
+}
+.team-edit-bar[hidden] { display: none; }
+.team-edit-bar-text { font-size: 12.5px; font-weight: 650; line-height: 1.35; }
+.team-edit-bar .btn { flex: none; }
+
+/* Equipe: itens clicáveis */
+.team-static { cursor: pointer; }
+.agenda-card.is-team .agenda-card-body { cursor: default; }
+.agenda-card.is-team .team-agenda-body { min-width: 0; }
+.team-detail-photo-grid:empty { display: none; }
+.finance-item .finance-item-body { width: 100%; }
+.team-detail-note {
+  margin: 10px 0 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #6b8797;
+}
+.client-card.is-team .team-card-main { padding-right: 13px; }
+.team-detail-service strong { color: #0d2d3a; font-weight: 700; }
+.team-detail-service small { white-space: normal; line-height: 1.45; }
+.team-detail-photos[hidden] { display: none; }
