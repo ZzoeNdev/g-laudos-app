@@ -6761,6 +6761,10 @@
     setText("homeMonthPill", financeMonthLabel(financeCurrentMonthKey()));
     setAnimatedMoney($("#homeFinanceIncome"), totals.income, { prefix: "+ R$ ", hide: hideBalance });
     setAnimatedMoney($("#homeFinanceExpense"), totals.expense, { prefix: "− R$ ", hide: hideBalance });
+    const incomeCount = entries.filter((i) => i.type === "income").length;
+    const expenseCount = entries.filter((i) => i.type === "expense").length;
+    setText("homeFinanceIncomeCount", `${incomeCount} lançamento${incomeCount === 1 ? "" : "s"}`);
+    setText("homeFinanceExpenseCount", `${expenseCount} lançamento${expenseCount === 1 ? "" : "s"}`);
     const strip = $(".finance-strip");
     if (strip) strip.classList.toggle("is-negative", totals.net < 0);
   }

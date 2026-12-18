@@ -116,31 +116,46 @@
     <!-- ================= HOME ================= -->
     <section class="view" id="view-home" data-view="home">
       <div class="d2-home">
-        <div class="d2-home-top">
-          <button type="button" class="d2-iconbtn round" id="companySettingsBtn" aria-label="Ajustes e dados da empresa" title="Ajustes">
-            <svg class="ic ic-sm"><use href="#i-gear"/></svg>
-          </button>
-          <span class="d2-brand-g" aria-label="G Laudos">G</span>
-          <button type="button" class="d2-avatar" id="homeAvatarBtn" aria-label="Conta e equipe" title="Conta e equipe">G</button>
-        </div>
+        <div class="d2-hero d2-hero-v2">
+          <div class="d2-hero-top">
+            <button type="button" class="d2-iconbtn round d2-hero-icon" id="companySettingsBtn" aria-label="Ajustes e dados da empresa" title="Ajustes">
+              <svg class="ic ic-sm"><use href="#i-gear"/></svg>
+            </button>
+            <span class="d2-hero-brand"><span class="d2-brand-g" aria-hidden="true">G</span><span>G Laudos</span></span>
+            <div class="d2-hero-actions">
+              <button type="button" class="d2-hide-balance d2-hero-eye" id="homeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">
+                <svg class="ic"><use href="#i-eye"/></svg>
+              </button>
+              <button type="button" class="d2-avatar" id="homeAvatarBtn" aria-label="Conta e equipe" title="Conta e equipe">G</button>
+            </div>
+          </div>
 
-        <div class="d2-hero">
-          <span class="d2-hero-month"><i></i><span id="homeMonthPill">Este mês</span></span>
+          <div class="d2-hero-label-row">
+            <span class="d2-hero-eyebrow" id="homeFinanceLabel">Lucro do mês</span>
+            <span class="d2-hero-month"><i></i><span id="homeMonthPill">Este mês</span></span>
+          </div>
           <p class="d2-hero-amount"><small>R$</small><span id="homeFinanceNet">0,00</span></p>
-          <p class="d2-hero-sub"><span id="homeFinanceLabel">Lucro do mês</span> · visão geral</p>
-          <button type="button" class="d2-hide-balance" id="homeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">
-            <svg class="ic"><use href="#i-eye"/></svg>
-          </button>
+          <p class="d2-hero-sub">Entradas menos gastos · visão geral</p>
+
           <div class="d2-hero-chips">
             <button type="button" class="d2-hero-chip in" id="homeChipIncome" data-home-finance="income" aria-label="Ver entradas do mês">
-              <span class="dot"><svg class="ic ic-sm"><use href="#i-arrow-down-left"/></svg></span>
-              <span class="copy"><span>Entradas do mês</span><strong id="homeFinanceIncome">+ R$ 0,00</strong></span>
+              <span class="copy">
+                <span class="chip-top"><svg class="ic ic-xs"><use href="#i-arrow-down-left"/></svg>Entradas</span>
+                <strong id="homeFinanceIncome">+ R$ 0,00</strong>
+                <small id="homeFinanceIncomeCount">0 lançamentos</small>
+              </span>
             </button>
             <button type="button" class="d2-hero-chip out" id="homeChipExpense" data-home-finance="expense" aria-label="Ver gastos do mês">
-              <span class="dot"><svg class="ic ic-sm"><use href="#i-arrow-up-right"/></svg></span>
-              <span class="copy"><span>Gastos do mês</span><strong id="homeFinanceExpense">− R$ 0,00</strong></span>
+              <span class="copy">
+                <span class="chip-top"><svg class="ic ic-xs"><use href="#i-arrow-up-right"/></svg>Gastos</span>
+                <strong id="homeFinanceExpense">− R$ 0,00</strong>
+                <small id="homeFinanceExpenseCount">0 lançamentos</small>
+              </span>
             </button>
           </div>
+        </div>
+
+        <div class="d2-voice-row">
           <button type="button" class="d2-voice-btn" id="homeFinanceMic">
             <svg class="ic ic-xs"><use href="#i-mic"/></svg>Lançar por voz
           </button>
