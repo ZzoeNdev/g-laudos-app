@@ -9586,9 +9586,6 @@ html[data-theme] body.home-entering #view-home .signature-panel {
 html[data-theme] body.home-entering #view-home .team-home-card:not([hidden]) {
   animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) .63s both;
 }
-html[data-theme] body.home-entering .bottom-nav {
-  animation: homeEnterSoft .46s cubic-bezier(.22, 1, .36, 1) .63s both;
-}
 
 @keyframes homeEnterRise {
   0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(.985); }
@@ -9610,8 +9607,7 @@ html[data-theme] body.home-entering .bottom-nav {
   html[data-theme] body.home-entering #view-home .draft-banner,
   html[data-theme] body.home-entering #view-home .d2-slider-block,
   html[data-theme] body.home-entering #view-home .signature-panel,
-  html[data-theme] body.home-entering #view-home .team-home-card,
-  html[data-theme] body.home-entering .bottom-nav {
+  html[data-theme] body.home-entering #view-home .team-home-card {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
