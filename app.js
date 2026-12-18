@@ -5256,18 +5256,29 @@
     const name = String(item.name || "Cliente").trim() || "Cliente";
     const service = String(item.service || "").trim();
     const address = String(item.address || "").trim();
+    const waze = agendaWazeUrl(item);
+    const maps = agendaMapsUrl(item);
+    const navUrl = waze || maps;
+    const dateText = formatDateBR(item.date || "");
+    const tag = navUrl ? "a" : "article";
+    const attrs = navUrl
+      ? `href="${esc(navUrl)}" target="_blank" rel="noopener" title="Abrir no ${waze ? "Waze" : "Google Maps"}" aria-label="Abrir rota para ${esc(name)} no ${waze ? "Waze" : "Google Maps"}"`
+      : `data-agenda-open="${esc(item.id)}"`;
     return `
-      <article class="d2-slide-card${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
+      <${tag} class="d2-slide-card${past ? " is-past" : ""}${navUrl ? " is-nav" : ""}" ${attrs}>
         <div class="d2-slide-top">
-          <span class="d2-slide-time">${esc(item.time || "—")}</span>
+          <span class="d2-slide-when">
+            <span class="d2-slide-date">${esc(dateText)}</span>
+            <span class="d2-slide-time">${esc(item.time || "—")}</span>
+          </span>
           <span class="d2-slide-tag ${status.className}">${esc(status.label)}</span>
         </div>
-        <button type="button" class="d2-slide-main" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(name)}">
+        <span class="d2-slide-main">
           <strong class="d2-slide-name">${esc(name)}</strong>
           <span class="d2-slide-service">${esc(service || "Serviço não informado")}</span>
           <span class="d2-slide-address"><svg class="ic ic-xs"><use href="#i-map"/></svg>${esc(address || "Sem endereço")}</span>
-        </button>
-      </article>`;
+        </span>
+      </${tag}>`;
   }
 
   function renderHomeAgenda() {

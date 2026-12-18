@@ -8545,3 +8545,25 @@ html[data-theme] .auth-foot {
   html[data-theme] .auth-tabs button { font-size: 10px; padding: 0 3px; }
   html[data-theme] .auth-brand h2 { font-size: 20px; }
 }
+
+/* ============================================================
+   v50: agenda da home — data antes da hora + rota Waze/Maps
+   ============================================================ */
+
+html[data-theme] a.d2-slide-card {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] a.d2-slide-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-theme] .d2-slide-when {
+  display: inline-flex; align-items: baseline; gap: 7px;
+  min-width: 0;
+}
+html[data-theme] .d2-slide-date {
+  font-size: 11px; font-weight: 650; letter-spacing: .01em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+html[data-theme] .d2-slide-card.is-nav .d2-slide-address .ic { color: var(--accent); }
