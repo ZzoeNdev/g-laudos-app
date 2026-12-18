@@ -6439,6 +6439,10 @@
     return name ? `${name} de ${year}` : "Este mês";
   }
 
+  function financeYearLabel(year) {
+    return `Ano de ${year || todayISO().slice(0, 4)}`;
+  }
+
   function financeMonthEntries() {
     const key = financeCurrentMonthKey();
     return finances.filter((item) => financeMonthKey(item.date) === key);
@@ -6941,7 +6945,7 @@
     $$(".finance-kpi-btn").forEach((btn) => {
       const main = btn.querySelector("[data-finance-open]");
       const kind = main ? main.dataset.financeOpen : btn.dataset.financeOpen;
-      const active = financePeriodFilter === "month" && kind === financeTypeFilter;
+      const active = financePeriodFilter !== "today" && kind === financeTypeFilter;
       btn.classList.toggle("is-active", active);
       if (main) main.setAttribute("aria-pressed", active ? "true" : "false");
     });
@@ -6963,12 +6967,19 @@
   function renderFinance() {
     const list = $("#financeList");
     if (!list) return;
-    const entries = financeMonthEntries()
+    const todayKey = todayISO();
+    const isYear = financePeriodFilter === "year";
+    const isToday = financePeriodFilter === "today";
+    const monthEntries = financeMonthEntries()
       .slice()
       .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    const yearKey = todayKey.slice(0, 4);
+    const yearEntries = finances
+      .filter((item) => String(item.date || "").slice(0, 4) === yearKey)
+      .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+    const entries = isYear ? yearEntries : monthEntries;
     const totals = financeTotals(entries);
-    const todayKey = todayISO();
-    const todayEntries = entries.filter((item) => item.date === todayKey);
+    const todayEntries = monthEntries.filter((item) => item.date === todayKey);
     const todayTotals = financeTotals(todayEntries);
 
     setAnimatedMoney($("#financeIncome"), totals.income, { prefix: "R$ ", hide: hideBalance });
@@ -6979,8 +6990,14 @@
       hide: hideBalance
     });
     if (financeNetEl) financeNetEl.classList.toggle("is-negative", totals.net < 0);
-    setText("financeProfitLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
+    setText("financeProfitLabel", totals.net < 0 ? (isYear ? "Prejuízo do ano" : "Prejuízo do mês") : (isYear ? "Lucro do ano" : "Lucro do mês"));
     setText("financeProfitNote", totals.net < 0 ? "Gastos maiores que entradas" : "Entradas menos gastos");
+    setText("financeIncomeLabel", isYear ? "Entradas do ano" : "Entradas do mês");
+    setText("financeExpenseLabel", isYear ? "Gastos do ano" : "Gastos do mês");
+    const incomeKpiMain = document.querySelector('[data-finance-open="income"]');
+    if (incomeKpiMain) incomeKpiMain.setAttribute("aria-label", isYear ? "Ver só entradas do ano" : "Ver só entradas do mês");
+    const expenseKpiMain = document.querySelector('[data-finance-open="expense"]');
+    if (expenseKpiMain) expenseKpiMain.setAttribute("aria-label", isYear ? "Ver só gastos do ano" : "Ver só gastos do mês");
     setText("financeIncomeCount", `${entries.filter((i) => i.type === "income").length} lançamentos`);
     setText("financeExpenseCount", `${entries.filter((i) => i.type === "expense").length} lançamentos`);
 
@@ -6992,13 +7009,15 @@
     });
     setText("financeTodayLabel", todayEntries.length ? `${todayEntries.length} lançamento${todayEntries.length === 1 ? "" : "s"}` : "Sem lançamentos");
 
-    const monthText = financePeriodFilter === "today"
-      ? `Hoje · ${formatDateBR(todayKey)}`
-      : financeMonthLabel(financeCurrentMonthKey());
-    setText("financeMonthLabel", monthText);
-    setText("financeHeroMonth", monthText);
+    const periodText = isToday
+      ? `Dia · ${formatDateBR(todayKey)}`
+      : isYear
+        ? financeYearLabel(yearKey)
+        : financeMonthLabel(financeCurrentMonthKey());
+    setText("financeMonthLabel", periodText);
+    setText("financeHeroMonth", periodText);
 
-    const periodEntries = financePeriodFilter === "today" ? todayEntries : entries;
+    const periodEntries = isToday ? todayEntries : entries;
     const typeEntries = financeTypeFilter
       ? periodEntries.filter((item) => item.type === financeTypeFilter)
       : periodEntries;
@@ -7047,7 +7066,7 @@
         ? groups.map((group) => (group.count > 1 ? financeGroupCardHTML(group) : financeCardHTML(group.latest))).join("")
         : emptyStateHTML({
             icon: "i-wallet",
-            title: typeEntries.length && financePeriodFilter === "month" ? "Nenhum lançamento com esses filtros" : "Nenhum lançamento neste período",
+            title: typeEntries.length && financePeriodFilter !== "today" ? "Nenhum lançamento com esses filtros" : "Nenhum lançamento neste período",
             text: financeTypeFilter
               ? "Toque em Todos ou mude o tipo para ver os demais lançamentos."
               : "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
@@ -8989,8 +9008,8 @@
     $$("[data-finance-open]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const kind = btn.dataset.financeOpen === "income" ? "income" : "expense";
-        const same = financePeriodFilter === "month" && financeTypeFilter === kind;
-        financePeriodFilter = "month";
+        if (financePeriodFilter === "today") financePeriodFilter = "month";
+        const same = financeTypeFilter === kind;
         financeTypeFilter = same ? "" : kind;
         financeCategoryFilter = "";
         renderFinance();
@@ -9022,7 +9041,9 @@
     });
     $$("[data-finance-period-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        financePeriodFilter = btn.dataset.financePeriodFilter === "today" ? "today" : "month";
+        const next = btn.dataset.financePeriodFilter;
+        financePeriodFilter = next === "today" ? "today" : next === "year" ? "year" : "month";
+        financeCategoryFilter = "";
         renderFinance();
       });
     });

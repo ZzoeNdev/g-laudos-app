@@ -9437,3 +9437,16 @@ html[data-theme] .d2-hero-v2 .d2-search input::-ms-reveal {
   html[data-theme] .d2-hero-v2 .d2-search input,
   html[data-theme] .d2-hero-v2 .d2-search input[type="text"] { font-size: 11.5px; }
 }
+
+/* v73: botão + do dock maior */
+html[data-theme] .bottom-nav .bottom-new {
+  width: 66px;
+  height: 66px;
+  margin-top: -40px;
+  box-shadow: 0 14px 30px -6px var(--accent-glow), 0 0 0 4px var(--bg);
+}
+html[data-theme] .bottom-nav .bottom-new .bottom-new-inner .ic {
+  width: 29px;
+  height: 29px;
+  stroke-width: 2.5;
+}

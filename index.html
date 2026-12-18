@@ -261,7 +261,7 @@
         <div class="finance-kpi finance-kpi-btn income">
           <button type="button" class="finance-kpi-main" data-finance-open="income" aria-label="Ver só entradas do mês" aria-pressed="false">
             <span class="finance-kpi-icon"><svg class="icon"><use href="#i-trend-up"/></svg></span>
-            <span class="finance-kpi-label">Entradas do mês</span>
+            <span class="finance-kpi-label" id="financeIncomeLabel">Entradas do mês</span>
             <strong id="financeIncome">R$ 0,00</strong>
             <span class="finance-kpi-note" id="financeIncomeCount">0 lançamentos</span>
           </button>
@@ -270,7 +270,7 @@
         <div class="finance-kpi finance-kpi-btn expense">
           <button type="button" class="finance-kpi-main" data-finance-open="expense" aria-label="Ver só gastos do mês" aria-pressed="false">
             <span class="finance-kpi-icon"><svg class="icon"><use href="#i-trend-down"/></svg></span>
-            <span class="finance-kpi-label">Gastos do mês</span>
+            <span class="finance-kpi-label" id="financeExpenseLabel">Gastos do mês</span>
             <strong id="financeExpense">R$ 0,00</strong>
             <span class="finance-kpi-note" id="financeExpenseCount">0 lançamentos</span>
           </button>
@@ -302,8 +302,9 @@
           <button type="button" class="fin-filter" data-finance-type-filter="expense" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-arrow-up-right"/></svg>Só gastos</button>
         </div>
         <div class="finance-filter-group" id="financePeriodFilters" role="group" aria-label="Filtrar por período">
+          <button type="button" class="fin-filter" data-finance-period-filter="today" aria-pressed="false">Dia</button>
           <button type="button" class="fin-filter is-active" data-finance-period-filter="month" aria-pressed="true">Mês</button>
-          <button type="button" class="fin-filter" data-finance-period-filter="today" aria-pressed="false">Hoje</button>
+          <button type="button" class="fin-filter" data-finance-period-filter="year" aria-pressed="false">Ano</button>
         </div>
       </div>
 
