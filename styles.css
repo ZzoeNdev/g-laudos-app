@@ -9251,3 +9251,8 @@ html[data-theme] .d2-quick-card {
 @media (max-width: 400px) {
   html[data-theme] .d2-quick-card { margin-top: -12px; }
 }
+
+/* v65: hero sem marca central (só engrenagem à esquerda e ações à direita) */
+html[data-theme] .d2-hero-top {
+  grid-template-columns: auto 1fr;
+}

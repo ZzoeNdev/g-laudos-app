@@ -1,5 +1,5 @@
 ﻿/* G Laudos - service worker */
-const CACHE = "glaudos-v64";
+const CACHE = "glaudos-v65";
 const ASSETS = [
   "./",
   "./index.html",
