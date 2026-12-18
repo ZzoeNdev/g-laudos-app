@@ -127,7 +127,6 @@
     closePreviewBtn: $("#closePreviewBtn"),
     wizardBack: $("#wizardBack"),
     wizardNext: $("#wizardNext"),
-    wizardSkip: $("#wizardSkip"),
     wizardSave: $("#wizardSave"),
     wizardDownload: $("#wizardDownload"),
     wizardStatus: $("#wizardStatus"),
@@ -158,7 +157,7 @@
     propertyId: "",
     clientEmail: "",
     clientPhone: "",
-    services: [{ title: "Caça vazamentos e serviço hidráulico", amount: "" }],
+    services: [{ title: "Caça vazamentos e serviço hidráulico", qty: "1", amount: "" }],
     serviceTitle: "Caça vazamentos e serviço hidráulico",
     report: "",
     serviceDescription: "",
@@ -176,6 +175,11 @@
     // para preencher o recibo e o lançamento financeiro.
     target.services = services.map((item) => ({
       title: String((item && item.title) || ""),
+      qty: (() => {
+        const digits = String(item && item.qty != null ? item.qty : "1").replace(/[^\d]/g, "").slice(0, 4);
+        const n = Number(digits);
+        return digits && n > 0 ? String(n) : "1";
+      })(),
       amount: item && item.amount ? maskMoneyInput(item.amount) : ""
     }));
     target.serviceTitle = target.services.map((item) => item.title.trim()).filter(Boolean).join(" · ");
@@ -207,9 +211,14 @@
     base.report = hasOwnReport ? source.report : (legacyReport || String(source.serviceDescription || ""));
     base.services = legacyServices.map((item) => ({
       title: String((item && item.title) || ""),
+      qty: (() => {
+        const digits = String(item && item.qty != null ? item.qty : "1").replace(/[^\d]/g, "").slice(0, 4);
+        const n = Number(digits);
+        return digits && n > 0 ? String(n) : "1";
+      })(),
       amount: item && item.amount ? maskMoneyInput(item.amount) : ""
     }));
-    if (!base.services.length) base.services = [{ title: "", amount: "" }];
+    if (!base.services.length) base.services = [{ title: "", qty: "1", amount: "" }];
     if (!Array.isArray(base.paymentModes)) {
       const legacy = String(base.paymentMode || "").trim();
       base.paymentModes = legacy ? [legacy] : [];
@@ -344,7 +353,7 @@
   let hideBalance = false;
   let financeType = "expense";
   let pendingPhotoIndex = -1;
-  let pendingLaudoShare = null;
+  let pendingDocShare = null;
   let financeSource = "manual";
   let financeRecognition = null;
   let financeVoiceActive = false;
@@ -470,10 +479,16 @@
     return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
 
+  function serviceQty(item) {
+    const raw = String(item && item.qty != null ? item.qty : "1").replace(",", ".").replace(/[^\d.]/g, "");
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+
   function serviceAmountTotal(services) {
     return (Array.isArray(services) ? services : []).reduce((sum, item) => {
       const value = parseAmount(item && item.amount);
-      return sum + (value !== null && value > 0 ? value : 0);
+      return sum + (value !== null && value > 0 ? value * serviceQty(item) : 0);
     }, 0);
   }
 
@@ -1550,7 +1565,7 @@
     const list = $("#servicesList");
     if (!list) return;
     if (!Array.isArray(state.services) || !state.services.length) {
-      state.services = [{ title: state.serviceTitle || "", amount: "" }];
+      state.services = [{ title: state.serviceTitle || "", qty: "1", amount: "" }];
     }
     const services = state.services;
     list.innerHTML = services.map((svc, index) => `
@@ -1563,11 +1578,17 @@
           <label for="serviceTitle${index}">Serviço <span class="req">*</span></label>
           <input id="serviceTitle${index}" data-service-title="${index}" type="text" list="serviceOptions" maxlength="70" placeholder="Ex.: Caça vazamentos e reparo hidráulico" value="${esc(svc.title || "")}" />
         </div>
-        <div class="field service-amount-field">
-          <label for="serviceAmount${index}">Valor do serviço <span class="field-optional">opcional</span></label>
-          <input id="serviceAmount${index}" data-service-amount="${index}" data-money type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" value="${esc(svc.amount ? maskMoneyInput(svc.amount) : "")}" autocomplete="off" />
-          <p class="field-hint">Não aparece no laudo. Serve para preencher o recibo e lançar no financeiro.</p>
+        <div class="service-values-grid">
+          <div class="field service-qty-field">
+            <label for="serviceQty${index}">Quantidade</label>
+            <input id="serviceQty${index}" data-service-qty="${index}" type="text" inputmode="numeric" maxlength="4" placeholder="1" value="${esc(svc.qty || "1")}" aria-label="Quantidade" autocomplete="off" />
+          </div>
+          <div class="field service-amount-field">
+            <label for="serviceAmount${index}">Valor do serviço <span class="field-optional">opcional</span></label>
+            <input id="serviceAmount${index}" data-service-amount="${index}" data-money type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" value="${esc(svc.amount ? maskMoneyInput(svc.amount) : "")}" autocomplete="off" />
+          </div>
         </div>
+        <p class="field-hint service-values-hint">Quantidade e valor não aparecem no laudo. Servem para preencher o recibo e lançar no financeiro.</p>
       </div>`).join("");
   }
 
@@ -4216,7 +4237,6 @@
       btn.setAttribute("aria-selected", index === currentStep ? "true" : "false");
     });
     if (els.wizardBack) els.wizardBack.disabled = currentStep === 0;
-    if (els.wizardSkip) els.wizardSkip.hidden = currentStep === LAST_STEP;
     if (els.wizardNext) els.wizardNext.hidden = currentStep === LAST_STEP;
     if (els.wizardSave) els.wizardSave.hidden = currentStep !== LAST_STEP;
     if (els.wizardDownload) els.wizardDownload.hidden = currentStep !== LAST_STEP;
@@ -4463,10 +4483,10 @@
       .join(", "));
     const laudoServices = Array.isArray(state.services) && state.services.length
       ? state.services
-      : [{ title: state.serviceTitle || "", amount: "" }];
+      : [{ title: state.serviceTitle || "", qty: "1", amount: "" }];
     receipt.items = laudoServices.map((svc) => ({
       title: String((svc && svc.title) || "").trim(),
-      qty: "1",
+      qty: String(serviceQty(svc)),
       warranty: "90 DIAS",
       unit: svc && svc.amount ? (formatBRL(svc.amount) || "") : ""
     }));
@@ -7606,11 +7626,25 @@
     const list = $("#servicesList");
     if (list) {
       list.addEventListener("input", (e) => {
+        const qtyEl = e.target.closest("[data-service-qty]");
+        if (qtyEl) {
+          const index = Number(qtyEl.dataset.serviceQty);
+          if (!Array.isArray(state.services)) state.services = [{ title: "", qty: "1", amount: "" }];
+          if (!state.services[index]) state.services[index] = { title: "", qty: "1", amount: "" };
+          const digits = qtyEl.value.replace(/\D/g, "").slice(0, 4);
+          if (qtyEl.value !== digits) qtyEl.value = digits;
+          const n = Number(digits);
+          state.services[index].qty = digits && n > 0 ? String(n) : "1";
+          draftDirty = true;
+          renderDraftBanner();
+          scheduleSave();
+          return;
+        }
         const amountEl = e.target.closest("[data-service-amount]");
         if (amountEl) {
           const index = Number(amountEl.dataset.serviceAmount);
-          if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
-          if (!state.services[index]) state.services[index] = { title: "", amount: "" };
+          if (!Array.isArray(state.services)) state.services = [{ title: "", qty: "1", amount: "" }];
+          if (!state.services[index]) state.services[index] = { title: "", qty: "1", amount: "" };
           moneyMaskFill(amountEl);
           state.services[index].amount = amountEl.value;
           draftDirty = true;
@@ -7621,8 +7655,8 @@
         const titleEl = e.target.closest("[data-service-title]");
         if (!titleEl) return;
         const index = Number(titleEl.dataset.serviceTitle);
-        if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
-        if (!state.services[index]) state.services[index] = { title: "", amount: "" };
+        if (!Array.isArray(state.services)) state.services = [{ title: "", qty: "1", amount: "" }];
+        if (!state.services[index]) state.services[index] = { title: "", qty: "1", amount: "" };
         state.services[index].title = titleEl.value;
         titleEl.classList.remove("invalid");
         syncLaudoDerivedState(state);
@@ -7631,6 +7665,16 @@
         renderReview();
         renderDraftBanner();
         scheduleSave();
+      });
+      list.addEventListener("focusout", (e) => {
+        const qtyEl = e.target.closest("[data-service-qty]");
+        if (!qtyEl) return;
+        const index = Number(qtyEl.dataset.serviceQty);
+        const digits = qtyEl.value.replace(/\D/g, "").slice(0, 4);
+        const n = Number(digits);
+        const value = digits && n > 0 ? String(Math.min(9999, n)) : "1";
+        qtyEl.value = value;
+        if (Array.isArray(state.services) && state.services[index]) state.services[index].qty = value;
       });
       list.addEventListener("click", (e) => {
         const remove = e.target.closest("[data-service-remove]");
@@ -7650,8 +7694,8 @@
     const addBtn = $("#serviceAddBtn");
     if (addBtn) {
       addBtn.addEventListener("click", () => {
-        if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
-        state.services.push({ title: "", amount: "" });
+        if (!Array.isArray(state.services)) state.services = [{ title: "", qty: "1", amount: "" }];
+        state.services.push({ title: "", qty: "1", amount: "" });
         syncLaudoDerivedState(state);
         draftDirty = true;
         renderServicesForm();
@@ -8002,91 +8046,112 @@
     return `Laudo${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — Gota Caça Vazamentos`;
   }
 
-  async function shareLaudoPdf(pdf, filename, overflowing) {
-    const result = await sharePdf(pdf, filename, laudoShareMessage());
-    if (overflowing) {
-      showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-    } else if (result === "shared") {
-      showToast("Laudo pronto para compartilhar!");
-    } else if (result === "downloaded") {
-      showToast("Laudo baixado no aparelho.");
-    }
-    return result;
+  function sharePhoneFor(name, directPhone) {
+    const direct = String(directPhone || "").trim();
+    if (direct) return direct;
+    const client = clientes.find((c) => norm(c.name) === norm(name));
+    return (client && client.phone) || "";
   }
 
-  function laudoSharePhone() {
-    const direct = String(state.clientPhone || "").trim();
-    const client = clientes.find((c) => norm(c.name) === norm(state.clientName));
-    return direct || (client && client.phone) || "";
+  function docShareLabel(kind) {
+    return kind === "recibo" ? "Recibo" : kind === "orcamento" ? "Orçamento" : "Laudo";
   }
 
-  function closeLaudoShareDialog() {
+  function closeDocShareDialog() {
     const dialog = $("#laudoShareDialog");
     if (dialog && dialog.open) dialog.close();
     body.classList.remove("modal-open");
-    pendingLaudoShare = null;
+    pendingDocShare = null;
   }
 
-  function openLaudoShareDialog({ pdf, filename, overflowing, isTeam = false }) {
-    const phone = laudoSharePhone();
+  function openDocShareDialog({
+    kind = "laudo",
+    pdf,
+    filename,
+    overflowing = false,
+    isTeam = false,
+    contactName = "",
+    phone = "",
+    message = "",
+    onFinished = null
+  }) {
     const digits = agendaPhoneDigits(phone);
-    pendingLaudoShare = { pdf, filename, overflowing, isTeam, phone, digits };
+    const label = docShareLabel(kind);
+    pendingDocShare = { kind, pdf, filename, overflowing, isTeam, contactName, phone, digits, message, onFinished };
+    setText("laudoShareTitle", `Compartilhar ${label.toLowerCase()}`);
     const waBtn = $("#laudoShareWhatsapp");
     if (waBtn) waBtn.hidden = !digits;
+    const who = String(contactName || "").trim() || "o cliente";
     setText("laudoShareHint", digits
-      ? `Envie para ${state.clientName || "o cliente"} pelo WhatsApp ou escolha outro aplicativo.`
+      ? `Envie para ${who} pelo WhatsApp ou escolha outro aplicativo.`
       : "Escolha como enviar o PDF para o cliente.");
     setText("laudoShareWaHint", digits
-      ? `Conversa de ${state.clientName || "cliente"} · ${formatPhoneBR(phone) || phone}`
+      ? `Conversa de ${who} · ${formatPhoneBR(phone) || phone}`
       : "Conversa direta com o cliente");
     openDialog($("#laudoShareDialog"));
   }
 
-  function finishLaudoShare(result, data) {
+  function finishDocShare(result, data) {
     if (!data || result === "cancelled") return;
+    const label = docShareLabel(data.kind);
     if (data.overflowing) {
       showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
     } else if (result === "shared") {
-      showToast("Laudo pronto para compartilhar!");
+      showToast(`${label} pronto para compartilhar!`);
     } else if (result === "downloaded") {
-      showToast("Laudo baixado no aparelho.");
+      showToast(`${label} baixado no aparelho.`);
     }
-    if (!data.isTeam) offerReciboAfterLaudo();
+    if (typeof data.onFinished === "function") data.onFinished();
   }
 
-  function shareLaudoViaWhatsapp() {
-    const data = pendingLaudoShare;
+  function shareDocViaWhatsapp() {
+    const data = pendingDocShare;
     if (!data || !data.digits) return;
-    const url = `https://wa.me/${data.digits}?text=${encodeURIComponent(laudoShareMessage())}`;
-    closeLaudoShareDialog();
+    const url = `https://wa.me/${data.digits}?text=${encodeURIComponent(data.message || "")}`;
+    closeDocShareDialog();
     window.open(url, "_blank", "noopener");
-    showToast("Abrindo a conversa do WhatsApp do cliente. Anexe o PDF se precisar.");
-    if (!data.isTeam) offerReciboAfterLaudo();
+    if (data.overflowing) showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+    else showToast("Abrindo a conversa do WhatsApp do cliente. Anexe o PDF se precisar.");
+    if (typeof data.onFinished === "function") data.onFinished();
   }
 
-  function shareLaudoViaNative() {
-    const data = pendingLaudoShare;
+  function shareDocViaNative() {
+    const data = pendingDocShare;
     if (!data) return;
-    closeLaudoShareDialog();
-    sharePdf(data.pdf, data.filename, laudoShareMessage())
-      .then((result) => finishLaudoShare(result, data))
+    closeDocShareDialog();
+    sharePdf(data.pdf, data.filename, data.message || "")
+      .then((result) => finishDocShare(result, data))
       .catch((err) => {
         console.error(err);
         showToast("Não foi possível abrir o compartilhamento. Baixe o PDF e envie manualmente.", "error");
       });
   }
 
-  function downloadLaudoFromShare() {
-    const data = pendingLaudoShare;
+  function downloadDocFromShare() {
+    const data = pendingDocShare;
     if (!data) return;
-    closeLaudoShareDialog();
+    closeDocShareDialog();
     try {
       saveBlobFile(data.pdf.output("blob"), data.filename);
-      finishLaudoShare("downloaded", data);
+      finishDocShare("downloaded", data);
     } catch (err) {
       console.error(err);
       showToast("Não foi possível baixar o PDF agora.", "error");
     }
+  }
+
+  function openLaudoShare(pdf, filename, overflowing, isTeam) {
+    openDocShareDialog({
+      kind: "laudo",
+      pdf,
+      filename,
+      overflowing,
+      isTeam,
+      contactName: state.clientName || "cliente",
+      phone: sharePhoneFor(state.clientName, state.clientPhone),
+      message: laudoShareMessage(),
+      onFinished: isTeam ? null : () => offerReciboAfterLaudo()
+    });
   }
 
   async function downloadPdf() {
@@ -8106,7 +8171,7 @@
       preparedLaudo = null;
       const saved = await saveLaudo({ silent: true });
       buttons.forEach((b) => { if (b) b.disabled = false; });
-      if (saved) openLaudoShareDialog({ pdf: prepared.pdf, filename: prepared.filename, overflowing: prepared.overflowing, isTeam });
+      if (saved) openLaudoShare(prepared.pdf, prepared.filename, prepared.overflowing, isTeam);
       return;
     }
 
@@ -8132,7 +8197,7 @@
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
     if (generated) {
-      openLaudoShareDialog({ pdf: generated.pdf, filename: generated.filename, overflowing: generated.overflowing, isTeam });
+      openLaudoShare(generated.pdf, generated.filename, generated.overflowing, isTeam);
     }
   }
 
@@ -8155,7 +8220,7 @@
     try {
       const saved = await saveRecibo({ silent: true });
       if (!saved) return;
-      const financeSnapshot = { ...receipt };
+      const financeSnapshot = { ...receipt, items: (receipt.items || []).map((item) => ({ ...item })) };
 
       const { overflowing, pdf, filename } = await exportPaper(els.receiptPaper, {
         filename: reciboPdfFilename(),
@@ -8166,16 +8231,17 @@
       });
 
       const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — Gota Caça Vazamentos`;
-      const result = await sharePdf(pdf, filename, message);
-
-      if (overflowing) {
-        showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-      } else if (result === "shared") {
-        showToast("Recibo pronto para compartilhar!");
-      } else if (result === "downloaded") {
-        showToast("Recibo baixado no aparelho.");
-      }
-      if (result !== "cancelled" && !isTeam) setTimeout(() => offerFinanceAfterRecibo(financeSnapshot), 400);
+      openDocShareDialog({
+        kind: "recibo",
+        pdf,
+        filename,
+        overflowing,
+        isTeam,
+        contactName: receipt.payerName || "cliente",
+        phone: sharePhoneFor(receipt.payerName, receipt.payerPhone),
+        message,
+        onFinished: isTeam ? null : () => setTimeout(() => offerFinanceAfterRecibo(financeSnapshot), 400)
+      });
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
@@ -8213,15 +8279,15 @@
       });
 
       const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — Gota Caça Vazamentos`;
-      const result = await sharePdf(pdf, filename, message);
-
-      if (overflowing) {
-        showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
-      } else if (result === "shared") {
-        showToast("Orçamento pronto para compartilhar!");
-      } else if (result === "downloaded") {
-        showToast("Orçamento baixado no aparelho.");
-      }
+      openDocShareDialog({
+        kind: "orcamento",
+        pdf,
+        filename,
+        overflowing,
+        contactName: budget.clientName || "cliente",
+        phone: sharePhoneFor(budget.clientName, budget.clientPhone),
+        message
+      });
     } catch (err) {
       console.error(err);
       showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
@@ -8310,27 +8376,27 @@
     const laudoShareDialog = $("#laudoShareDialog");
     if (laudoShareDialog) {
       laudoShareDialog.addEventListener("click", (e) => {
-        if (e.target === laudoShareDialog) closeLaudoShareDialog();
+        if (e.target === laudoShareDialog) closeDocShareDialog();
       });
       laudoShareDialog.addEventListener("cancel", (e) => {
         e.preventDefault();
-        closeLaudoShareDialog();
+        closeDocShareDialog();
       });
       laudoShareDialog.addEventListener("close", () => {
         body.classList.remove("modal-open");
-        pendingLaudoShare = null;
+        pendingDocShare = null;
       });
     }
     const laudoShareWhatsapp = $("#laudoShareWhatsapp");
-    if (laudoShareWhatsapp) laudoShareWhatsapp.addEventListener("click", shareLaudoViaWhatsapp);
+    if (laudoShareWhatsapp) laudoShareWhatsapp.addEventListener("click", shareDocViaWhatsapp);
     const laudoShareNative = $("#laudoShareNative");
-    if (laudoShareNative) laudoShareNative.addEventListener("click", shareLaudoViaNative);
+    if (laudoShareNative) laudoShareNative.addEventListener("click", shareDocViaNative);
     const laudoShareDownload = $("#laudoShareDownload");
-    if (laudoShareDownload) laudoShareDownload.addEventListener("click", downloadLaudoFromShare);
+    if (laudoShareDownload) laudoShareDownload.addEventListener("click", downloadDocFromShare);
     const laudoShareClose = $("#laudoShareClose");
-    if (laudoShareClose) laudoShareClose.addEventListener("click", closeLaudoShareDialog);
+    if (laudoShareClose) laudoShareClose.addEventListener("click", closeDocShareDialog);
     const laudoShareCancel = $("#laudoShareCancel");
-    if (laudoShareCancel) laudoShareCancel.addEventListener("click", closeLaudoShareDialog);
+    if (laudoShareCancel) laudoShareCancel.addEventListener("click", closeDocShareDialog);
 
     // Aparência (tema e acento)
     $$("[data-set-theme]").forEach((btn) => {
@@ -8913,7 +8979,6 @@
     });
     els.wizardBack.addEventListener("click", () => setStep(currentStep - 1));
     els.wizardNext.addEventListener("click", () => setStep(currentStep + 1));
-    els.wizardSkip.addEventListener("click", () => setStep(currentStep + 1));
     els.wizardSave.addEventListener("click", async () => {
       const teamCtx = teamEditing && teamEditing.kind === "laudos" ? { ...teamEditing } : null;
       const saved = await saveLaudo();

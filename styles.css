@@ -6837,7 +6837,7 @@ html[data-theme] .fin-hero-tools .d2-iconbtn { width: 34px; height: 34px; }
 html[data-theme] .fin-hero-eye.d2-hide-balance { position: static; width: 34px; height: 34px; }
 html[data-theme] .fin-hero-eye .ic { width: 16px; height: 16px; }
 html[data-theme] .fin-hero-amount {
-  margin: 16px 0 0;
+  margin: 24px 0 0;
   display: flex; align-items: baseline; justify-content: flex-start; gap: 6px;
   font-size: clamp(44px, 12vw, 62px);
   font-weight: 760;
@@ -8709,3 +8709,24 @@ html[data-theme] .bill-preview-empty span { color: var(--muted); }
 
 /* v54: foto da conta — só a div abre as opções */
 html[data-theme] .bill-preview-wrap[aria-disabled="true"] { pointer-events: none; opacity: .65; }
+
+/* ============================================================
+   v55: quantidade nos servicos do laudo
+   ============================================================ */
+html[data-theme] .service-values-grid {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+html[data-theme] .service-values-grid .field { margin: 0; }
+html[data-theme] .service-qty-field input {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+  letter-spacing: .02em;
+}
+html[data-theme] .service-values-hint { margin: -5px 0 0; }
+@media (max-width: 380px) {
+  html[data-theme] .service-values-grid { grid-template-columns: 72px minmax(0, 1fr); }
+}

@@ -1308,7 +1308,6 @@
 
           <div class="wizard-actions">
             <button type="button" class="btn btn-ghost" id="wizardBack"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
-            <button type="button" class="link-btn wizard-skip" id="wizardSkip">Pular etapa</button>
             <button type="button" class="btn btn-primary" id="wizardNext"><span>Próximo</span><svg class="icon"><use href="#i-arrow-right"/></svg></button>
             <button type="button" class="btn btn-primary" id="wizardDownload" hidden><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
             <button type="button" class="btn btn-ghost" id="wizardSave" hidden><svg class="icon"><use href="#i-check"/></svg><span>Salvar laudo</span></button>
@@ -1520,7 +1519,7 @@
       <div class="modal-head">
         <div class="modal-icon"><svg class="icon"><use href="#i-share"/></svg></div>
         <div>
-          <h3>Compartilhar laudo</h3>
+          <h3 id="laudoShareTitle">Compartilhar laudo</h3>
           <p id="laudoShareHint">Escolha como enviar o PDF</p>
         </div>
         <button type="button" class="btn-icon" id="laudoShareClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
