@@ -5654,12 +5654,25 @@ html[data-theme] .d2-slide-card {
   padding: 14px 15px 13px;
   border-radius: 24px;
   display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface)), var(--surface) 62%);
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  border: 1px solid transparent;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface)), var(--surface) 62%) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 42%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent) 22%, var(--surface)) 48%,
+      color-mix(in srgb, var(--accent) 12%, var(--line)) 100%) border-box;
   position: relative; overflow: hidden;
-  transition: transform .2s ease, border-color .2s ease;
+  transition: transform .2s ease, box-shadow .2s ease;
 }
-html[data-theme] .d2-slide-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
+html[data-theme] .d2-slide-card:hover {
+  transform: translateY(-2px);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface) 62%) padding-box,
+    linear-gradient(135deg,
+      color-mix(in srgb, var(--accent) 55%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent) 30%, var(--surface)) 48%,
+      color-mix(in srgb, var(--accent) 18%, var(--line)) 100%) border-box;
+}
 html[data-theme] .d2-slide-card.is-past { opacity: .72; }
 html[data-theme] .d2-slide-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 html[data-theme] .d2-slide-time { font-size: 21px; font-weight: 760; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -9464,46 +9477,62 @@ html[data-theme] .fin-period-divider {
   background: var(--line-strong);
   margin: 0 2px;
 }
-html[data-theme] .fin-period-input {
-  height: 30px; min-height: 30px;
+html[data-theme] .finance-filter-group .fin-period-input {
+  height: 30px; min-height: 30px; max-height: 30px;
   width: auto; max-width: 132px;
   padding: 0 9px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--surface-2);
+  background-color: var(--surface-2);
   color: var(--ink);
-  font: inherit; font-size: 11px; font-weight: 650; line-height: 1;
+  font-family: inherit;
+  font-size: 11px; font-weight: 650; line-height: 1;
   outline: none; box-shadow: none;
+  box-sizing: border-box;
   -webkit-appearance: none; appearance: none;
 }
-html[data-theme] .fin-period-input[hidden] { display: none !important; }
-html[data-theme] input.fin-period-input[type="date"],
-html[data-theme] input.fin-period-input[type="month"] {
-  width: 126px;
-  padding: 0 6px 0 9px;
+html[data-theme] .finance-filter-group .fin-period-input[hidden] { display: none !important; }
+html[data-theme] .finance-filter-group input.fin-period-input[type="date"],
+html[data-theme] .finance-filter-group input.fin-period-input[type="month"] {
+  width: 118px;
+  padding: 0 4px 0 9px;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
-html[data-theme] select.fin-period-input {
+html[data-theme] .finance-filter-group input.fin-period-input::-webkit-calendar-picker-indicator {
+  opacity: .62;
+  padding: 2px;
+  margin-left: 0;
+  cursor: pointer;
+  transform: scale(.82);
+  transform-origin: right center;
+}
+html[data-theme] .finance-filter-group input.fin-period-input:hover::-webkit-calendar-picker-indicator { opacity: .9; }
+html[data-theme] .finance-filter-group select.fin-period-input {
   width: 76px;
-  padding-right: 22px;
+  padding: 0 22px 0 9px;
   background-position: right 6px center;
   background-size: 11px;
 }
-html[data-theme] .fin-period-input:focus {
+html[data-theme] .finance-filter-group .fin-period-input:focus {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-  background: var(--surface);
+  background-color: var(--surface);
 }
 
 /* v78: campo de busca como contenteditable (sem autofill/login de senha) */
 html[data-theme] .d2-hero-v2 .d2-search .d2-search-input {
   flex: 1; min-width: 0; width: 100%;
-  height: 20px; line-height: 20px;
+  height: 20px; min-height: 20px;
   padding: 0; margin: 0;
   border: 0; border-radius: 0;
   background: transparent;
   color: #fff;
-  font: inherit; font-size: 12px; font-weight: 550;
+  -webkit-text-fill-color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 20px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   outline: none; box-shadow: none;
   cursor: text;
@@ -9513,17 +9542,120 @@ html[data-theme] .d2-hero-v2 .d2-search .d2-search-input {
 }
 html[data-theme] .d2-hero-v2 .d2-search .d2-search-input:empty::before {
   content: attr(data-placeholder);
+  display: block;
   color: rgba(255, 255, 255, .78);
   pointer-events: none;
-  display: inline-block;
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  vertical-align: top;
+  white-space: nowrap;
+  line-height: inherit;
 }
 html[data-theme] .d2-hero-v2 .d2-search .d2-search-input:focus {
   border: 0; background: transparent; box-shadow: none; outline: none;
 }
 @media (max-width: 400px) {
   html[data-theme] .d2-hero-v2 .d2-search .d2-search-input { font-size: 11.5px; }
+}
+
+/* ============================================================
+   v81: home — elementos da tela inicial subindo e aparecendo
+   ============================================================ */
+
+html[data-theme] body.home-entering #view-home .d2-hero.d2-hero-v2 {
+  animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-theme] body.home-entering #view-home .d2-quick-card {
+  animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) .17s both;
+}
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick {
+  animation: homeEnterItem .4s cubic-bezier(.22, 1, .36, 1) both;
+}
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick:nth-child(1) { animation-delay: .25s; }
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick:nth-child(2) { animation-delay: .28s; }
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick:nth-child(3) { animation-delay: .31s; }
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick:nth-child(4) { animation-delay: .34s; }
+html[data-theme] body.home-entering #view-home .draft-banner:not([hidden]) {
+  animation: homeEnterSoft .46s cubic-bezier(.22, 1, .36, 1) .18s both;
+}
+html[data-theme] body.home-entering #view-home .d2-slider-block {
+  animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) .35s both;
+}
+html[data-theme] body.home-entering #view-home .signature-panel {
+  animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) .51s both;
+}
+html[data-theme] body.home-entering #view-home .team-home-card:not([hidden]) {
+  animation: homeEnterRise .54s cubic-bezier(.22, 1, .36, 1) .63s both;
+}
+html[data-theme] body.home-entering .bottom-nav {
+  animation: homeEnterSoft .46s cubic-bezier(.22, 1, .36, 1) .63s both;
+}
+
+@keyframes homeEnterRise {
+  0% { opacity: 0; transform: translate3d(0, 18px, 0) scale(.985); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes homeEnterSoft {
+  0% { opacity: 0; transform: translate3d(0, 12px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes homeEnterItem {
+  0% { opacity: 0; transform: translate3d(0, 8px, 0) scale(.97); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] body.home-entering #view-home .d2-hero.d2-hero-v2,
+  html[data-theme] body.home-entering #view-home .d2-quick-card,
+  html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick,
+  html[data-theme] body.home-entering #view-home .draft-banner,
+  html[data-theme] body.home-entering #view-home .d2-slider-block,
+  html[data-theme] body.home-entering #view-home .signature-panel,
+  html[data-theme] body.home-entering #view-home .team-home-card,
+  html[data-theme] body.home-entering .bottom-nav {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
+/* ============================================================
+   v82: perfil do cliente — excluir itens com confirmação
+   ============================================================ */
+
+html[data-theme] .bank-row {
+  display: flex; align-items: stretch;
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  transition: border-color .16s ease, background .16s ease;
+}
+html[data-theme] .bank-row:hover { border-color: var(--line-strong); background: var(--surface-2); }
+html[data-theme] .bank-row .bank-item {
+  flex: 1 1 auto; width: auto; min-width: 0;
+  border: 0; border-radius: 14px 0 0 14px;
+  background: transparent;
+  padding-right: 7px;
+}
+html[data-theme] .bank-row .bank-item:hover,
+html[data-theme] .bank-row .bank-item:active { transform: none; border-color: transparent; background: transparent; }
+html[data-theme] .bank-row .bank-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px 0 0 12px; }
+html[data-theme] .bank-del {
+  flex: none; width: 42px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-left: 1px solid var(--line);
+  border-radius: 0 14px 14px 0;
+  background: transparent; color: var(--muted);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: color .16s ease, background .16s ease, transform .12s ease;
+}
+html[data-theme] .bank-del .icon { width: 15px; height: 15px; }
+html[data-theme] .bank-del:hover { color: var(--danger); background: var(--danger-soft); }
+html[data-theme] .bank-del:active { transform: scale(.92); }
+html[data-theme] .bank-del:focus-visible { outline: 2px solid var(--danger); outline-offset: -3px; border-radius: 0 14px 14px 0; }
+
+/* v83: lembretes da agenda — texto alinhado a esquerda no mobile */
+@media (max-width: 720px) {
+  html[data-theme] .agenda-tools { align-items: stretch; }
+  html[data-theme] .agenda-tools-text { flex: 0 0 auto; width: 100%; min-width: 0; text-align: left; }
+  html[data-theme] .agenda-tools .btn { align-self: flex-start; }
 }

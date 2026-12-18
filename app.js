@@ -4419,6 +4419,7 @@
       if (body.classList.contains("view-orcamento")) {
         startNewOrcamento();
       }
+      refreshClientBankIfOpen();
       showToast("Orçamento excluído.");
     });
   }
@@ -4474,14 +4475,37 @@
 
   /* ---------------- navigation ---------------- */
 
+  let homeEnterTimer = 0;
+
+  function stopHomeEntrance() {
+    clearTimeout(homeEnterTimer);
+    homeEnterTimer = 0;
+    body.classList.remove("home-entering");
+  }
+
+  function replayHomeEntrance() {
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    clearTimeout(homeEnterTimer);
+    body.classList.remove("home-entering");
+    // Força o navegador a reiniciar as animações CSS quando a home reaparece.
+    void body.offsetWidth;
+    body.classList.add("home-entering");
+    homeEnterTimer = setTimeout(() => {
+      body.classList.remove("home-entering");
+      homeEnterTimer = 0;
+    }, 1500);
+  }
+
   function navigate(view, { updateHash = true } = {}) {
     if (!VIEWS.includes(view)) view = "home";
+    const wasHome = body.classList.contains("view-home");
     VIEWS.forEach((name) => {
       const el = document.getElementById(`view-${name}`);
       if (el) el.hidden = name !== view;
     });
     body.classList.remove(...VIEWS.map((name) => `view-${name}`));
     body.classList.add(`view-${view}`);
+    if (view !== "home") stopHomeEntrance();
     if (view !== "novo") {
       preparedLaudo = null;
       clearTimeout(prepareLaudoTimer);
@@ -4500,7 +4524,10 @@
     if (view !== "novo" && view !== "recibo" && view !== "orcamento") closePreview();
     window.scrollTo(0, 0);
 
-    if (view === "home") renderHome();
+    if (view === "home") {
+      renderHome();
+      if (!wasHome) replayHomeEntrance();
+    }
     if (view === "laudos") renderLaudos();
     if (view === "recibos") renderRecibos();
     if (view === "orcamentos") renderOrcamentos();
@@ -4741,6 +4768,7 @@
       renderHome();
       renderLaudos();
       renderClientes();
+      refreshClientBankIfOpen();
       showToast("Laudo excluído.");
     });
   }
@@ -4916,6 +4944,7 @@
       renderHome();
       renderRecibos();
       if (body.classList.contains("view-recibo")) navigate("recibos");
+      refreshClientBankIfOpen();
       showToast("Recibo excluído.");
     });
   }
@@ -5072,6 +5101,16 @@
     }).sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
   }
 
+  function bankDeleteButton(kind, id, label) {
+    return `<button type="button" class="bank-del" data-bank-delete="${esc(kind)}" data-bank-id="${esc(id)}" aria-label="Excluir ${esc(label)}" title="Excluir ${esc(label)}"><svg class="icon"><use href="#i-trash"/></svg></button>`;
+  }
+
+  function refreshClientBankIfOpen() {
+    if (!clientBankId) return;
+    const dlg = $("#clientBankDialog");
+    if (dlg && dlg.open) renderClientBank();
+  }
+
   function renderClientBank() {
     const client = clientes.find((c) => c.id === clientBankId);
     const box = $("#clientBankBody");
@@ -5093,36 +5132,45 @@
 
     const laudosHtml = laudosList.length
       ? laudosList.map((l) => `
-          <button type="button" class="bank-item" data-bank-laudo="${esc(l.id)}">
-            <span class="bank-item-ico is-laudo"><svg class="icon"><use href="#i-file"/></svg></span>
-            <span class="bank-item-body">
-              <strong>${esc(l.number ? `Laudo Nº ${l.number}` : "Laudo")}</strong>
-              <small>${esc([formatDateBR(l.date), l.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
-            </span>
-            <span class="bank-item-side"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
-          </button>`).join("")
+          <div class="bank-row">
+            <button type="button" class="bank-item" data-bank-laudo="${esc(l.id)}">
+              <span class="bank-item-ico is-laudo"><svg class="icon"><use href="#i-file"/></svg></span>
+              <span class="bank-item-body">
+                <strong>${esc(l.number ? `Laudo Nº ${l.number}` : "Laudo")}</strong>
+                <small>${esc([formatDateBR(l.date), l.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
+              </span>
+              <span class="bank-item-side"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+            </button>
+            ${bankDeleteButton("laudo", l.id, "laudo")}
+          </div>`).join("")
       : `<div class="bank-empty">Nenhum laudo deste cliente ainda.</div>`;
     const recibosHtml = recibosList.length
       ? recibosList.map((r) => `
-          <button type="button" class="bank-item" data-bank-recibo="${esc(r.id)}">
-            <span class="bank-item-ico is-recibo"><svg class="icon"><use href="#i-receipt"/></svg></span>
-            <span class="bank-item-body">
-              <strong>${esc(r.number ? `Recibo Nº ${r.number}` : "Recibo")}</strong>
-              <small>${esc([formatDateBR(r.date), r.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
-            </span>
-            <span class="bank-item-amount is-income">${esc(r.amountText || formatBRL(r.amount) || "—")}</span>
-          </button>`).join("")
+          <div class="bank-row">
+            <button type="button" class="bank-item" data-bank-recibo="${esc(r.id)}">
+              <span class="bank-item-ico is-recibo"><svg class="icon"><use href="#i-receipt"/></svg></span>
+              <span class="bank-item-body">
+                <strong>${esc(r.number ? `Recibo Nº ${r.number}` : "Recibo")}</strong>
+                <small>${esc([formatDateBR(r.date), r.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
+              </span>
+              <span class="bank-item-amount is-income">${esc(r.amountText || formatBRL(r.amount) || "—")}</span>
+            </button>
+            ${bankDeleteButton("recibo", r.id, "recibo")}
+          </div>`).join("")
       : `<div class="bank-empty">Nenhum recibo deste cliente ainda.</div>`;
     const orcamentosHtml = orcamentosList.length
       ? orcamentosList.map((o) => `
-          <button type="button" class="bank-item" data-bank-orcamento="${esc(o.id)}">
-            <span class="bank-item-ico is-orcamento"><svg class="icon"><use href="#i-tag"/></svg></span>
-            <span class="bank-item-body">
-              <strong>${esc(o.number ? `Orçamento Nº ${o.number}` : "Orçamento")}</strong>
-              <small>${esc([formatDateBR(o.date), o.serviceSummary || "Serviços"].filter(Boolean).join(" · "))}</small>
-            </span>
-            <span class="bank-item-amount">${esc(o.totalText || formatBRL(o.total) || "—")}</span>
-          </button>`).join("")
+          <div class="bank-row">
+            <button type="button" class="bank-item" data-bank-orcamento="${esc(o.id)}">
+              <span class="bank-item-ico is-orcamento"><svg class="icon"><use href="#i-tag"/></svg></span>
+              <span class="bank-item-body">
+                <strong>${esc(o.number ? `Orçamento Nº ${o.number}` : "Orçamento")}</strong>
+                <small>${esc([formatDateBR(o.date), o.serviceSummary || "Serviços"].filter(Boolean).join(" · "))}</small>
+              </span>
+              <span class="bank-item-amount">${esc(o.totalText || formatBRL(o.total) || "—")}</span>
+            </button>
+            ${bankDeleteButton("orcamento", o.id, "orçamento")}
+          </div>`).join("")
       : `<div class="bank-empty">Nenhum orçamento deste cliente ainda.</div>`;
     const financeHtml = financeList.length
       ? financeList.map((f) => {
@@ -5130,14 +5178,17 @@
           const meta = [formatDateBR(f.date), f.clientName ? `Cliente: ${f.clientName}` : ""].filter(Boolean).join(" · ");
           const title = [financeCategoryOf(f), f.description || ""].filter(Boolean).join(" · ");
           return `
-            <button type="button" class="bank-item bank-finance ${isIncome ? "is-income" : "is-expense"}" data-bank-finance="${esc(f.id)}">
-              <span class="bank-item-ico ${isIncome ? "is-income" : "is-expense"}"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
-              <span class="bank-item-body">
-                <strong>${esc(title)}</strong>
-                <small>${esc(meta)}</small>
-              </span>
-              <span class="bank-item-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "−"} ${esc(formatBRL(f.amount) || "R$ 0,00")}</span>
-            </button>`;
+            <div class="bank-row">
+              <button type="button" class="bank-item bank-finance ${isIncome ? "is-income" : "is-expense"}" data-bank-finance="${esc(f.id)}">
+                <span class="bank-item-ico ${isIncome ? "is-income" : "is-expense"}"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
+                <span class="bank-item-body">
+                  <strong>${esc(title)}</strong>
+                  <small>${esc(meta)}</small>
+                </span>
+                <span class="bank-item-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "−"} ${esc(formatBRL(f.amount) || "R$ 0,00")}</span>
+              </button>
+              ${bankDeleteButton("finance", f.id, "lançamento")}
+            </div>`;
         }).join("")
       : `<div class="bank-empty">Nenhum pagamento ou reembolso registrado para este cliente.</div>`;
 
@@ -6402,7 +6453,7 @@
   /* ---------------- financeiro ---------------- */
 
   const FINANCE_CATEGORIES = {
-    expense: ["Automóvel", "Alimentação", "Materiais", "Ferramentas", "Pagamentos", "Reembolso", "Serviços", "Outros"],
+    expense: ["Transporte", "Alimentação", "Materiais", "Ferramentas", "Pagamentos", "Reembolso", "Serviços", "Outros"],
     income: ["Serviços", "Recebimento de cliente", "Venda", "Pagamentos", "Outros"]
   };
 
@@ -6416,7 +6467,7 @@
       words: ["pagamento", "paguei", "pagar", "salario", "comissao", "diaria", "aula", "enzo", "repasse", "adiantamento"]
     },
     {
-      category: "Automóvel",
+      category: "Transporte",
       words: ["gasolina", "combustivel", "diesel", "etanol", "alcool", "posto", "uber", "taxi", "onibus", "passagem", "pedagio", "estacionamento", "lavagem", "manutencao", "mecanico", "carro", "pneu", "oleo", "revisao", "moto", "van", "caminhao", "guincho", "oficina", "peca", "pecas", "seguro", "ipva", "multa", "borracharia", "alinhamento", "balanceamento", "gnv", "carreta", "reboque", "combustivel", "estacionamento"]
     },
     {
@@ -6438,7 +6489,8 @@
   ];
 
   const FINANCE_LEGACY_CATEGORIES = {
-    transporte: "Automóvel"
+    automovel: "Transporte",
+    transporte: "Transporte"
   };
 
   const FINANCE_MONTHS = [
@@ -7232,7 +7284,7 @@
     if (!item) return;
     askConfirm({
       title: "Excluir este lançamento?",
-      text: `${financeTypeLabel(item.type)} de ${formatBRL(item.amount)} (${item.category}) será removido do financeiro.`,
+      text: `${financeTypeLabel(item.type)} de ${formatBRL(item.amount)} (${financeCategoryOf(item)}) será removido do financeiro.`,
       okLabel: "Excluir",
       danger: true
     }, () => {
@@ -7240,6 +7292,7 @@
       persistFinances();
       renderFinance();
       renderHomeFinance();
+      refreshClientBankIfOpen();
       showToast("Lançamento excluído.");
     });
   }
@@ -7336,7 +7389,7 @@
   const BILL_FIELD_IDS = ["billName", "billProperty", "billAddress", "billNumber", "billComplement", "billNeighborhood", "billCity"];
   const BILL_LABELS = {
     billName: "nome",
-    billProperty: "matrícula do imóvel",
+    billProperty: "identificação do imóvel",
     billAddress: "endereço",
     billNumber: "número",
     billComplement: "complemento",
@@ -10150,6 +10203,18 @@
         e.preventDefault();
         closeHomeDialog();
         openClientBank(openClient.dataset.openClient);
+        return;
+      }
+      const bankDelete = e.target.closest("[data-bank-delete]");
+      if (bankDelete) {
+        e.preventDefault();
+        e.stopPropagation();
+        const kind = bankDelete.dataset.bankDelete;
+        const id = bankDelete.dataset.bankId;
+        if (kind === "laudo") requestDeleteLaudo(id);
+        else if (kind === "recibo") requestDeleteRecibo(id);
+        else if (kind === "orcamento") requestDeleteOrcamento(id);
+        else if (kind === "finance") requestDeleteFinance(id);
         return;
       }
       const bankLaudo = e.target.closest("[data-bank-laudo]");
