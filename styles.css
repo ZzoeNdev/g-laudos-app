@@ -8622,3 +8622,69 @@ html[data-theme] .client-action .icon { width: 14px; height: 14px; }
   html[data-theme] .record-main { padding: 12px 44px 12px 12px; gap: 10px; }
   html[data-theme] .record-del { top: 8px; right: 8px; }
 }
+
+/* ============================================================
+   v52: agenda da home — data abaixo da hora + escolha Waze/Maps
+   ============================================================ */
+
+html[data-theme] .d2-slide-when {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+html[data-theme] .d2-slide-date {
+  font-size: 10px; font-weight: 650; letter-spacing: .01em; line-height: 1.1;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+html[data-theme] .d2-slide-card[data-home-agenda-route] {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] .d2-slide-card[data-home-agenda-route]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+html[data-theme] .modal-card.route-modal { width: min(390px, calc(100vw - 24px)); }
+html[data-theme] .route-address {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 12px; font-weight: 600; line-height: 1.45;
+}
+html[data-theme] .route-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html[data-theme] .route-option {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 16px 10px 14px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink); text-decoration: none; text-align: center;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: transform .16s cubic-bezier(.2, .9, .3, 1.4), border-color .16s ease, background .16s ease, box-shadow .16s ease;
+}
+html[data-theme] .route-option:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+  background: var(--surface-2);
+  box-shadow: 0 12px 24px -18px var(--accent-glow);
+}
+html[data-theme] .route-option:active { transform: scale(.97); }
+html[data-theme] .route-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html[data-theme] .route-option[hidden] { display: none !important; }
+html[data-theme] .route-option-ico {
+  width: 44px; height: 44px; margin-bottom: 3px;
+  display: grid; place-items: center;
+  border-radius: 14px;
+  background: var(--accent-soft); color: var(--accent);
+}
+html[data-theme] .route-option.maps .route-option-ico {
+  background: var(--ok-soft); color: var(--ok);
+}
+html[data-theme] .route-option-ico .icon { width: 21px; height: 21px; }
+html[data-theme] .route-option strong { font-size: 13px; font-weight: 750; letter-spacing: -.01em; }
+html[data-theme] .route-option small { font-size: 10px; font-weight: 550; color: var(--muted); }

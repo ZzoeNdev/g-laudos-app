@@ -1895,6 +1895,34 @@
     </form>
   </dialog>
 
+  <dialog class="modal" id="routeDialog">
+    <div class="modal-card modal-small route-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-navigation"/></svg></div>
+        <div>
+          <h3 id="routeTitle">Abrir rota</h3>
+          <p id="routeMeta">Escolha o app de navegação</p>
+        </div>
+        <button type="button" class="btn-icon" id="routeClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body route-body">
+        <p class="route-address" id="routeAddress"></p>
+        <div class="route-options">
+          <a class="route-option waze" id="routeWaze" href="#" target="_blank" rel="noopener">
+            <span class="route-option-ico"><svg class="icon"><use href="#i-navigation"/></svg></span>
+            <strong>Waze</strong>
+            <small>Trajeto rápido</small>
+          </a>
+          <a class="route-option maps" id="routeMaps" href="#" target="_blank" rel="noopener">
+            <span class="route-option-ico"><svg class="icon"><use href="#i-map"/></svg></span>
+            <strong>Google Maps</strong>
+            <small>Rotas e trânsito</small>
+          </a>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="modal" id="billDialog">
     <div class="modal-card bill-modal">
       <div class="modal-head">

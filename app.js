@@ -5256,20 +5256,16 @@
     const name = String(item.name || "Cliente").trim() || "Cliente";
     const service = String(item.service || "").trim();
     const address = String(item.address || "").trim();
-    const waze = agendaWazeUrl(item);
-    const maps = agendaMapsUrl(item);
-    const navUrl = waze || maps;
     const dateText = formatDateBR(item.date || "");
-    const tag = navUrl ? "a" : "article";
-    const attrs = navUrl
-      ? `href="${esc(navUrl)}" target="_blank" rel="noopener" title="Abrir no ${waze ? "Waze" : "Google Maps"}" aria-label="Abrir rota para ${esc(name)} no ${waze ? "Waze" : "Google Maps"}"`
+    const attrs = agendaWazeUrl(item)
+      ? `role="button" tabindex="0" data-home-agenda-route="${esc(item.id)}" title="Abrir rota no Waze ou Google Maps"`
       : `data-agenda-open="${esc(item.id)}"`;
     return `
-      <${tag} class="d2-slide-card${past ? " is-past" : ""}${navUrl ? " is-nav" : ""}" ${attrs}>
+      <article class="d2-slide-card${past ? " is-past" : ""}" ${attrs}>
         <div class="d2-slide-top">
           <span class="d2-slide-when">
-            <span class="d2-slide-date">${esc(dateText)}</span>
             <span class="d2-slide-time">${esc(item.time || "—")}</span>
+            <span class="d2-slide-date">${esc(dateText)}</span>
           </span>
           <span class="d2-slide-tag ${status.className}">${esc(status.label)}</span>
         </div>
@@ -5278,7 +5274,47 @@
           <span class="d2-slide-service">${esc(service || "Serviço não informado")}</span>
           <span class="d2-slide-address"><svg class="ic ic-xs"><use href="#i-map"/></svg>${esc(address || "Sem endereço")}</span>
         </span>
-      </${tag}>`;
+      </article>`;
+  }
+
+  function openAgendaRouteDialog(id) {
+    const item = agenda.find((a) => a.id === id);
+    if (!item) return;
+    const waze = agendaWazeUrl(item);
+    const maps = agendaMapsUrl(item);
+    if (!waze && !maps) {
+      openAgendaDetail(id);
+      return;
+    }
+    setText("routeTitle", String(item.name || "Compromisso").trim() || "Compromisso");
+    setText("routeMeta", [formatDateBR(item.date), item.time].filter(Boolean).join(" · "));
+    setText("routeAddress", String(item.address || "").trim());
+    const wazeLink = $("#routeWaze");
+    if (wazeLink) {
+      if (waze) {
+        wazeLink.href = waze;
+        wazeLink.hidden = false;
+      } else {
+        wazeLink.hidden = true;
+      }
+    }
+    const mapsLink = $("#routeMaps");
+    if (mapsLink) {
+      if (maps) {
+        mapsLink.href = maps;
+        mapsLink.hidden = false;
+      } else {
+        mapsLink.hidden = true;
+      }
+    }
+    body.classList.add("modal-open");
+    openDialog($("#routeDialog"));
+  }
+
+  function closeAgendaRouteDialog() {
+    const dialog = $("#routeDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
   }
 
   function renderHomeAgenda() {
@@ -9168,6 +9204,21 @@
       showToast("Aplicativo instalado! Procure o G Laudos na tela inicial.");
     });
 
+    const routeDialog = $("#routeDialog");
+    const routeClose = $("#routeClose");
+    if (routeClose) routeClose.addEventListener("click", closeAgendaRouteDialog);
+    ["routeWaze", "routeMaps"].forEach((id) => {
+      const link = document.getElementById(id);
+      if (link) link.addEventListener("click", () => closeAgendaRouteDialog());
+    });
+    if (routeDialog) {
+      routeDialog.addEventListener("click", (e) => {
+        if (e.target === routeDialog) closeAgendaRouteDialog();
+      });
+      routeDialog.addEventListener("close", () => body.classList.remove("modal-open"));
+      routeDialog.addEventListener("cancel", () => body.classList.remove("modal-open"));
+    }
+
     document.addEventListener("click", (e) => {
       const closeHomeDialog = () => {
         if ($("#homeCollectionDialog") && $("#homeCollectionDialog").open) closeHomeCollection();
@@ -9234,6 +9285,12 @@
       if (agendaArchiveOpen) {
         e.preventDefault();
         openAgendaArchive();
+        return;
+      }
+      const homeRoute = e.target.closest("[data-home-agenda-route]");
+      if (homeRoute) {
+        e.preventDefault();
+        openAgendaRouteDialog(homeRoute.dataset.homeAgendaRoute);
         return;
       }
       const agendaOpen = e.target.closest("[data-agenda-open]");
@@ -9376,6 +9433,12 @@
     });
 
     document.addEventListener("keydown", (e) => {
+      const routeCard = e.target && e.target.closest ? e.target.closest("[data-home-agenda-route]") : null;
+      if (routeCard && (e.key === "Enter" || e.key === " ")) {
+        e.preventDefault();
+        openAgendaRouteDialog(routeCard.dataset.homeAgendaRoute);
+        return;
+      }
       if (e.key !== "Escape") return;
       if (body.classList.contains("preview-open")) closePreview();
     });
