@@ -1063,7 +1063,9 @@
 
   function applyCompany() {
     const c = company;
-    setText("brandCompany", c.name || DEFAULT_COMPANY.name);
+    const companyTitle = c.name || DEFAULT_COMPANY.name;
+    setText("brandCompany", companyTitle);
+    $$(".doc-company-name").forEach((el) => { el.textContent = companyTitle; });
     const legal = c.legal || c.name || DEFAULT_COMPANY.legal;
     const cnpj = c.cnpj ? `CNPJ: ${c.cnpj}` : "";
     const addr1 = c.address || "";
