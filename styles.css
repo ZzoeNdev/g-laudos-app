@@ -5557,7 +5557,8 @@ html[data-theme] .d2-tile:hover { transform: translateY(-3px); border-color: col
 html[data-theme] .d2-tile:hover::after { opacity: .2; }
 html[data-theme] .d2-tile:active { transform: scale(.97); }
 html[data-theme] .d2-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-html[data-theme] .d2-tile.t-laudos { --tint: var(--accent); }
+html[data-theme] .d2-tile.t-laudos { --tint: #0E9E8A; }
+html[data-theme="dark"] .d2-tile.t-laudos { --tint: #2DE2C4; }
 html[data-theme] .d2-tile.t-recibos { --tint: var(--blue); }
 html[data-theme] .d2-tile.t-orcamentos { --tint: var(--amber); }
 html[data-theme] .d2-tile.t-clientes { --tint: var(--violet); }
@@ -6829,7 +6830,31 @@ html[data-theme] .accent-swatch[aria-pressed="true"] {
 }
 
 /* ---------- 11. Financeiro ---------- */
-html[data-theme] .finance-kpi-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+html[data-theme] .fin-hero { position: relative; margin-top: 10px; padding-top: 4px; }
+html[data-theme] .fin-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+html[data-theme] .fin-hero-tools { display: flex; align-items: center; gap: 8px; }
+html[data-theme] .fin-hero-tools .d2-iconbtn { width: 34px; height: 34px; }
+html[data-theme] .fin-hero-eye.d2-hide-balance { position: static; width: 34px; height: 34px; }
+html[data-theme] .fin-hero-eye .ic { width: 16px; height: 16px; }
+html[data-theme] .fin-hero-amount {
+  margin: 16px 0 0;
+  display: flex; align-items: baseline; justify-content: flex-start; gap: 6px;
+  font-size: clamp(44px, 12vw, 62px);
+  font-weight: 760;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+html[data-theme] .fin-hero-amount small {
+  font-size: .4em; font-weight: 650; letter-spacing: -.02em;
+  color: var(--ink-2);
+}
+html[data-theme] .fin-hero-amount span.is-negative { color: var(--danger); }
+html[data-theme] .fin-hero-sub { margin: 7px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+html[data-theme] .fin-new-btn { width: 100%; margin-top: 12px; min-height: 46px; border-radius: 16px; }
+
+html[data-theme] .finance-kpi-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 html[data-theme] .finance-kpi {
   position: relative;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
@@ -7745,7 +7770,9 @@ html[data-theme] .home-collection-list .record-card { border-radius: 16px; }
 #view-novo #paper .service-list .service-title { color: #0B5FAE; }
 
 /* ---------- 17. Esconder saldo ---------- */
-body.hide-balance .d2-hero-amount small { display: none !important; }
+body.hide-balance .d2-hero-amount small,
+body.hide-balance .fin-hero-amount small { display: none !important; }
+body.hide-balance .fin-hero-amount span,
 body.hide-balance .d2-hero-amount span,
 body.hide-balance .d2-hero-chip strong,
 body.hide-balance .finance-kpi strong,

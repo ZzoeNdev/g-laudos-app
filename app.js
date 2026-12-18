@@ -6080,10 +6080,12 @@
 
     setAnimatedMoney($("#financeIncome"), totals.income, { prefix: "R$ ", hide: hideBalance });
     setAnimatedMoney($("#financeExpense"), totals.expense, { prefix: "R$ ", hide: hideBalance });
-    setAnimatedMoney($("#financeProfit"), Math.abs(totals.net), {
-      prefix: hideBalance ? "R$ " : (totals.net < 0 ? "− R$ " : "R$ "),
+    const financeNetEl = $("#financeProfit");
+    setAnimatedMoney(financeNetEl, Math.abs(totals.net), {
+      prefix: hideBalance ? "" : (totals.net < 0 ? "− " : ""),
       hide: hideBalance
     });
+    if (financeNetEl) financeNetEl.classList.toggle("is-negative", totals.net < 0);
     setText("financeProfitLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
     setText("financeProfitNote", totals.net < 0 ? "Gastos maiores que entradas" : "Entradas menos gastos");
     setText("financeIncomeCount", `${entries.filter((i) => i.type === "income").length} lançamentos`);
@@ -6097,9 +6099,11 @@
     });
     setText("financeTodayLabel", todayEntries.length ? `${todayEntries.length} lançamento${todayEntries.length === 1 ? "" : "s"}` : "Sem lançamentos");
 
-    setText("financeMonthLabel", financePeriodFilter === "today"
+    const monthText = financePeriodFilter === "today"
       ? `Hoje · ${formatDateBR(todayKey)}`
-      : financeMonthLabel(financeCurrentMonthKey()));
+      : financeMonthLabel(financeCurrentMonthKey());
+    setText("financeMonthLabel", monthText);
+    setText("financeHeroMonth", monthText);
 
     const periodEntries = financePeriodFilter === "today" ? todayEntries : entries;
     const typeEntries = financeTypeFilter

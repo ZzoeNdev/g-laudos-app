@@ -221,26 +221,20 @@
 
     <!-- ================= FINANCEIRO ================= -->
     <section class="view" id="view-financeiro" data-view="financeiro" hidden>
-      <div class="page-head">
-        <div>
-          <span class="page-eyebrow">Financeiro</span>
-          <h1>Lançamentos</h1>
-          <p>Entradas, gastos e lucro do mês atual.</p>
+      <div class="fin-hero">
+        <div class="fin-hero-top">
+          <span class="d2-hero-month"><i></i><span id="financeHeroMonth">Este mês</span></span>
+          <div class="fin-hero-tools">
+            <button type="button" class="d2-hide-balance fin-hero-eye" id="financeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">
+              <svg class="ic"><use href="#i-eye"/></svg>
+            </button>
+            <button type="button" class="d2-iconbtn round" data-nav="home" aria-label="Voltar ao início" title="Voltar">
+              <svg class="ic ic-sm"><use href="#i-arrow-left"/></svg>
+            </button>
+          </div>
         </div>
-        <div class="head-actions">
-          <button type="button" class="btn btn-ghost" id="financeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo">
-            <svg class="icon"><use href="#i-eye"/></svg>
-            <span>Esconder saldo</span>
-          </button>
-          <button type="button" class="btn btn-ghost" data-nav="home">
-            <svg class="icon"><use href="#i-arrow-left"/></svg>
-            <span>Voltar</span>
-          </button>
-          <button type="button" class="btn btn-primary" id="financeNewBtn">
-            <svg class="icon"><use href="#i-plus"/></svg>
-            <span>Novo lançamento</span>
-          </button>
-        </div>
+        <p class="fin-hero-amount"><small>R$</small><span id="financeProfit">0,00</span></p>
+        <p class="fin-hero-sub"><span id="financeProfitLabel">Lucro do mês</span> · <span id="financeProfitNote">Entradas menos gastos</span></p>
       </div>
 
       <div class="finance-kpi-row">
@@ -262,13 +256,12 @@
           </button>
           <button type="button" class="finance-kpi-add" data-finance-add="expense" aria-label="Lançar gasto" title="Lançar gasto"><svg class="icon"><use href="#i-plus"/></svg></button>
         </div>
-        <article class="finance-kpi profit">
-          <span class="finance-kpi-icon"><svg class="icon"><use href="#i-wallet"/></svg></span>
-          <span class="finance-kpi-label" id="financeProfitLabel">Lucro do mês</span>
-          <strong id="financeProfit">R$ 0,00</strong>
-          <span class="finance-kpi-note" id="financeProfitNote">Entradas menos gastos</span>
-        </article>
       </div>
+
+      <button type="button" class="btn btn-primary fin-new-btn" id="financeNewBtn">
+        <svg class="icon"><use href="#i-plus"/></svg>
+        <span>Novo lançamento</span>
+      </button>
 
       <div class="finance-today">
         <div class="finance-today-head">
