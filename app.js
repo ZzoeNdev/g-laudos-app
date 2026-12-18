@@ -8335,15 +8335,58 @@
     });
   }
 
-  function pdfLibrariesReady() {
-    if (!window.html2canvas || !window.jspdf || !window.jspdf.jsPDF) {
-      showToast("Não foi possível carregar o gerador de PDF. Recarregue a página.", "error");
-      return false;
+  let pdfLibrariesPromise = null;
+
+  function loadScriptAsset(src, key) {
+    return new Promise((resolve, reject) => {
+      const attr = `data-${key}`;
+      const existing = document.querySelector(`script[${attr}]`);
+      if (existing) {
+        if (existing.dataset.loaded === "1") {
+          resolve();
+          return;
+        }
+        existing.addEventListener("load", () => resolve(), { once: true });
+        existing.addEventListener("error", () => reject(new Error(`${key}-load`)), { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.setAttribute(attr, "true");
+      script.onload = () => {
+        script.dataset.loaded = "1";
+        resolve();
+      };
+      script.onerror = () => reject(new Error(`${key}-load`));
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensurePdfLibraries() {
+    if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return Promise.resolve(true);
+    if (!pdfLibrariesPromise) {
+      pdfLibrariesPromise = Promise.all([
+        loadScriptAsset("vendor/html2canvas.min.js", "html2canvas"),
+        loadScriptAsset("vendor/jspdf.umd.min.js", "jspdf")
+      ]).then(() => Boolean(window.html2canvas && window.jspdf && window.jspdf.jsPDF))
+        .catch(() => {
+          pdfLibrariesPromise = null;
+          return false;
+        });
     }
-    return true;
+    return pdfLibrariesPromise;
+  }
+
+  async function requirePdfLibraries() {
+    if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return true;
+    const ok = await ensurePdfLibraries();
+    if (!ok) showToast("Não foi possível carregar o gerador de PDF. Verifique a conexão e tente novamente.", "error");
+    return ok;
   }
 
   async function exportPaper(paperEl, { filename, title, subject, keywords, fit }) {
+    if (!(await ensurePdfLibraries())) throw new Error("pdf-libs");
     await withTimeout(document.fonts.ready, 4000, "font-timeout");
     await waitForImages(paperEl);
 
@@ -8465,9 +8508,14 @@
     preparedLaudo = null;
     clearTimeout(prepareLaudoTimer);
     prepareLaudoTimer = null;
-    if (!laudoShareReady() || !window.html2canvas || !window.jspdf) return;
+    if (!laudoShareReady()) return;
     const token = ++prepareLaudoToken;
-    prepareLaudoTimer = setTimeout(() => prepareLaudoPdf(token), 1200);
+    prepareLaudoTimer = setTimeout(async () => {
+      if (token !== prepareLaudoToken) return;
+      const ok = await ensurePdfLibraries();
+      if (!ok || token !== prepareLaudoToken) return;
+      prepareLaudoPdf(token);
+    }, 1200);
   }
 
   async function prepareLaudoPdf(token) {
@@ -8602,7 +8650,8 @@
   }
 
   async function downloadPdf() {
-    if (!validate() || !pdfLibrariesReady()) return;
+    if (!validate()) return;
+    if (!(await requirePdfLibraries())) return;
 
     const buttons = [els.wizardDownload, $("#previewDownloadBtn"), $("#mobileDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
@@ -8656,7 +8705,8 @@
   }
 
   async function downloadReciboPdf() {
-    if (!validateRecibo() || !pdfLibrariesReady()) return;
+    if (!validateRecibo()) return;
+    if (!(await requirePdfLibraries())) return;
 
     const isTeam = !!(teamEditing && teamEditing.kind === "recibos");
     const buttons = [$("#reciboDownload"), $("#reciboPreviewDownloadBtn")];
@@ -8706,7 +8756,8 @@
   }
 
   async function downloadOrcamentoPdf() {
-    if (!validateOrcamento() || !pdfLibrariesReady()) return;
+    if (!validateOrcamento()) return;
+    if (!(await requirePdfLibraries())) return;
 
     const buttons = [$("#orcamentoDownload"), $("#budgetPreviewDownloadBtn")];
     buttons.forEach((b) => { if (b) b.disabled = true; });
@@ -10754,7 +10805,7 @@
 
   async function downloadTeamItemPdf(kind, item) {
     if (!item || !["laudos", "recibos", "orcamentos"].includes(kind)) return;
-    if (!pdfLibrariesReady()) return;
+    if (!(await requirePdfLibraries())) return;
     const api = cloudApi();
     const authorId = item.__authorId || "";
     const prevState = state;

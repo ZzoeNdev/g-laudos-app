@@ -1,5 +1,5 @@
 ﻿/* G Laudos - service worker */
-const CACHE = "glaudos-v76";
+const CACHE = "glaudos-v77";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,9 +8,6 @@ const ASSETS = [
   "./cloud.js",
   "./cloud-config.js",
   "./manifest.webmanifest",
-  "./vendor/html2canvas.min.js",
-  "./vendor/jspdf.umd.min.js",
-  "./vendor/heic2any.min.js",
   "./vendor/supabase.min.js",
   "./assets/logo.jpg",
   "./assets/logo-transparent.png",
@@ -63,6 +60,7 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
     event.respondWith(
@@ -79,15 +77,24 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Static same-origin assets: cache-first with background revalidation.
   event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response && response.status === 200 && response.type === "basic") {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy)).catch(() => {});
-        }
-        return response;
-      })
-      .catch(() => caches.match(request))
+    caches.open(CACHE).then(async (cache) => {
+      const cached = await cache.match(request);
+      const network = fetch(request)
+        .then((response) => {
+          if (response && response.status === 200 && response.type === "basic") {
+            cache.put(request, response.clone()).catch(() => {});
+          }
+          return response;
+        })
+        .catch(() => null);
+      if (cached) {
+        event.waitUntil(network);
+        return cached;
+      }
+      const fresh = await network;
+      return fresh || Response.error();
+    })
   );
 });

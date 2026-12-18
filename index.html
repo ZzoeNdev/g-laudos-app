@@ -14,7 +14,12 @@
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
+  <script defer src="vendor/supabase.min.js"></script>
+  <script defer src="cloud-config.js"></script>
+  <script defer src="cloud.js"></script>
+  <script defer src="app.js"></script>
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
@@ -2355,12 +2360,5 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
-  <script src="vendor/html2canvas.min.js"></script>
-  <script src="vendor/jspdf.umd.min.js"></script>
-  <script src="vendor/supabase.min.js"></script>
-  <script src="cloud-config.js"></script>
-  <script src="cloud.js"></script>
-  <script src="app.js"></script>
 </body>
 </html>
