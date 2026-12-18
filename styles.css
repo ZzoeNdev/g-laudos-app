@@ -8761,3 +8761,140 @@ html[data-theme] .receipt-item { min-width: 0; }
   html[data-theme] .receipt-item-remove { width: 26px; height: 26px; }
   html[data-theme] .receipt-item-total { font-size: 11px; }
 }
+
+/* ============================================================
+   v57: card da agenda mais organizado (Design 02)
+   ============================================================ */
+
+html[data-theme] .agenda-card {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  grid-template-areas:
+    "time body"
+    "actions actions";
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+html[data-theme] .agenda-card:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px -24px rgba(0, 0, 0, .7);
+}
+html[data-theme] .agenda-time-block {
+  grid-area: time;
+  align-self: start;
+  width: 62px;
+  margin: 13px 0 12px 13px;
+  padding: 10px 3px 9px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-radius: 17px;
+  background: linear-gradient(150deg, var(--accent-soft), color-mix(in srgb, var(--accent-2) 12%, transparent));
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  text-align: center;
+}
+html[data-theme] .agenda-time-block strong {
+  font-size: 18px; font-weight: 780; letter-spacing: -.035em; line-height: 1;
+  font-variant-numeric: tabular-nums; color: var(--accent);
+}
+html[data-theme] .agenda-time-block span {
+  font-size: 8px; font-weight: 700; letter-spacing: 0; text-transform: none;
+  line-height: 1.1; color: var(--ink-2); white-space: nowrap;
+}
+html[data-theme] .agenda-card-body {
+  grid-area: body;
+  min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 13px 14px 12px 11px;
+  border: 0; border-radius: 0;
+  background: transparent; color: inherit; font: inherit; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] .agenda-card-body:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+html[data-theme] .agenda-card-kicker {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+html[data-theme] .agenda-card-duration {
+  display: inline-flex; align-items: center;
+  height: 21px; padding: 0 8px;
+  border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 9.5px; font-weight: 700; letter-spacing: .01em; white-space: nowrap;
+}
+html[data-theme] .agenda-card-name {
+  max-width: 100%; margin-top: 1px;
+  font-size: 15.5px; font-weight: 760; letter-spacing: -.02em; line-height: 1.25;
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .agenda-card-meta {
+  max-width: 100%;
+  font-size: 11.5px; font-weight: 550; line-height: 1.35; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .agenda-card-address {
+  display: flex; align-items: center; gap: 4px;
+  max-width: 100%; margin-top: 2px;
+  font-size: 11px; font-weight: 550; line-height: 1.35; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .agenda-card-address .icon { flex: none; width: 12px; height: 12px; color: var(--accent); }
+
+html[data-theme] .agenda-card-actions {
+  grid-area: actions;
+  display: flex; flex-direction: row; align-items: center; justify-content: flex-start;
+  flex-wrap: wrap; gap: 6px;
+  width: auto; max-width: none;
+  padding: 9px 12px 10px 13px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+}
+html[data-theme] .agenda-card-actions .agenda-action {
+  height: 32px; padding: 0 10px;
+  border-radius: 11px;
+  font-size: 11px; font-weight: 700;
+  gap: 5px;
+}
+html[data-theme] .agenda-card-actions .agenda-action .icon { width: 14px; height: 14px; }
+html[data-theme] .agenda-card-actions [data-agenda-edit],
+html[data-theme] .agenda-card-actions [data-agenda-del] {
+  width: 32px; height: 32px; padding: 0;
+  background: transparent; border-color: transparent;
+}
+html[data-theme] .agenda-card-actions [data-agenda-edit] { margin-left: auto; color: var(--ink-2); }
+html[data-theme] .agenda-card-actions [data-agenda-edit]:hover { color: var(--ink); background: var(--surface); border-color: var(--line); }
+html[data-theme] .agenda-card-actions [data-agenda-del] { color: var(--ink-2); }
+html[data-theme] .agenda-card-actions [data-agenda-del]:hover { color: var(--danger); background: var(--danger-soft); border-color: transparent; }
+html[data-theme] .agenda-card-actions .agenda-action.primary {
+  background: var(--accent-soft); color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+html[data-theme] .agenda-card-actions .agenda-action.primary:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent);
+}
+html[data-theme] .agenda-card-actions .agenda-action.whats {
+  background: var(--ok-soft); color: var(--ok); border-color: transparent;
+}
+html[data-theme] .agenda-card-actions .agenda-action.whats:hover { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+
+@media (max-width: 400px) {
+  html[data-theme] .agenda-card { grid-template-columns: 60px minmax(0, 1fr); }
+  html[data-theme] .agenda-time-block { width: 56px; margin: 12px 0 10px 11px; padding: 9px 2px 8px; }
+  html[data-theme] .agenda-time-block strong { font-size: 16.5px; }
+  html[data-theme] .agenda-time-block span { font-size: 7.4px; }
+  html[data-theme] .agenda-card-body { padding: 12px 11px 10px 9px; }
+  html[data-theme] .agenda-card-actions { padding: 8px 10px 9px 11px; gap: 5px; }
+  html[data-theme] .agenda-card-actions .agenda-action { height: 31px; padding: 0 8px; font-size: 10.5px; }
+  html[data-theme] .agenda-card-actions .agenda-action:not(.primary) span { display: none; }
+  html[data-theme] .agenda-card-actions .agenda-action:not(.primary) { width: 31px; padding: 0; }
+  html[data-theme] .agenda-card-actions .agenda-action.primary { width: auto; padding: 0 10px; }
+}

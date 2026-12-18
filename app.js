@@ -5267,20 +5267,23 @@
       <article class="agenda-card${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
         <div class="agenda-time-block">
           <strong>${esc(item.time || "—")}</strong>
-          <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
+          <span>${esc(formatDateBR(item.date) || "")}</span>
         </div>
         <button type="button" class="agenda-card-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
-          <span class="agenda-card-kicker"><span class="agenda-status ${status.className}">${esc(status.label)}</span> ${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
+          <span class="agenda-card-kicker">
+            <span class="agenda-status ${status.className}">${esc(status.label)}</span>
+            ${item.duration ? `<span class="agenda-card-duration">${Number(item.duration)} min</span>` : ""}
+          </span>
           <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
-          <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
+          ${meta ? `<span class="agenda-card-meta">${esc(meta)}</span>` : ""}
           ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
         </button>
         <div class="agenda-card-actions">
           ${waze ? `<a class="agenda-action primary" href="${esc(waze)}" target="_blank" rel="noopener"><svg class="icon"><use href="#i-navigation"/></svg><span>Waze</span></a>` : ""}
-          ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps (alternativa)"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
-          ${whats ? `<a class="agenda-action whats" href="${esc(whats)}"><svg class="icon"><use href="#i-whatsapp"/></svg><span>WhatsApp</span></a>` : ""}
-          <button type="button" class="agenda-action" data-agenda-edit="${esc(item.id)}" aria-label="Editar compromisso"><svg class="icon"><use href="#i-pen"/></svg></button>
-          <button type="button" class="agenda-action danger" data-agenda-del="${esc(item.id)}" aria-label="Excluir compromisso"><svg class="icon"><use href="#i-trash"/></svg></button>
+          ${maps ? `<a class="agenda-action" href="${esc(maps)}" target="_blank" rel="noopener" title="Abrir no Google Maps" aria-label="Abrir no Google Maps"><svg class="icon"><use href="#i-map"/></svg><span>Maps</span></a>` : ""}
+          ${whats ? `<a class="agenda-action whats" href="${esc(whats)}" title="Abrir no WhatsApp" aria-label="Abrir no WhatsApp"><svg class="icon"><use href="#i-whatsapp"/></svg><span>WhatsApp</span></a>` : ""}
+          <button type="button" class="agenda-action" data-agenda-edit="${esc(item.id)}" aria-label="Editar compromisso" title="Editar compromisso"><svg class="icon"><use href="#i-pen"/></svg></button>
+          <button type="button" class="agenda-action danger" data-agenda-del="${esc(item.id)}" aria-label="Excluir compromisso" title="Excluir compromisso"><svg class="icon"><use href="#i-trash"/></svg></button>
         </div>
       </article>`;
   }
@@ -10726,12 +10729,15 @@
       <article class="agenda-card is-team${past ? " is-past" : ""}">
         <div class="agenda-time-block">
           <strong>${esc(item.time || "—")}</strong>
-          <span>${esc(agendaWhenText(item).split(" · ")[0])}</span>
+          <span>${esc(formatDateBR(item.date) || "")}</span>
         </div>
         <div class="agenda-card-body team-agenda-body">
-          <span class="agenda-card-kicker"><span class="agenda-status ${status.className}">${esc(status.label)}</span> ${esc(formatDateBR(item.date))}${item.duration ? ` · ${Number(item.duration)} min` : ""}</span>
+          <span class="agenda-card-kicker">
+            <span class="agenda-status ${status.className}">${esc(status.label)}</span>
+            ${item.duration ? `<span class="agenda-card-duration">${Number(item.duration)} min</span>` : ""}
+          </span>
           <strong class="agenda-card-name">${esc(item.name || "Cliente")}</strong>
-          <span class="agenda-card-meta">${esc(meta || "Sem serviço ou telefone")}</span>
+          ${meta ? `<span class="agenda-card-meta">${esc(meta)}</span>` : ""}
           ${item.address ? `<span class="agenda-card-address"><svg class="icon"><use href="#i-map"/></svg>${esc(item.address)}</span>` : ""}
           <span class="team-agenda-by">${teamAuthorPill(item)}</span>
         </div>
