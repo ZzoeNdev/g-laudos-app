@@ -1144,6 +1144,25 @@
     return looksLikeLegacyGotaCompany(c) ? DEFAULT_LOGO_SRC : "";
   }
 
+  // A logo do cabeçalho dos documentos é ajustada em pt respeitando sempre a
+  // proporção original (nunca estica), inclusive no clone usado no PDF.
+  const DOC_LOGO_MAX_W = 137;
+  const DOC_LOGO_MAX_H = 56.9;
+  function sizeDocLogo(img) {
+    if (!img) return;
+    const nw = Number(img.naturalWidth || 0);
+    const nh = Number(img.naturalHeight || 0);
+    if (!nw || !nh) return;
+    const scale = Math.min(DOC_LOGO_MAX_W / nw, DOC_LOGO_MAX_H / nh);
+    img.style.width = `${(nw * scale).toFixed(2)}pt`;
+    img.style.height = `${(nh * scale).toFixed(2)}pt`;
+  }
+  function sizeAllDocLogos(root = document) {
+    $$(".doc-logo", root).forEach((img) => {
+      if (img.complete && img.naturalWidth && img.naturalHeight) sizeDocLogo(img);
+    });
+  }
+
   function normalizeDocColor(value) {
     const raw = String(value || "").trim();
     if (!raw) return "";
@@ -1294,9 +1313,14 @@
       if (logoSrc) {
         if (el.getAttribute("src") !== logoSrc) el.setAttribute("src", logoSrc);
         el.hidden = false;
+        if (el.complete && el.naturalWidth && el.naturalHeight) sizeDocLogo(el);
+        el.onload = () => sizeDocLogo(el);
       } else {
         el.removeAttribute("src");
         el.hidden = true;
+        el.onload = null;
+        el.style.removeProperty("width");
+        el.style.removeProperty("height");
       }
     });
     const headerImg = $("#headerBrandImg");
@@ -8982,6 +9006,7 @@
 
     try {
       await waitForImages(clone);
+      sizeAllDocLogos(clone);
       const overflowing = fit(clone);
 
       await nextFrame();

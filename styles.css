@@ -662,8 +662,10 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   position: absolute;
   left: 4pt;
   top: 0;
-  width: 137pt;
-  height: 56.9pt;
+  width: auto;
+  height: auto;
+  max-width: 137pt;
+  max-height: 56.9pt;
   object-fit: contain;
   object-position: left top;
   display: block;
