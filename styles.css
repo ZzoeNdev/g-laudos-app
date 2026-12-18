@@ -7656,7 +7656,7 @@ html[data-theme] .team-member-nav button.is-active .team-member-tab-count { back
 html[data-theme] .team-member-avatar { width: 40px; height: 40px; font-size: 15px; }
 html[data-theme] .team-member-company { display: flex; align-items: center; gap: 11px; padding: 11px 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
 html[data-theme] .team-member-company strong, html[data-theme] .team-member-company b { display: block; font-size: 13px; font-weight: 700; color: var(--ink); }
-html[data-theme] .team-member-company span { display: block; font-size: 10.5px; color: var(--muted); }
+html[data-theme] .team-member-company > div span { display: block; font-size: 10.5px; color: var(--muted); }
 html[data-theme] .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
 html[data-theme] .stat-card {
   display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
