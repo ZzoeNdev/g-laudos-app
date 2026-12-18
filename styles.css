@@ -10588,8 +10588,8 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 }
 .paper.laudo-paper .client-line {
   display: grid;
-  grid-template-columns: 88pt minmax(0, 1fr);
-  gap: 4pt;
+  grid-template-columns: 110pt minmax(0, 1fr);
+  gap: 6pt;
   align-items: baseline;
   max-width: 100%;
   margin: 0;
@@ -10600,7 +10600,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 }
 .paper.laudo-paper .client-line.with-gap { margin-top: 0; }
 .paper.laudo-paper .client-line .meta-label {
-  font-size: 6.2pt; font-weight: 750; letter-spacing: .03em; text-transform: uppercase;
+  font-size: 6pt; font-weight: 750; letter-spacing: .02em; text-transform: uppercase;
   color: #657789; line-height: 10.8pt; white-space: nowrap;
 }
 .paper.laudo-paper .client-line .meta-value {
@@ -10785,7 +10785,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 .paper.laudo-paper.tighter .client-org { font-size: 7.4pt; line-height: 8.8pt; margin-top: .5pt; }
 .paper.laudo-paper.tighter .client-grid { margin-top: 3.4pt; gap: 7pt; }
 .paper.laudo-paper.tighter .client-left { gap: .6pt; }
-.paper.laudo-paper.tighter .client-line { font-size: 7.5pt; line-height: 9pt; gap: 3pt; }
+.paper.laudo-paper.tighter .client-line { font-size: 7.5pt; line-height: 9pt; gap: 5pt; }
 .paper.laudo-paper.tighter .client-line .meta-label { font-size: 6pt; line-height: 9pt; }
 .paper.laudo-paper.tighter .client-contact { font-size: 7.3pt; line-height: 9pt; }
 .paper.laudo-paper.tighter .doc-section,
