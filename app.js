@@ -9737,6 +9737,17 @@
         renderCompanyLogoPreview();
       });
     }
+    const companyTutorialBtn = $("#companyTutorialBtn");
+    if (companyTutorialBtn) {
+      companyTutorialBtn.addEventListener("click", () => {
+        if (tutorialActive) return;
+        if (els.companyDialog.open) els.companyDialog.close();
+        body.classList.remove("modal-open");
+        setTimeout(() => {
+          startOnboardingTutorial({ force: true });
+        }, 280);
+      });
+    }
     const docColorSwatches = $("#docColorSwatches");
     if (docColorSwatches) {
       docColorSwatches.addEventListener("click", (e) => {
