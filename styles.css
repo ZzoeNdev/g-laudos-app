@@ -9655,3 +9655,23 @@ html[data-theme] .bank-del:focus-visible { outline: 2px solid var(--danger); out
   html[data-theme] .agenda-tools-text { flex: 0 0 auto; width: 100%; min-width: 0; text-align: left; }
   html[data-theme] .agenda-tools .btn { align-self: flex-start; }
 }
+
+/* v85: perfil do cliente — rodape do modal bem formado no mobile */
+@media (max-width: 620px) {
+  html[data-theme] .client-bank-modal .modal-actions-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    align-items: stretch;
+  }
+  html[data-theme] .client-bank-modal .modal-actions-right { display: contents; }
+  html[data-theme] .client-bank-modal .modal-actions-split > .btn,
+  html[data-theme] .client-bank-modal .modal-actions-right .btn {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+  }
+  html[data-theme] .client-bank-modal #clientBankEdit { grid-column: 1; grid-row: 1; }
+  html[data-theme] .client-bank-modal #clientBankDone { grid-column: 2; grid-row: 1; }
+  html[data-theme] .client-bank-modal #clientBankNew { grid-column: 1 / -1; grid-row: 2; }
+}
