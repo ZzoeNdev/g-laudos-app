@@ -3756,6 +3756,10 @@
     positionHomeSearchPanel();
   }
 
+  function homeSearchFieldText(el) {
+    return String((el && el.textContent) || "").replace(/\s+/g, " ");
+  }
+
   function closeHomeSearch({ clear = true } = {}) {
     const panel = $("#homeSearchPanel");
     if (panel) {
@@ -3765,7 +3769,7 @@
     if (clear) {
       const input = $("#homeSearchInput");
       if (input) {
-        input.value = "";
+        input.textContent = "";
         input.blur();
       }
       const clearBtn = $("#homeSearchClear");
@@ -3790,12 +3794,28 @@
     if (input) {
       let searchTimer = 0;
       input.addEventListener("input", () => {
+        let value = homeSearchFieldText(input);
+        if (value.startsWith(" ")) value = value.trimStart();
+        if (!value) {
+          if (input.innerHTML) input.innerHTML = "";
+        } else if (input.textContent !== value) {
+          input.textContent = value;
+        }
         clearTimeout(searchTimer);
-        const value = input.value;
         searchTimer = setTimeout(() => renderHomeSearch(value), 70);
       });
       input.addEventListener("focus", () => {
-        if (input.value.trim()) renderHomeSearch(input.value);
+        const value = homeSearchFieldText(input).trim();
+        if (value) renderHomeSearch(value);
+      });
+      input.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const raw = (e.clipboardData || window.clipboardData).getData("text") || "";
+        const clean = raw.replace(/\s+/g, " ");
+        const current = homeSearchFieldText(input);
+        const next = `${current}${clean}`.slice(0, 120);
+        input.textContent = next;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
       });
       input.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
@@ -3804,11 +3824,9 @@
           return;
         }
         if (e.key === "Enter") {
+          e.preventDefault();
           const first = panel && !panel.hidden ? panel.querySelector(".d2-search-item") : null;
-          if (first) {
-            e.preventDefault();
-            first.click();
-          }
+          if (first) first.click();
         }
       });
     }

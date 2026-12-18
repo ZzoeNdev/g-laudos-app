@@ -9494,3 +9494,36 @@ html[data-theme] .fin-period-input:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
   background: var(--surface);
 }
+
+/* v78: campo de busca como contenteditable (sem autofill/login de senha) */
+html[data-theme] .d2-hero-v2 .d2-search .d2-search-input {
+  flex: 1; min-width: 0; width: 100%;
+  height: 20px; line-height: 20px;
+  padding: 0; margin: 0;
+  border: 0; border-radius: 0;
+  background: transparent;
+  color: #fff;
+  font: inherit; font-size: 12px; font-weight: 550;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  outline: none; box-shadow: none;
+  cursor: text;
+  caret-color: #fff;
+  -webkit-user-select: text; user-select: text;
+  -webkit-tap-highlight-color: transparent;
+}
+html[data-theme] .d2-hero-v2 .d2-search .d2-search-input:empty::before {
+  content: attr(data-placeholder);
+  color: rgba(255, 255, 255, .78);
+  pointer-events: none;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
+html[data-theme] .d2-hero-v2 .d2-search .d2-search-input:focus {
+  border: 0; background: transparent; box-shadow: none; outline: none;
+}
+@media (max-width: 400px) {
+  html[data-theme] .d2-hero-v2 .d2-search .d2-search-input { font-size: 11.5px; }
+}
