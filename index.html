@@ -129,6 +129,12 @@
             </div>
           </div>
 
+          <div class="d2-search" id="homeSearchBox" role="search">
+            <svg class="ic d2-search-ico"><use href="#i-search"/></svg>
+            <input id="homeSearchInput" type="search" placeholder="Buscar nome, número, matrícula, endereço…" autocomplete="off" enterkeyhint="search" aria-label="Buscar laudos, recibos, orçamentos, clientes, agenda e lançamentos" />
+            <button type="button" class="d2-search-clear" id="homeSearchClear" aria-label="Limpar busca" hidden><svg class="ic"><use href="#i-x"/></svg></button>
+          </div>
+
           <div class="d2-hero-label-row">
             <span class="d2-hero-eyebrow" id="homeFinanceLabel">Lucro do mês</span>
             <span class="d2-hero-month"><i></i><span id="homeMonthPill">Este mês</span></span>
@@ -2330,6 +2336,7 @@
 
   <input type="file" id="billFileInput" accept="image/*" hidden />
   <input type="file" id="billCameraInput" accept="image/*" capture="environment" hidden />
+  <div class="d2-search-panel" id="homeSearchPanel" role="listbox" aria-label="Resultados da busca" hidden></div>
 
   <div class="busy-overlay" id="busyOverlay" hidden>
     <div class="busy-card">

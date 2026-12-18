@@ -3523,6 +3523,311 @@
     fillAgendaClientSelect();
   }
 
+  /* ---------------- busca global da home ---------------- */
+
+  function homeSearchTokens(query) {
+    return norm(query || "")
+      .split(/\s+/)
+      .map((token) => token.trim())
+      .filter(Boolean)
+      .map((token) => ({ norm: token, compact: token.replace(/[^a-z0-9]/g, "") }))
+      .filter((token) => token.norm || token.compact);
+  }
+
+  function homeSearchItemMatches(text, tokens) {
+    const hayNorm = norm(text);
+    if (!hayNorm || !tokens.length) return false;
+    let hayCompact = "";
+    for (const token of tokens) {
+      if (token.norm && hayNorm.includes(token.norm)) continue;
+      if (!token.compact || token.compact.length < 2) return false;
+      if (!hayCompact) hayCompact = hayNorm.replace(/[^a-z0-9]/g, "");
+      if (!hayCompact.includes(token.compact)) return false;
+    }
+    return true;
+  }
+
+  function buildHomeSearchGroups(query) {
+    const tokens = homeSearchTokens(query);
+    if (!tokens.length) return [];
+    const limit = 5;
+    const laudoItems = [];
+    laudos.forEach((rec) => {
+      const st = rec.state || {};
+      const text = [
+        rec.number, rec.clientName, st.clientName, st.clientCnpj, st.clientPhone, st.clientEmail,
+        st.propertyId, st.serviceTitle, st.report, st.clientAddress, st.clientNumber,
+        st.clientComplement, st.clientNeighborhood, st.clientCity, st.laudoDate, rec.date
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const client = String(rec.clientName || st.clientName || "").trim();
+      const sub = [
+        formatDateBR(rec.date),
+        rec.serviceTitle || st.serviceTitle,
+        st.propertyId ? `Imóvel ${st.propertyId}` : ""
+      ].filter(Boolean).join(" · ");
+      laudoItems.push({
+        type: "laudo",
+        id: rec.id,
+        icon: "i-file",
+        tone: "is-laudo",
+        title: `Laudo${rec.number ? ` Nº ${rec.number}` : ""}${client ? ` · ${client}` : ""}`,
+        sub: sub || "Laudo"
+      });
+    });
+
+    const reciboItems = [];
+    recibos.forEach((rec) => {
+      const st = rec.state || {};
+      const itemTitles = Array.isArray(st.items)
+        ? st.items.map((item) => (item && item.title) || "").filter(Boolean).join(" ")
+        : "";
+      const text = [
+        rec.number, rec.payerName, st.payerName, st.payerDoc, st.payerPhone, st.payerAddress,
+        st.payerCep, st.city, rec.serviceTitle, st.serviceTitle, itemTitles, rec.paymentMode,
+        st.paymentMode, rec.amountText, rec.amount, st.amount
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const payer = String(rec.payerName || st.payerName || "").trim();
+      const sub = [
+        formatDateBR(rec.date),
+        rec.serviceTitle || st.serviceTitle,
+        rec.amountText || formatBRL(rec.amount)
+      ].filter(Boolean).join(" · ");
+      reciboItems.push({
+        type: "recibo",
+        id: rec.id,
+        icon: "i-receipt",
+        tone: "is-recibo",
+        title: `Recibo${rec.number ? ` Nº ${rec.number}` : ""}${payer ? ` · ${payer}` : ""}`,
+        sub: sub || "Recibo"
+      });
+    });
+
+    const budgetItems = [];
+    orcamentos.forEach((rec) => {
+      const st = rec.state || {};
+      const itemTitles = Array.isArray(st.items)
+        ? st.items.map((item) => (item && item.description) || "").filter(Boolean).join(" ")
+        : "";
+      const text = [
+        rec.number, rec.clientName, st.clientName, st.clientDoc, st.clientEmail, st.clientPhone,
+        st.clientAddress, st.clientCity, rec.serviceSummary, itemTitles, rec.totalText,
+        rec.total, st.notes, rec.date
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const client = String(rec.clientName || st.clientName || "").trim();
+      const sub = [
+        formatDateBR(rec.date),
+        rec.serviceSummary || itemTitles,
+        rec.totalText || formatBRL(rec.total)
+      ].filter(Boolean).join(" · ");
+      budgetItems.push({
+        type: "orcamento",
+        id: rec.id,
+        icon: "i-clipboard",
+        tone: "is-orcamento",
+        title: `Orçamento${rec.number ? ` Nº ${rec.number}` : ""}${client ? ` · ${client}` : ""}`,
+        sub: sub || "Orçamento"
+      });
+    });
+
+    const clientItems = [];
+    clientes.forEach((client) => {
+      const text = [
+        client.name, client.company, client.cnpj, client.phone, client.email, client.cep,
+        client.address, client.number, client.complement, client.neighborhood, client.city
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const sub = [client.phone, client.cnpj, client.city].filter(Boolean).join(" · ") || "Cliente";
+      clientItems.push({
+        type: "cliente",
+        id: client.id,
+        icon: "i-users",
+        tone: "is-cliente",
+        title: client.name || "Cliente",
+        sub
+      });
+    });
+
+    const agendaItems = [];
+    agenda.forEach((item) => {
+      const text = [
+        item.name, item.phone, item.service, item.address, item.number, item.complement,
+        item.date, item.time, item.status, item.notes, formatDateBR(item.date)
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const when = [formatDateBR(item.date), item.time].filter(Boolean).join(" · ");
+      const sub = [when, item.service, item.address].filter(Boolean).join(" · ") || "Compromisso";
+      agendaItems.push({
+        type: "agenda",
+        id: item.id,
+        icon: "i-calendar",
+        tone: "is-agenda",
+        title: item.name || "Compromisso",
+        sub
+      });
+    });
+
+    const financeItems = [];
+    finances.forEach((item) => {
+      if (!item) return;
+      const text = [
+        item.description, item.category, financeCategoryOf(item), item.clientName, item.date,
+        formatDateBR(item.date), item.amount, formatBRL(item.amount), financeTypeLabel(item.type)
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const sub = [
+        financeTypeLabel(item.type),
+        financeCategoryOf(item),
+        formatDateBR(item.date),
+        formatBRL(item.amount),
+        item.clientName
+      ].filter(Boolean).join(" · ");
+      financeItems.push({
+        type: "financeiro",
+        id: item.id,
+        icon: "i-wallet",
+        tone: "is-finance",
+        title: String(item.description || financeCategoryOf(item) || "Lançamento"),
+        sub
+      });
+    });
+
+    return [
+      { label: "Laudos", items: laudoItems.slice(0, limit) },
+      { label: "Recibos", items: reciboItems.slice(0, limit) },
+      { label: "Orçamentos", items: budgetItems.slice(0, limit) },
+      { label: "Clientes", items: clientItems.slice(0, limit) },
+      { label: "Agenda", items: agendaItems.slice(0, limit) },
+      { label: "Financeiro", items: financeItems.slice(0, limit) }
+    ].filter((group) => group.items.length);
+  }
+
+  function positionHomeSearchPanel() {
+    const box = $("#homeSearchBox");
+    const panel = $("#homeSearchPanel");
+    if (!box || !panel || panel.hidden) return;
+    const r = box.getBoundingClientRect();
+    const margin = 12;
+    const vw = document.documentElement.clientWidth;
+    const width = Math.min(Math.max(r.width, 260), vw - margin * 2);
+    const left = Math.min(Math.max(r.left, margin), Math.max(margin, vw - margin - width));
+    if (r.bottom < -8 || r.top > window.innerHeight) {
+      panel.hidden = true;
+      return;
+    }
+    panel.style.left = `${Math.round(left)}px`;
+    panel.style.width = `${Math.round(width)}px`;
+    panel.style.top = `${Math.round(r.bottom + 8)}px`;
+  }
+
+  function renderHomeSearch(query) {
+    const panel = $("#homeSearchPanel");
+    const clearBtn = $("#homeSearchClear");
+    const q = String(query || "").trim();
+    if (clearBtn) clearBtn.hidden = !q;
+    if (!panel) return;
+    if (!q) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+      return;
+    }
+    const groups = buildHomeSearchGroups(q);
+    const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+    if (!total) {
+      panel.innerHTML = `<div class="d2-search-empty"><strong>Nenhum resultado</strong><span>Nada encontrado para “${esc(q)}”. Tente nome, número, matrícula ou telefone.</span></div>`;
+    } else {
+      panel.innerHTML = groups.map((group) => `
+        <div class="d2-search-group">
+          <div class="d2-search-group-title"><span>${esc(group.label)}</span><span>${group.items.length}</span></div>
+          ${group.items.map((item) => `
+            <button type="button" class="d2-search-item" data-search-type="${esc(item.type)}" data-search-id="${esc(item.id)}" role="option">
+              <span class="d2-search-item-ico ${item.tone}"><svg class="ic"><use href="#${item.icon}"/></svg></span>
+              <span class="d2-search-item-body"><strong>${esc(item.title)}</strong><small>${esc(item.sub)}</small></span>
+              <span class="d2-search-item-go"><svg class="ic"><use href="#i-chevron-right"/></svg></span>
+            </button>`).join("")}
+        </div>`).join("");
+    }
+    panel.hidden = false;
+    positionHomeSearchPanel();
+  }
+
+  function closeHomeSearch({ clear = true } = {}) {
+    const panel = $("#homeSearchPanel");
+    if (panel) {
+      panel.hidden = true;
+      panel.innerHTML = "";
+    }
+    if (clear) {
+      const input = $("#homeSearchInput");
+      if (input) {
+        input.value = "";
+        input.blur();
+      }
+      const clearBtn = $("#homeSearchClear");
+      if (clearBtn) clearBtn.hidden = true;
+    }
+  }
+
+  function openHomeSearchResult(type, id) {
+    closeHomeSearch();
+    if (type === "laudo") openLaudo(id);
+    else if (type === "recibo") openRecibo(id);
+    else if (type === "orcamento") openOrcamento(id);
+    else if (type === "cliente") openClientBank(id);
+    else if (type === "agenda") openAgendaDetail(id);
+    else if (type === "financeiro") openFinanceDialog({ id });
+  }
+
+  function wireHomeSearch() {
+    const input = $("#homeSearchInput");
+    const clearBtn = $("#homeSearchClear");
+    const panel = $("#homeSearchPanel");
+    if (input) {
+      let searchTimer = 0;
+      input.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        const value = input.value;
+        searchTimer = setTimeout(() => renderHomeSearch(value), 70);
+      });
+      input.addEventListener("focus", () => {
+        if (input.value.trim()) renderHomeSearch(input.value);
+      });
+      input.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          e.preventDefault();
+          closeHomeSearch();
+          return;
+        }
+        if (e.key === "Enter") {
+          const first = panel && !panel.hidden ? panel.querySelector(".d2-search-item") : null;
+          if (first) {
+            e.preventDefault();
+            first.click();
+          }
+        }
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener("click", () => {
+        closeHomeSearch();
+        const field = $("#homeSearchInput");
+        if (field) field.focus();
+      });
+    }
+    if (panel) {
+      panel.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-search-type]");
+        if (!btn) return;
+        e.preventDefault();
+        openHomeSearchResult(btn.dataset.searchType, btn.dataset.searchId);
+      });
+    }
+    window.addEventListener("resize", positionHomeSearchPanel);
+    window.addEventListener("scroll", positionHomeSearchPanel, { passive: true });
+  }
+
   function renderHomeCollectionDialog() {
     const configs = {
       laudos: {
@@ -8352,6 +8657,7 @@
 
   function wireUI() {
     wirePhotoAdjust();
+    wireHomeSearch();
     $("#newLaudoBtn").addEventListener("click", newLaudo);
 
     const homeAvatarBtn = $("#homeAvatarBtn");
@@ -9445,6 +9751,10 @@
       const closeHomeDialog = () => {
         if ($("#homeCollectionDialog") && $("#homeCollectionDialog").open) closeHomeCollection();
       };
+      if (!e.target.closest("#homeSearchBox") && !e.target.closest("#homeSearchPanel")) {
+        const searchPanelEl = $("#homeSearchPanel");
+        if (searchPanelEl && !searchPanelEl.hidden) searchPanelEl.hidden = true;
+      }
       const nav = e.target.closest("[data-nav]");
       if (nav) {
         e.preventDefault();
