@@ -114,7 +114,7 @@
   const PDF_W = 595.5;
   const PDF_H = 842.25;
 
-  const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Pagamento", "Fotos", "Revisar"];
+  const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Observações", "Fotos", "Revisar"];
   const LAST_STEP = STEP_LABELS.length - 1;
   const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento"];
 
@@ -133,7 +133,6 @@
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
     previewFoot: $(".preview-foot"),
-    paymentCustomWrap: $("#paymentCustomWrap"),
     descCounter: $("#descCounter"),
     infoCounter: $("#infoCounter"),
     toast: $("#toast"),
@@ -1834,17 +1833,6 @@
     cepTimer = setTimeout(() => lookupCep(cep), 360);
   }
 
-  function paymentText(src = state) {
-    const modes = Array.isArray(src.paymentModes)
-      ? src.paymentModes
-      : (String(src.paymentMode || "").trim() ? [String(src.paymentMode).trim()] : []);
-    const parts = modes.map((mode) => {
-      if (mode === "Outro") return (src.paymentCustom || "").trim() || "Outro";
-      return String(mode || "").trim();
-    }).filter(Boolean);
-    return parts.join(", ");
-  }
-
   /* ---------------- render form ---------------- */
 
   function renderServicesForm() {
@@ -1890,11 +1878,7 @@
       if (el.type === "checkbox") el.checked = !!state[key];
       else el.value = state[key] ?? "";
     });
-    $$('input[name="paymentModes"]', els.form).forEach((box) => {
-      box.checked = (state.paymentModes || []).includes(box.value);
-    });
     renderServicesForm();
-    updatePaymentUI(false);
     updateWarrantyUI(false);
     updateCounters();
     fillSavedClientSelect();
@@ -1928,14 +1912,6 @@
     setText("laudoClientSummaryName", String(state.clientName || "").trim() || "—");
     setText("laudoClientSummaryDoc", [state.clientCnpj, state.clientPhone].filter(Boolean).join(" · "));
     setText("laudoClientSummaryAddress", [paperAddress(), state.clientCity].filter(Boolean).join(" · "));
-  }
-
-  function updatePaymentUI(focus = false) {
-    const isOther = (state.paymentModes || []).includes("Outro");
-    if (els.paymentCustomWrap) els.paymentCustomWrap.hidden = !isOther;
-    if (isOther && focus) {
-      requestAnimationFrame(() => { const input = $("#paymentCustom"); if (input) input.focus(); });
-    }
   }
 
   function updateWarrantyUI(focus = false) {
@@ -2120,9 +2096,6 @@
     const reportText = String(state.report || "").trim();
     setText("paperReport", reportText || "—");
     show($("#sectionReport"), !!reportText);
-
-    // Payment
-    setText("paperPayment", paymentText() || "—");
 
     // Additional
     const additional = (state.additionalInfo || "").trim();
@@ -2457,7 +2430,6 @@
       ["Relatório", (state.report || "").trim()],
       ["Serviços", (state.serviceTitle || "").trim()],
       ["Garantia", state.hasWarranty ? (String(state.warrantyTime || "").trim() || "Sim") : "Sem garantia"],
-      ["Pagamento", paymentText()],
       ["Fotos", (() => { const n = photos.filter(Boolean).length; return n ? `${n} foto${n > 1 ? "s" : ""} anexada${n > 1 ? "s" : ""}` : "Nenhuma foto anexada"; })()],
       ["Observações", (state.additionalInfo || "").trim()]
     ];
@@ -8813,18 +8785,6 @@
         }
         return;
       }
-      if (el.matches('input[name="paymentModes"]')) {
-        const selected = new Set(Array.isArray(state.paymentModes) ? state.paymentModes : []);
-        if (el.checked) selected.add(el.value);
-        else selected.delete(el.value);
-        state.paymentModes = PAYMENT_OPTIONS.filter((mode) => selected.has(mode))
-          .concat([...selected].filter((mode) => !PAYMENT_OPTIONS.includes(mode)));
-        updatePaymentUI(el.checked && el.value === "Outro");
-        draftDirty = true;
-        renderPaper();
-        renderReview();
-        scheduleSave();
-      }
     });
 
     els.form.addEventListener("submit", (e) => e.preventDefault());
@@ -12296,7 +12256,6 @@
     if (kind === "laudos") {
       const st = normalizeLaudoState(item.state || {});
       const address = normalizeCityText([st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", "));
-      const payment = teamPaymentText(st);
       const titles = (Array.isArray(st.services) ? st.services : [])
         .map((entry) => String((entry && entry.title) || "").trim())
         .filter(Boolean);
@@ -12312,7 +12271,6 @@
         ${teamDetailRow("Data", dateText || formatDateBR(st.laudoDate))}
         ${teamDetailRow("Endereço", address)}
         ${teamDetailRow("Relatório", st.report)}
-        ${teamDetailRow("Pagamento", payment)}
         ${teamDetailRow("Observações", st.additionalInfo)}
       </div>
       ${servicesHtml ? `<h4 class="team-detail-subtitle">Serviços</h4><div class="team-detail-items">${servicesHtml}</div>` : ""}
@@ -13253,6 +13211,20 @@
     }
   }
 
+  function finishAppLoader() {
+    const loader = $("#appLoader");
+    body.classList.remove("app-loading");
+    if (!loader || loader.dataset.done === "1") return;
+    loader.dataset.done = "1";
+    loader.classList.add("is-leaving");
+    const hide = () => {
+      loader.hidden = true;
+      loader.setAttribute("aria-hidden", "true");
+    };
+    loader.addEventListener("transitionend", hide, { once: true });
+    setTimeout(hide, 560);
+  }
+
   async function init() {
     hideBalance = (() => {
       const saved = safeStorageGet(HIDE_BALANCE_KEY);
@@ -13263,6 +13235,8 @@
     loadCompany();
     applyCompany();
     await cloudStart();
+    const authLocked = body.classList.contains("auth-locked");
+    if (authLocked) finishAppLoader();
 
     let saved = null;
     try {
@@ -13328,6 +13302,7 @@
 
     const initial = location.hash.replace(/^#\/?/, "");
     navigate(VIEWS.includes(initial) ? initial : "home");
+    if (!authLocked) requestAnimationFrame(finishAppLoader);
 
     requestAnimationFrame(() => {
       fitPreview();

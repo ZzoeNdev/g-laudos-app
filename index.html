@@ -10,6 +10,19 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="G Laudos" />
+  <style>
+    body.app-loading { overflow: hidden; }
+    body.app-loading .page-glow,
+    body.app-loading .app-header,
+    body.app-loading .app-main,
+    body.app-loading .bottom-nav,
+    body.app-loading .mobile-bar,
+    body.auth-locked .page-glow,
+    body.auth-locked .app-header,
+    body.auth-locked .app-main,
+    body.auth-locked .bottom-nav,
+    body.auth-locked .mobile-bar { visibility: hidden !important; pointer-events: none !important; }
+  </style>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
@@ -21,7 +34,7 @@
   <script defer src="cloud.js"></script>
   <script defer src="app.js"></script>
 </head>
-<body>
+<body class="app-loading">
   <svg xmlns="http://www.w3.org/2000/svg" class="svg-sprite" aria-hidden="true">
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></symbol>
     <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-2.3-1.6L14.4 21l-2.4-1.6L9.6 21l-2.3-1.6L5 21z"/><path d="M9 8h6"/><path d="M9 12h6"/><path d="M9 16h3"/></symbol>
@@ -78,6 +91,20 @@
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19.5 8.7a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8z"/><path d="m13.8 6 4.2 4.2"/></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 4"/><path d="M6.6 6.8A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.2-.95"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
   </svg>
+
+  <div class="app-loader" id="appLoader" role="status" aria-live="polite" aria-label="Carregando o G Laudos">
+    <div class="app-loader-inner">
+      <div class="app-loader-mark" aria-hidden="true">
+        <span class="app-loader-halo"></span>
+        <span class="app-loader-halo halo-2"></span>
+        <span class="app-loader-tile"><img src="assets/icons/icon-192.png" alt="" width="64" height="64" /></span>
+      </div>
+      <strong class="app-loader-name">G Laudos</strong>
+      <span class="app-loader-tag">Gestão de laudos e vistorias</span>
+      <span class="app-loader-track" aria-hidden="true"><i></i></span>
+      <span class="app-loader-text">Carregando seu espaço…</span>
+    </div>
+  </div>
 
   <div class="page-glow" aria-hidden="true"></div>
 
@@ -1005,7 +1032,7 @@
             <button type="button" class="step" data-step="0" role="tab"><span class="step-num">1</span><span class="step-label">Cliente</span></button>
             <button type="button" class="step" data-step="1" role="tab"><span class="step-num">2</span><span class="step-label">Serviço</span></button>
             <button type="button" class="step" data-step="2" role="tab"><span class="step-num">3</span><span class="step-label">Relatório</span></button>
-            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Pagamento</span></button>
+            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Observações</span></button>
             <button type="button" class="step" data-step="4" role="tab"><span class="step-num">5</span><span class="step-label">Fotos</span></button>
             <button type="button" class="step" data-step="5" role="tab"><span class="step-num">6</span><span class="step-label">Revisar</span></button>
           </div>
@@ -1163,27 +1190,18 @@
 
             <section class="step-panel card" data-step-panel="3" hidden>
               <div class="card-head">
-                <span class="card-icon"><svg class="icon"><use href="#i-card"/></svg></span>
+                <span class="card-icon"><svg class="icon"><use href="#i-info"/></svg></span>
                 <div>
-                  <h2>Forma de pagamento</h2>
-                  <p>Marque uma ou mais formas de pagamento</p>
+                  <h2>Informações adicionais</h2>
+                  <p>Observações e recomendações que aparecem no laudo</p>
                 </div>
               </div>
               <div class="card-body">
-                <div class="payment-grid" id="paymentGrid">
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de crédito ou pix." /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito ou pix.</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
-                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
+                <div class="label-row">
+                  <label for="additionalInfo">Informações adicionais (opcional)</label>
+                  <span class="counter" id="infoCounter">0/240</span>
                 </div>
-                <div class="field custom-payment" id="paymentCustomWrap" hidden>
-                  <label for="paymentCustom">Descreva a forma de pagamento</label>
-                  <input id="paymentCustom" data-bind="paymentCustom" type="text" maxlength="60" placeholder="Ex.: 2x no cartão + Pix" />
-                </div>
+                <textarea id="additionalInfo" data-bind="additionalInfo" rows="4" maxlength="240" placeholder="Ex.: recomendações, condições do local, observações..."></textarea>
               </div>
             </section>
 
@@ -1244,14 +1262,6 @@
                     </div>
                   </div>
                 </div>
-
-                <div class="divider"></div>
-
-                <div class="label-row">
-                  <label for="additionalInfo">Informações adicionais (opcional)</label>
-                  <span class="counter" id="infoCounter">0/240</span>
-                </div>
-                <textarea id="additionalInfo" data-bind="additionalInfo" rows="2" maxlength="240" placeholder="Ex.: identificação do imóvel, observações..."></textarea>
               </div>
             </section>
 
@@ -1348,16 +1358,18 @@
                 </div>
 
                 <section class="doc-client laudo-client-card">
-                  <span class="laudo-card-label">Cliente</span>
-                  <div class="client-name"><span id="paperClientName">—</span></div>
+                  <div class="laudo-client-head">
+                    <span class="laudo-card-label">Cliente</span>
+                    <div class="client-name"><span id="paperClientName">—</span></div>
+                    <div class="client-org" id="rowClientCompany"></div>
+                  </div>
                   <div class="client-grid">
                     <div class="client-left">
-                      <div class="client-org" id="rowClientCompany"></div>
-                      <div class="client-line with-gap" id="rowClientCnpj">CPF/CNPJ: <span id="paperClientCnpj"></span></div>
-                      <div class="client-line" id="rowClientAddress"><span id="paperClientAddress"></span></div>
-                      <div class="client-line" id="rowClientLocation"><span id="paperClientNeighborhood"></span><span class="loc-sep">, </span><span id="paperClientCity"></span></div>
-                      <div class="client-line" id="rowClientCep">CEP <span id="paperClientCep"></span></div>
-                      <div class="client-line" id="rowPropertyId">Matrícula/Fornecimento: <span id="paperPropertyId"></span></div>
+                      <div class="client-line" id="rowClientCnpj"><span class="meta-label">CPF/CNPJ</span><span class="meta-value" id="paperClientCnpj"></span></div>
+                      <div class="client-line" id="rowClientAddress"><span class="meta-label">Endereço</span><span class="meta-value" id="paperClientAddress"></span></div>
+                      <div class="client-line" id="rowClientLocation"><span class="meta-label">Cidade</span><span class="meta-value"><span id="paperClientNeighborhood"></span><span class="loc-sep">, </span><span id="paperClientCity"></span></span></div>
+                      <div class="client-line" id="rowClientCep"><span class="meta-label">CEP</span><span class="meta-value" id="paperClientCep"></span></div>
+                      <div class="client-line" id="rowPropertyId"><span class="meta-label">Matrícula/Fornecimento</span><span class="meta-value" id="paperPropertyId"></span></div>
                     </div>
                     <div class="client-right" id="clientRight">
                       <div class="client-contact" id="rowClientEmail">
@@ -1384,13 +1396,6 @@
                   <div class="section-head">Relatório</div>
                   <div class="section-body">
                     <div class="service-desc" id="paperReport"></div>
-                  </div>
-                </section>
-
-                <section class="doc-section payment">
-                  <div class="section-head">Forma de pagamento</div>
-                  <div class="section-body">
-                    <div class="payment-value" id="paperPayment">—</div>
                   </div>
                 </section>
 
