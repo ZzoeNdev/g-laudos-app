@@ -6046,7 +6046,11 @@
       setPressed(btn, (btn.dataset.financePeriodFilter || "month") === financePeriodFilter);
     });
     $$(".finance-kpi-btn").forEach((btn) => {
-      setPressed(btn, financePeriodFilter === "month" && btn.dataset.financeOpen === financeTypeFilter);
+      const main = btn.querySelector("[data-finance-open]");
+      const kind = main ? main.dataset.financeOpen : btn.dataset.financeOpen;
+      const active = financePeriodFilter === "month" && kind === financeTypeFilter;
+      btn.classList.toggle("is-active", active);
+      if (main) main.setAttribute("aria-pressed", active ? "true" : "false");
     });
     $$("[data-finance-today]").forEach((btn) => {
       const kind = btn.dataset.financeToday;
@@ -7819,7 +7823,7 @@
     }
     const financeNewBtn = $("#financeNewBtn");
     if (financeNewBtn) financeNewBtn.addEventListener("click", () => openFinanceDialog({ type: "expense" }));
-    $$(".finance-kpi-btn").forEach((btn) => {
+    $$("[data-finance-open]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const kind = btn.dataset.financeOpen === "income" ? "income" : "expense";
         const same = financePeriodFilter === "month" && financeTypeFilter === kind;
@@ -7827,6 +7831,12 @@
         financeTypeFilter = same ? "" : kind;
         financeCategoryFilter = "";
         renderFinance();
+      });
+    });
+    $$("[data-finance-add]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.financeAdd === "income" ? "income" : "expense";
+        openFinanceDialog({ type: kind, date: todayISO() });
       });
     });
     $$("[data-finance-today]").forEach((btn) => {
