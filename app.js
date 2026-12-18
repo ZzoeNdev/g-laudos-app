@@ -25,6 +25,8 @@
   const THEME_KEY = "glaudos.theme.v1";
   const ACCENT_KEY = "glaudos.accent.v1";
   const HIDE_BALANCE_KEY = "glaudos.hideBalance.v1";
+  const BILL_AI_KEY_STORAGE = "glaudos.ai.geminiKey.v1";
+  const BILL_AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
   const ACCENTS = ["aurora", "violet", "coral", "lime"];
   const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
@@ -231,6 +233,8 @@
     });
   }
 
+  const emptyReceiptItem = () => ({ title: "", qty: "1", warranty: "90 DIAS", unit: "" });
+
   const emptyReceipt = () => ({
     number: "",
     date: todayISO(),
@@ -243,7 +247,8 @@
     amount: "",
     paymentMode: "Pix.",
     paymentCustom: "",
-    serviceTitle: "Caça vazamentos e serviço hidráulico",
+    items: [emptyReceiptItem()],
+    serviceTitle: "",
     serviceDescription: "",
     fromClient: false
   });
@@ -293,11 +298,8 @@
     reciboPayerCep: "payerCep",
     reciboPayerPhone: "payerPhone",
     reciboPayerAddress: "payerAddress",
-    reciboAmount: "amount",
     reciboPayment: "paymentMode",
-    reciboPaymentCustom: "paymentCustom",
-    reciboServiceTitle: "serviceTitle",
-    reciboServiceDesc: "serviceDescription"
+    reciboPaymentCustom: "paymentCustom"
   };
 
   const DEFAULT_LABELS = ["Antes", "Depois", "Local do reparo"];
@@ -315,6 +317,7 @@
   let photoAdjustWired = false;
   let pendingClientId = null;
   let editingClientId = null;
+  let clientBankId = "";
   let clientCepTimer = null;
   let clientCepController = null;
   let payerCollapsed = false;
@@ -1847,28 +1850,223 @@
     return "CPF/CNPJ";
   }
 
+  function receiptQty(item) {
+    const raw = String(item && item.qty != null ? item.qty : "1").replace(",", ".").replace(/[^\d.]/g, "");
+    const n = parseFloat(raw);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+
+  function receiptLineTotal(item) {
+    const unit = parseAmount(item && item.unit);
+    if (unit === null) return 0;
+    return receiptQty(item) * unit;
+  }
+
+  function receiptTotalValue() {
+    return (receipt.items || []).reduce((sum, item) => sum + receiptLineTotal(item), 0);
+  }
+
+  function ensureReceiptItems(target = receipt) {
+    if (!target) return [emptyReceiptItem()];
+    if (Array.isArray(target.items) && target.items.length) {
+      target.items = target.items.map((item) => ({
+        title: String((item && item.title) || ""),
+        qty: item && item.qty != null && String(item.qty).trim() ? String(item.qty) : "1",
+        warranty: item && item.warranty != null && String(item.warranty).trim() ? String(item.warranty) : "90 DIAS",
+        unit: item && item.unit != null ? String(item.unit) : ""
+      }));
+      return target.items;
+    }
+    const legacyTitle = String(target.serviceTitle || "").trim();
+    const legacyUnit = formatMoneyStored(target.amount)
+      || (typeof target.amount === "string" && parseAmount(target.amount) !== null ? target.amount : "");
+    target.items = [legacyTitle || legacyUnit
+      ? { title: legacyTitle, qty: "1", warranty: "90 DIAS", unit: legacyUnit }
+      : emptyReceiptItem()];
+    return target.items;
+  }
+
+  function syncReceiptDerived() {
+    ensureReceiptItems();
+    const titles = (receipt.items || [])
+      .map((item) => String((item && item.title) || "").trim())
+      .filter(Boolean);
+    receipt.serviceTitle = titles.join(" · ");
+    const total = receiptTotalValue();
+    receipt.amount = total > 0 ? formatBRL(total) : "";
+  }
+
+  function formatDateLongBR(iso) {
+    if (!iso) return "";
+    const parts = String(iso).split("-");
+    if (parts.length !== 3) return String(iso);
+    const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (Number.isNaN(date.getTime())) return formatDateBR(iso);
+    try {
+      return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" }).format(date);
+    } catch {
+      return formatDateBR(iso);
+    }
+  }
+
+  function numeroPorExtenso(value) {
+    const n = Math.floor(Math.abs(Number(value) || 0));
+    const units = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
+    const teens = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
+    const tens = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
+    const hundreds = ["", "cem", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
+    if (n < 10) return units[n];
+    if (n < 20) return teens[n - 10];
+    if (n < 100) {
+      const t = Math.floor(n / 10);
+      const r = n % 10;
+      return tens[t] + (r ? ` e ${units[r]}` : "");
+    }
+    if (n < 1000) {
+      const h = Math.floor(n / 100);
+      const r = n % 100;
+      if (h === 1 && !r) return "cem";
+      const base = h === 1 ? "cento" : hundreds[h];
+      if (!r) return base;
+      return `${base} e ${numeroPorExtenso(r)}`;
+    }
+    if (n < 1000000) {
+      const mil = Math.floor(n / 1000);
+      const r = n % 1000;
+      const base = mil === 1 ? "mil" : `${numeroPorExtenso(mil)} mil`;
+      if (!r) return base;
+      const sep = r < 100 || r % 100 === 0 ? " e " : " ";
+      return `${base}${sep}${numeroPorExtenso(r)}`;
+    }
+    const scales = [
+      { value: 1000000000, singular: "bilhão", plural: "bilhões" },
+      { value: 1000000, singular: "milhão", plural: "milhões" }
+    ];
+    for (const scale of scales) {
+      if (n >= scale.value) {
+        const q = Math.floor(n / scale.value);
+        const r = n % scale.value;
+        const base = `${numeroPorExtenso(q)} ${q === 1 ? scale.singular : scale.plural}`;
+        if (!r) return base;
+        const sep = r < 100 || r % 100 === 0 ? " e " : " ";
+        return `${base}${sep}${numeroPorExtenso(r)}`;
+      }
+    }
+    return String(n);
+  }
+
+  function valorEmReaisPorExtenso(value) {
+    const n = parseAmount(value);
+    if (n === null) return "";
+    const centsTotal = Math.round(Math.abs(n) * 100);
+    const reais = Math.floor(centsTotal / 100);
+    const cents = centsTotal % 100;
+    const parts = [];
+    if (reais > 0 || cents === 0) parts.push(`${numeroPorExtenso(reais)} ${reais === 1 ? "real" : "reais"}`);
+    if (cents > 0) parts.push(`${numeroPorExtenso(cents)} ${cents === 1 ? "centavo" : "centavos"}`);
+    return parts.join(" e ");
+  }
+
+  function renderReceiptItemRows() {
+    const box = $("#reciboItems");
+    if (!box) return;
+    ensureReceiptItems();
+    const items = receipt.items || [];
+    box.innerHTML = items.map((item, index) => `
+      <div class="receipt-item" data-receipt-item="${index}">
+        <input class="receipt-item-title" data-receipt-field="title" type="text" maxlength="120" value="${esc(item.title || "")}" placeholder="Ex.: Troca de torneira" aria-label="Serviço realizado" autocomplete="off" />
+        <input class="receipt-item-qty" data-receipt-field="qty" type="text" inputmode="numeric" maxlength="5" value="${esc(item.qty || "1")}" placeholder="1" aria-label="Quantidade" autocomplete="off" />
+        <input class="receipt-item-warranty" data-receipt-field="warranty" type="text" maxlength="20" list="reciboWarrantyOptions" value="${esc(item.warranty || "90 DIAS")}" placeholder="90 DIAS" aria-label="Garantia" autocomplete="off" />
+        <input class="receipt-item-unit" data-receipt-field="unit" data-money type="text" inputmode="numeric" maxlength="18" value="${esc(formatMoneyStored(item.unit))}" placeholder="R$ 0,00" aria-label="Valor unitário" autocomplete="off" />
+        <span class="receipt-item-total">${formatBRL(receiptLineTotal(item)) || "R$ 0,00"}</span>
+        <button type="button" class="receipt-item-remove" data-receipt-remove="${index}" aria-label="Remover serviço" ${items.length <= 1 ? "disabled" : ""}><svg class="icon"><use href="#i-trash"/></svg></button>
+      </div>
+    `).join("");
+  }
+
+  function updateReceiptRowTotals() {
+    $$(".receipt-item", $("#reciboItems") || document).forEach((row) => {
+      const index = Number(row.dataset.receiptItem);
+      const item = (receipt.items || [])[index];
+      const out = $(".receipt-item-total", row);
+      if (out) out.textContent = formatBRL(receiptLineTotal(item)) || "R$ 0,00";
+    });
+  }
+
+  function focusReceiptItemField(index, selector) {
+    const row = $(`.receipt-item[data-receipt-item="${index}"]`, $("#reciboItems") || document)
+      || $(".receipt-item", $("#reciboItems") || document);
+    const input = row ? $(selector, row) : null;
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
   function renderReceipt() {
     applyCompany();
+    ensureReceiptItems();
     const fdate = formatDateBR(receipt.date);
+    const longDate = formatDateLongBR(receipt.date);
     setText("receiptDateTop", fdate || "—");
+    setText("receiptBandDate", fdate || "—");
     setText("receiptNumberPaper", String(receipt.number || "").trim() || "—");
-    setText("receiptPayerName", String(receipt.payerName || "").trim() || "—");
-    setText("receiptDocType", receiptDocLabel());
-    setText("receiptPayerDoc", String(receipt.payerDoc || "").trim() || "—");
-    setText("receiptPayerAddress", normalizeCityText(receipt.payerAddress).trim() || "—");
-    setText("receiptAmount", formatBRL(receipt.amount) || "R$ 0,00");
-    setText("receiptDateInline", fdate || "—");
-    setText("receiptServiceTitle", String(receipt.serviceTitle || "").trim() || "—");
-    const receiptDesc = String(receipt.serviceDescription || "").trim();
-    setText("receiptServiceDesc", receiptDesc);
-    show($("#receiptReportSection"), !!receiptDesc);
-    setText("receiptPayment", receiptPaymentText());
 
+    setText("receiptPayerName", String(receipt.payerName || "").trim() || "—");
+    const doc = String(receipt.payerDoc || "").trim();
+    const docLine = doc ? `${receiptDocLabel()}: ${doc}` : "";
+    setText("receiptPayerDocLine", docLine);
+    show($("#receiptPayerDocLine"), !!docLine);
+
+    const address = normalizeCityText(receipt.payerAddress).trim();
+    setText("receiptServiceAddress", address || "—");
+    const cep = String(receipt.payerCep || "").trim();
     const city = normalizeCityText(receipt.city).trim();
+    const extras = [];
+    if (cep && !norm(address).includes(norm(cep))) extras.push(`CEP ${cep}`);
+    if (city && !norm(address).includes(norm(city.split(/[-\/]/)[0].trim()))) extras.push(city);
+    const meta = extras.join(" — ");
+    setText("receiptServiceAddressMeta", meta);
+    show($("#receiptServiceAddressMeta"), !!meta);
+
+    const total = receiptTotalValue();
+    const totalText = formatBRL(total) || "R$ 0,00";
+    setText("receiptAmount", totalText);
+    setText("receiptAmountWords", valorEmReaisPorExtenso(total) || "zero reais");
+    setText("receiptTotal", totalText);
+    setText("reciboTotalLive", totalText);
+    setText("receiptPayment", receiptPaymentText().replace(/\.\s*$/, "") || "—");
+
+    const items = (receipt.items || []).filter((item) => String(item.title || "").trim());
+    const itemsBox = $("#receiptItemsPaper");
+    if (itemsBox) {
+      itemsBox.innerHTML = items.length
+        ? items.map((item) => {
+            const qty = receiptQty(item);
+            const unit = parseAmount(item.unit);
+            const qtyText = Number.isInteger(qty)
+              ? String(qty)
+              : qty.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+            const warranty = String(item.warranty || "").trim();
+            const warrantyClass = /ano|m[eê]s/i.test(warranty) ? " is-long" : "";
+            return `<div class="receipt-item-row">
+              <span class="r-qty">${esc(qtyText)}</span>
+              <span class="r-title">${esc(String(item.title || "").trim())}</span>
+              <span class="r-warranty">${warranty ? `<span class="warranty-badge${warrantyClass}">${esc(warranty)}</span>` : "—"}</span>
+              <span class="r-unit">${esc(formatBRL(unit) || "R$ 0,00")}</span>
+              <span class="r-subtotal">${esc(formatBRL(receiptLineTotal(item)) || "R$ 0,00")}</span>
+            </div>`;
+          }).join("")
+        : `<div class="receipt-item-row receipt-item-empty"><span class="r-qty">1</span><span class="r-title">—</span><span class="r-warranty">—</span><span class="r-unit">R$ 0,00</span><span class="r-subtotal">R$ 0,00</span></div>`;
+    }
+
+    const citySign = normalizeCityText(receipt.city).trim();
     let sign = "";
-    if (city && fdate) sign = `${city}, ${fdate}`;
-    else if (city) sign = city;
-    else if (fdate) sign = fdate;
+    if (citySign && longDate) sign = `${citySign}, ${longDate}.`;
+    else if (citySign) sign = citySign;
+    else if (longDate) sign = longDate;
     setText("receiptSignDate", sign);
     applySignatureToReceipt();
 
@@ -2961,16 +3159,16 @@
   }
 
   function bindReceiptForm() {
+    ensureReceiptItems();
     Object.entries(RECEIPT_BIND).forEach(([id, key]) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.value = key === "amount" ? formatMoneyStored(receipt[key]) : (receipt[key] ?? "");
+      el.value = receipt[key] ?? "";
       el.classList.remove("invalid");
     });
     updateReciboPaymentUI(false);
     fillReceiptClientSelect();
-    const desc = $("#reciboServiceDesc");
-    if (desc) growTextarea(desc);
+    renderReceiptItemRows();
   }
 
   function fillReceiptClientSelect() {
@@ -3018,31 +3216,37 @@
   }
 
   function validateRecibo() {
-    const checks = [
-      { id: "reciboPayerName", key: "payerName", msg: "Informe quem pagou o serviço." },
-      { id: "reciboAmount", key: "amount", msg: "Informe o valor recebido." },
-      { id: "reciboServiceTitle", key: "serviceTitle", msg: "Informe o serviço prestado." },
-      { id: "reciboDate", key: "date", msg: "Defina a data do recibo." }
-    ];
     $$(".invalid", els.reciboForm).forEach((el) => el.classList.remove("invalid"));
-
-    for (const check of checks) {
-      const value = String(receipt[check.key] || "").trim();
-      const valid = check.key === "amount"
-        ? (parseAmount(value) !== null && parseAmount(value) > 0)
-        : !!value;
-      if (!valid) {
-        if (body.classList.contains("preview-open")) closePreview();
-        focusReceiptField(check.id);
-        showToast(check.msg, "error");
-        return false;
-      }
+    if (body.classList.contains("preview-open")) closePreview();
+    if (!String(receipt.payerName || "").trim()) {
+      focusReceiptField("reciboPayerName");
+      showToast("Informe o cliente/pagador do recibo.", "error");
+      return false;
+    }
+    ensureReceiptItems();
+    const items = receipt.items || [];
+    const missingTitle = items.findIndex((item) => !String((item && item.title) || "").trim());
+    if (missingTitle !== -1 || !items.length) {
+      focusReceiptItemField(missingTitle === -1 ? 0 : missingTitle, ".receipt-item-title");
+      showToast("Informe o serviço realizado.", "error");
+      return false;
+    }
+    if (!(receiptTotalValue() > 0)) {
+      focusReceiptItemField(0, ".receipt-item-unit");
+      showToast("Informe o valor unitário do serviço.", "error");
+      return false;
+    }
+    if (!String(receipt.date || "").trim()) {
+      focusReceiptField("reciboDate");
+      showToast("Defina a data do recibo.", "error");
+      return false;
     }
     return true;
   }
 
   async function saveRecibo({ silent = false } = {}) {
     if (!validateRecibo()) return false;
+    syncReceiptDerived();
     const isTeam = !!(teamEditing && teamEditing.kind === "recibos");
     const teamAuthorId = isTeam ? teamEditing.authorId : "";
     const existing = isTeam
@@ -3061,7 +3265,7 @@
       paymentMode: receiptPaymentText(),
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now,
-      state: { ...receipt }
+      state: { ...receipt, items: (receipt.items || []).map((item) => ({ ...item })) }
     };
     if (isTeam) {
       const saved = await saveTeamEditedItem("recibos", rec, { silent, authorId: teamAuthorId });
@@ -3234,12 +3438,12 @@
     const meta = [client.phone, client.city].filter(Boolean).join(" · ");
     return `
       <article class="record-card client-card">
-        <button type="button" class="client-main" data-use-client="${esc(client.id)}">
+        <button type="button" class="client-main" data-open-client="${esc(client.id)}">
           <span class="client-avatar">${esc(initials || "?")}</span>
           <span class="record-body">
             <strong class="record-title">${esc(client.name)}</strong>
             <span class="record-sub">${esc(meta || "Sem telefone ou cidade")}</span>
-            <span class="record-foot"><span class="pill-soft">${count} laudo${count === 1 ? "" : "s"}</span><span class="record-link">Novo documento <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+            <span class="record-foot"><span class="pill-soft">${count} laudo${count === 1 ? "" : "s"}</span><span class="record-link">Ver histórico <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
           </span>
         </button>
         <div class="client-actions">
@@ -4220,7 +4424,8 @@
     renderReceipt();
     navigate("recibo");
     requestAnimationFrame(() => {
-      const input = $("#reciboAmount");
+      const row = $(".receipt-item", $("#reciboItems") || document);
+      const input = row ? $(".receipt-item-title", row) : null;
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
     });
   }
@@ -4241,10 +4446,18 @@
     receipt.payerAddress = normalizeCityText([paperAddress(), state.clientNeighborhood, state.clientCity]
       .filter(Boolean)
       .join(", "));
-    receipt.serviceTitle = state.serviceTitle || "";
+    const laudoServices = Array.isArray(state.services) && state.services.length
+      ? state.services
+      : [{ title: state.serviceTitle || "", amount: "" }];
+    receipt.items = laudoServices.map((svc) => ({
+      title: String((svc && svc.title) || "").trim(),
+      qty: "1",
+      warranty: "90 DIAS",
+      unit: svc && svc.amount ? (formatBRL(svc.amount) || "") : ""
+    }));
+    if (!receipt.items.length) receipt.items = [emptyReceiptItem()];
     receipt.serviceDescription = state.report || "";
-    const servicesTotal = serviceAmountTotal(state.services);
-    if (servicesTotal > 0) receipt.amount = formatBRL(servicesTotal);
+    syncReceiptDerived();
     currentReciboId = null;
     cityManual.recibo = false;
     payerCollapsed = true;
@@ -4252,12 +4465,19 @@
     bindReceiptForm();
     renderReceipt();
     navigate("recibo");
-    showToast(servicesTotal > 0
-      ? "Recibo criado com os dados do laudo. Confira o valor recebido."
-      : "Recibo criado com os dados do laudo. Informe o valor recebido.");
+    const servicesTotal = receiptTotalValue();
+    const missingUnit = (receipt.items || []).some((item) => !(parseAmount(item.unit) > 0));
+    showToast(servicesTotal > 0 && !missingUnit
+      ? "Recibo criado com os dados do laudo. Confira os serviços e valores."
+      : "Recibo criado com os dados do laudo. Confira os serviços e informe os valores.");
     requestAnimationFrame(() => {
-      const input = servicesTotal > 0 ? $("#reciboSave") : $("#reciboAmount");
-      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+      if (servicesTotal > 0 && !missingUnit) {
+        const saveBtn = $("#reciboSave");
+        if (saveBtn) setTimeout(() => saveBtn.focus({ preventScroll: true }), 420);
+      } else {
+        const missingIndex = (receipt.items || []).findIndex((item) => !(parseAmount(item.unit) > 0));
+        focusReceiptItemField(missingIndex === -1 ? 0 : missingIndex, ".receipt-item-unit");
+      }
     });
   }
 
@@ -4298,6 +4518,7 @@
     const rec = recibos.find((r) => r.id === id);
     if (!rec) return;
     receipt = { ...emptyReceipt(), ...(rec.state || {}) };
+    ensureReceiptItems(receipt);
     if (!receipt.number) receipt.number = rec.number || "";
     receipt.payerAddress = normalizeCityText(receipt.payerAddress);
     receipt.city = normalizeCityText(receipt.city);
@@ -4447,6 +4668,131 @@
     fillClientDialogFields(client);
     body.classList.add("modal-open");
     openDialog(els.clientDialog);
+  }
+
+  function clientHasName(client, value) {
+    const key = norm(value);
+    if (!key) return false;
+    const names = [norm(client.name), norm(client.company)].filter(Boolean);
+    return names.includes(key);
+  }
+
+  function clientBankFinance(client) {
+    const names = [norm(client.name), norm(client.company)].filter(Boolean);
+    return finances.filter((item) => {
+      if (!item) return false;
+      if (item.clientId && item.clientId === client.id) return true;
+      if (item.clientName && clientHasName(client, item.clientName)) return true;
+      const desc = norm(item.description || "");
+      return names.some((name) => name.length >= 5 && desc.includes(name));
+    }).sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
+  }
+
+  function renderClientBank() {
+    const client = clientes.find((c) => c.id === clientBankId);
+    const box = $("#clientBankBody");
+    if (!client || !box) return;
+    const laudosList = laudos.filter((l) => clientHasName(client, l.clientName || (l.state && l.state.clientName)));
+    const recibosList = recibos.filter((r) => clientHasName(client, r.payerName || (r.state && r.state.payerName)));
+    const orcamentosList = orcamentos.filter((o) => (
+      clientHasName(client, o.clientName || (o.state && o.state.clientName))
+      || (o.clientId && o.clientId === client.id)
+    ));
+    const financeList = clientBankFinance(client);
+    const receivedTotal = recibosList.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    const refundTotal = financeList
+      .filter((f) => f.type !== "income" && financeCategoryOf(f) === "Reembolso")
+      .reduce((sum, f) => sum + (Number(f.amount) || 0), 0);
+
+    setText("clientBankName", String(client.name || "Cliente").trim() || "Cliente");
+    setText("clientBankMeta", [client.phone, client.cnpj, client.city].filter(Boolean).join(" · ") || "Histórico do cliente");
+
+    const laudosHtml = laudosList.length
+      ? laudosList.map((l) => `
+          <button type="button" class="bank-item" data-bank-laudo="${esc(l.id)}">
+            <span class="bank-item-ico is-laudo"><svg class="icon"><use href="#i-file"/></svg></span>
+            <span class="bank-item-body">
+              <strong>${esc(l.number ? `Laudo Nº ${l.number}` : "Laudo")}</strong>
+              <small>${esc([formatDateBR(l.date), l.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
+            </span>
+            <span class="bank-item-side"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
+          </button>`).join("")
+      : `<div class="bank-empty">Nenhum laudo deste cliente ainda.</div>`;
+    const recibosHtml = recibosList.length
+      ? recibosList.map((r) => `
+          <button type="button" class="bank-item" data-bank-recibo="${esc(r.id)}">
+            <span class="bank-item-ico is-recibo"><svg class="icon"><use href="#i-receipt"/></svg></span>
+            <span class="bank-item-body">
+              <strong>${esc(r.number ? `Recibo Nº ${r.number}` : "Recibo")}</strong>
+              <small>${esc([formatDateBR(r.date), r.serviceTitle || "Serviço"].filter(Boolean).join(" · "))}</small>
+            </span>
+            <span class="bank-item-amount is-income">${esc(r.amountText || formatBRL(r.amount) || "—")}</span>
+          </button>`).join("")
+      : `<div class="bank-empty">Nenhum recibo deste cliente ainda.</div>`;
+    const orcamentosHtml = orcamentosList.length
+      ? orcamentosList.map((o) => `
+          <button type="button" class="bank-item" data-bank-orcamento="${esc(o.id)}">
+            <span class="bank-item-ico is-orcamento"><svg class="icon"><use href="#i-tag"/></svg></span>
+            <span class="bank-item-body">
+              <strong>${esc(o.number ? `Orçamento Nº ${o.number}` : "Orçamento")}</strong>
+              <small>${esc([formatDateBR(o.date), o.serviceSummary || "Serviços"].filter(Boolean).join(" · "))}</small>
+            </span>
+            <span class="bank-item-amount">${esc(o.totalText || formatBRL(o.total) || "—")}</span>
+          </button>`).join("")
+      : `<div class="bank-empty">Nenhum orçamento deste cliente ainda.</div>`;
+    const financeHtml = financeList.length
+      ? financeList.map((f) => {
+          const isIncome = f.type === "income";
+          const meta = [formatDateBR(f.date), f.clientName ? `Cliente: ${f.clientName}` : ""].filter(Boolean).join(" · ");
+          const title = [financeCategoryOf(f), f.description || ""].filter(Boolean).join(" · ");
+          return `
+            <button type="button" class="bank-item bank-finance ${isIncome ? "is-income" : "is-expense"}" data-bank-finance="${esc(f.id)}">
+              <span class="bank-item-ico ${isIncome ? "is-income" : "is-expense"}"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
+              <span class="bank-item-body">
+                <strong>${esc(title)}</strong>
+                <small>${esc(meta)}</small>
+              </span>
+              <span class="bank-item-amount ${isIncome ? "is-income" : "is-expense"}">${isIncome ? "+" : "−"} ${esc(formatBRL(f.amount) || "R$ 0,00")}</span>
+            </button>`;
+        }).join("")
+      : `<div class="bank-empty">Nenhum pagamento ou reembolso registrado para este cliente.</div>`;
+
+    const section = (icon, title, count, inner) => `
+      <section class="bank-section">
+        <div class="bank-section-head">
+          <h4><svg class="icon"><use href="#${icon}"/></svg>${esc(title)}<span class="bank-count">${count}</span></h4>
+        </div>
+        <div class="bank-list">${inner}</div>
+      </section>`;
+
+    box.innerHTML = `
+      <div class="bank-summary">
+        <div class="bank-stat"><span>Laudos</span><strong>${laudosList.length}</strong></div>
+        <div class="bank-stat"><span>Recibos</span><strong>${recibosList.length}</strong><small>${esc(formatBRL(receivedTotal) || "R$ 0,00")}</small></div>
+        <div class="bank-stat"><span>Orçamentos</span><strong>${orcamentosList.length}</strong></div>
+        <div class="bank-stat is-refund"><span>Reembolsos</span><strong>${esc(formatBRL(refundTotal) || "R$ 0,00")}</strong></div>
+      </div>
+      ${section("i-file", "Laudos", laudosList.length, laudosHtml)}
+      ${section("i-receipt", "Recibos", recibosList.length, recibosHtml)}
+      ${section("i-tag", "Orçamentos", orcamentosList.length, orcamentosHtml)}
+      ${section("i-wallet", "Pagamentos e reembolsos", financeList.length, financeHtml)}
+    `;
+  }
+
+  function openClientBank(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    clientBankId = id;
+    renderClientBank();
+    body.classList.add("modal-open");
+    openDialog($("#clientBankDialog"));
+  }
+
+  function closeClientBank() {
+    const dlg = $("#clientBankDialog");
+    if (dlg && dlg.open) dlg.close();
+    clientBankId = "";
+    body.classList.remove("modal-open");
   }
 
   function openTeamClientEdit(item, ctx) {
@@ -5587,14 +5933,18 @@
   /* ---------------- financeiro ---------------- */
 
   const FINANCE_CATEGORIES = {
-    expense: ["Automóvel", "Alimentação", "Materiais", "Ferramentas", "Pagamentos", "Serviços", "Outros"],
+    expense: ["Automóvel", "Alimentação", "Materiais", "Ferramentas", "Pagamentos", "Reembolso", "Serviços", "Outros"],
     income: ["Serviços", "Recebimento de cliente", "Venda", "Pagamentos", "Outros"]
   };
 
   const FINANCE_CATEGORY_RULES = [
     {
+      category: "Reembolso",
+      words: ["reembolso", "reembolsei", "reembolsar", "reembolsado"]
+    },
+    {
       category: "Pagamentos",
-      words: ["pagamento", "paguei", "pagar", "salario", "comissao", "diaria", "aula", "enzo", "reembolso", "repasse", "adiantamento"]
+      words: ["pagamento", "paguei", "pagar", "salario", "comissao", "diaria", "aula", "enzo", "repasse", "adiantamento"]
     },
     {
       category: "Automóvel",
@@ -5714,6 +6064,54 @@
       .join("");
   }
 
+  function financeRefundActive() {
+    const sel = $("#financeCategory");
+    return financeType === "expense" && !!sel && financeCategoryName(sel.value) === "Reembolso";
+  }
+
+  function fillFinanceClientSelect(clientId, clientName) {
+    const sel = $("#financeClient");
+    if (!sel) return;
+    const options = [`<option value="">Selecione o cliente...</option>`];
+    clientes.forEach((client) => options.push(`<option value="${esc(client.id)}">${esc(client.name)}</option>`));
+    options.push(`<option value="__other">Outro (digitar nome)</option>`);
+    sel.innerHTML = options.join("");
+    const id = String(clientId || "");
+    const name = String(clientName || "").trim();
+    let value = "";
+    if (id && clientes.some((client) => client.id === id)) value = id;
+    else if (name) value = "__other";
+    sel.value = value;
+    const other = $("#financeClientOther");
+    if (other) other.value = value === "__other" ? name : "";
+  }
+
+  function updateFinanceRefundUI() {
+    const wrap = $("#financeRefundClientWrap");
+    if (!wrap) return;
+    const active = financeRefundActive();
+    wrap.hidden = !active;
+    const sel = $("#financeClient");
+    const otherWrap = $("#financeRefundOtherWrap");
+    if (otherWrap) otherWrap.hidden = !active || !sel || sel.value !== "__other";
+  }
+
+  function matchFinanceRefundClient(text) {
+    const key = norm(text);
+    if (!key) return false;
+    const sel = $("#financeClient");
+    if (!sel) return false;
+    const match = clientes.find((client) => {
+      const nameKey = norm(client.name);
+      return nameKey && nameKey.length >= 4 && key.includes(nameKey);
+    });
+    if (!match || ![...sel.options].some((opt) => opt.value === match.id)) return false;
+    sel.value = match.id;
+    const other = $("#financeClientOther");
+    if (other) other.value = "";
+    return true;
+  }
+
   function updateFinanceQuickHint(raw, amount, category) {
     const hint = $("#financeQuickHint");
     if (!hint) return;
@@ -5750,6 +6148,7 @@
       sel.innerHTML = financeCategoryOptions(financeType, next);
       sel.value = next;
     }
+    updateFinanceRefundUI();
     updateFinanceDialogCopy();
   }
 
@@ -5781,6 +6180,14 @@
       sel.innerHTML = financeCategoryOptions(financeType, defaultCategory);
       sel.value = defaultCategory;
     }
+    fillFinanceClientSelect(data.clientId || "", data.clientName || "");
+    if (financeRefundActive()) {
+      const selClient = $("#financeClient");
+      if (selClient && !selClient.value) {
+        matchFinanceRefundClient(`${data.description || ""} ${data.clientName || ""}`);
+      }
+    }
+    updateFinanceRefundUI();
     const quick = $("#financeQuick");
     if (quick) quick.placeholder = financeType === "income" ? "Ex.: recebimento cliente 500" : "Ex.: gasolina 100";
     updateFinanceQuickHint("");
@@ -5859,6 +6266,11 @@
       const fallback = detectedType === "income" ? "Entrada" : detectedType === "expense" ? "Gasto" : text;
       descEl.value = description || fallback;
     }
+    updateFinanceRefundUI();
+    if (financeRefundActive()) {
+      const selClient = $("#financeClient");
+      if (selClient && selClient.value !== "__other") matchFinanceRefundClient(`${text} ${descEl ? descEl.value : ""}`);
+    }
     updateFinanceQuickHint(text, amount, category);
   }
 
@@ -5890,6 +6302,36 @@
     const date = $("#financeDate") && $("#financeDate").value ? $("#financeDate").value : todayISO();
     const category = financeCategoryName(($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros"));
     const description = (($("#financeDesc") && $("#financeDesc").value) || "").trim();
+    let refundClientId = "";
+    let refundClientName = "";
+    if (financeRefundActive()) {
+      const clientSel = $("#financeClient");
+      const chosen = clientSel ? clientSel.value : "";
+      if (!chosen) {
+        showToast("Escolha para qual cliente é o reembolso.", "error");
+        if (clientSel) {
+          clientSel.classList.add("invalid");
+          clientSel.focus();
+        }
+        return false;
+      }
+      if (chosen === "__other") {
+        const otherInput = $("#financeClientOther");
+        refundClientName = ((otherInput && otherInput.value) || "").trim();
+        if (!refundClientName) {
+          showToast("Informe o nome de quem recebeu o reembolso.", "error");
+          if (otherInput) {
+            otherInput.classList.add("invalid");
+            otherInput.focus();
+          }
+          return false;
+        }
+      } else {
+        const client = clientes.find((c) => c.id === chosen);
+        refundClientId = chosen;
+        refundClientName = client ? client.name : "";
+      }
+    }
     const existing = isTeam
       ? teamData.financeiro.find((item) => item.id === financeEditingId && item.__authorId === teamCtx.authorId)
       : (financeEditingId ? finances.find((item) => item.id === financeEditingId) : null);
@@ -5905,6 +6347,8 @@
       category,
       description,
       date,
+      clientId: refundClientId,
+      clientName: refundClientName,
       source: existing ? existing.source || "manual" : financeSource,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now
@@ -5958,6 +6402,7 @@
             <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
           </span>
           <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
+          ${item.clientName ? `<span class="finance-item-client">Cliente: ${esc(item.clientName)}</span>` : ""}
         </button>
         <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
         <button type="button" class="finance-item-del" data-finance-del="${esc(item.id)}" aria-label="Excluir lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -5965,7 +6410,7 @@
   }
 
   function financeGroupKey(item) {
-    return [item.type, norm(financeCategoryOf(item)), norm(item.description || "")].join("|");
+    return [item.type, norm(financeCategoryOf(item)), norm(item.description || ""), norm(item.clientName || "")].join("|");
   }
 
   function financeCategoryOf(item) {
@@ -6341,18 +6786,15 @@
 
   /* ---------------- water bill photo import ---------------- */
 
-  const BILL_FIELD_IDS = ["billName", "billDoc", "billPhone", "billCep", "billAddress", "billNumber", "billComplement", "billNeighborhood", "billCity", "billProperty"];
+  const BILL_FIELD_IDS = ["billName", "billProperty", "billAddress", "billNumber", "billComplement", "billNeighborhood", "billCity"];
   const BILL_LABELS = {
     billName: "nome",
-    billDoc: "CPF/CNPJ",
-    billPhone: "telefone",
-    billCep: "CEP",
+    billProperty: "matrícula do imóvel",
     billAddress: "endereço",
     billNumber: "número",
     billComplement: "complemento",
     billNeighborhood: "bairro",
-    billCity: "cidade",
-    billProperty: "identificação do imóvel"
+    billCity: "cidade"
   };
 
   function setBillField(id, value) {
@@ -6383,11 +6825,26 @@
     if (pick) pick.disabled = busy;
   }
 
+  function getBillAiKey() {
+    return String(safeStorageGet(BILL_AI_KEY_STORAGE) || "").trim();
+  }
+
+  function refreshBillAiUI() {
+    const status = $("#billAiStatus");
+    const key = getBillAiKey();
+    if (status) status.textContent = key ? "Leitura com IA ativa (Gemini)" : "Leitura local (sem IA)";
+    const input = $("#billAiKey");
+    if (input && input.value !== key) input.value = key;
+  }
+
   function resetBillDialog(target) {
     billTarget = target || "laudo";
     BILL_FIELD_IDS.forEach((id) => setBillField(id, ""));
     setBillStatus("Tire uma foto ou escolha uma imagem da galeria.");
     setBillBusy(false);
+    const cfg = $("#billAiConfig");
+    if (cfg) cfg.hidden = true;
+    refreshBillAiUI();
     const img = $("#billPreview");
     if (img) {
       img.hidden = true;
@@ -6442,8 +6899,8 @@
     const decoded = await decodePhoto(file);
     try {
       const { image, width, height } = decoded;
-      const maxSide = 2000;
-      const scale = Math.min(1, maxSide / Math.max(width, height));
+      const longest = Math.max(width, height);
+      const scale = longest < 1400 ? 1400 / longest : Math.min(1, 2000 / longest);
       const outW = Math.max(1, Math.round(width * scale));
       const outH = Math.max(1, Math.round(height * scale));
       const canvas = document.createElement("canvas");
@@ -6464,7 +6921,24 @@
         pixels[i + 2] = boosted;
       }
       ctx.putImageData(data, 0, 0);
-      return { canvas, dataUrl: canvas.toDataURL("image/jpeg", 0.86) };
+      // Color copy (smaller) for AI vision reading.
+      const aiLongest = Math.max(width, height);
+      const aiScale = Math.min(1, 1600 / aiLongest);
+      const aiW = Math.max(1, Math.round(width * aiScale));
+      const aiH = Math.max(1, Math.round(height * aiScale));
+      const aiCanvas = document.createElement("canvas");
+      aiCanvas.width = aiW;
+      aiCanvas.height = aiH;
+      const aiCtx = aiCanvas.getContext("2d");
+      let aiDataUrl = "";
+      if (aiCtx) {
+        aiCtx.imageSmoothingEnabled = true;
+        aiCtx.imageSmoothingQuality = "high";
+        aiCtx.drawImage(image, 0, 0, aiW, aiH);
+        aiDataUrl = aiCanvas.toDataURL("image/jpeg", 0.86);
+      }
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+      return { canvas, dataUrl, aiDataUrl: aiDataUrl || dataUrl };
     } finally {
       decoded.cleanup();
     }
@@ -6553,48 +7027,6 @@
       }
     }
     return "";
-  }
-
-  function extractCep(text) {
-    const matches = String(text || "").match(/\b\d{2}\.?\d{3}-?\d{3}\b/g) || [];
-    for (const match of matches) {
-      const formatted = formatCep(match);
-      if (formatted.length === 9) return formatted;
-    }
-    return "";
-  }
-
-  function extractDocument(text) {
-    const source = String(text || "");
-    const labeled = source.split("\n").filter((line) => /cpf|cnpj|documento/i.test(line));
-    const candidates = [];
-    const cpfRegex = /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g;
-    const cnpjRegex = /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g;
-    labeled.forEach((line) => {
-      (line.match(cpfRegex) || []).forEach((item) => candidates.push({ value: item, type: "CPF" }));
-      (line.match(cnpjRegex) || []).forEach((item) => candidates.push({ value: item, type: "CNPJ" }));
-    });
-    if (!candidates.length) {
-      (source.match(cpfRegex) || []).forEach((item) => candidates.push({ value: item, type: "CPF" }));
-      (source.match(cnpjRegex) || []).forEach((item) => candidates.push({ value: item, type: "CNPJ" }));
-    }
-    const formatted = candidates.map((item) => ({ ...item, formatted: formatCpfCnpj(item.value) }));
-    const valid = formatted.find((item) => documentCheck(item.formatted).valid);
-    const chosen = valid || formatted[0];
-    return chosen ? chosen.formatted : "";
-  }
-
-  function extractPhone(text) {
-    const source = String(text || "");
-    const matches = source.match(/(?:\+?55\s*)?(?:\(?\d{2}\)?\s*)?(?:9\s*)?\d{4}[-.\s]?\d{4}/g) || [];
-    const cleaned = matches
-      .map((item) => item.replace(/[^\d+()\s-]/g, "").trim())
-      .filter((item) => {
-        const digits = item.replace(/\D/g, "");
-        return digits.length >= 10 && digits.length <= 13 && !digits.startsWith("0800") && !digits.startsWith("0300");
-      });
-    if (!cleaned.length) return "";
-    return formatPhoneBR(cleaned[0].replace(/^\+?55/, "").replace(/\D/g, ""));
   }
 
   function extractAddress(lines, text) {
@@ -6716,10 +7148,6 @@
     if (!looksLikePersonName(name)) {
       name = lines.map(titleCaseName).find(looksLikePersonName) || name;
     }
-    const doc = extractDocument(text);
-    const phone = extractPhone(text);
-    const cep = extractCep(text);
-
     const addressRaw = extractLabeledValue(lines, ["endereco", "endereço", "logradouro"], { nextLines: 2 });
     const addressParts = extractAddress(addressRaw ? [addressRaw, ...lines] : lines, text);
     const street = titleCaseName(addressParts.street || addressParts.address || "");
@@ -6747,9 +7175,6 @@
     const propertyId = extractPropertyId(text);
     return {
       name: name || "",
-      doc,
-      phone,
-      cep,
       address: street,
       number: addressParts.number,
       complement,
@@ -6761,28 +7186,12 @@
 
   function fillBillFields(data) {
     setBillField("billName", data.name);
-    setBillField("billDoc", data.doc);
-    setBillField("billPhone", data.phone);
-    setBillField("billCep", data.cep);
     setBillField("billAddress", data.address);
     setBillField("billNumber", data.number);
     setBillField("billComplement", data.complement);
     setBillField("billNeighborhood", data.neighborhood);
     setBillField("billCity", data.city);
     setBillField("billProperty", data.propertyId);
-    // Complete bairro/cidade from the CEP when the bill text did not show them.
-    if (data.cep && (!data.neighborhood || !data.city) && navigator.onLine) {
-      const digits = String(data.cep).replace(/\D/g, "");
-      if (digits.length === 8) {
-        requestCepData(digits).then((info) => {
-          if (!info) return;
-          if (!getBillField("billNeighborhood") && info.neighborhood) setBillField("billNeighborhood", info.neighborhood);
-          if (!getBillField("billCity") && info.city) setBillField("billCity", info.state ? `${info.city}-${info.state}` : info.city);
-          if (!getBillField("billAddress") && info.street) setBillField("billAddress", info.street);
-          updateBillStatusSummary();
-        }).catch(() => {});
-      }
-    }
     updateBillStatusSummary();
   }
 
@@ -6823,6 +7232,114 @@
     return result && result.data ? String(result.data.text || "") : "";
   }
 
+  function cleanBillAiText(value) {
+    const text = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    if (/^(n[aã]o (encontrado|informado|consta|dispon[ií]vel|identificado)|sem informa[cç][aã]o|null|undefined|none|n\/a|[-–—.]+)$/i.test(text)) return "";
+    return text;
+  }
+
+  function normalizeBillAiData(raw) {
+    const data = raw && typeof raw === "object" ? raw : {};
+    const name = titleCaseName(cleanBillAiText(data.name || data.nome || data.cliente));
+    const address = titleCaseName(cleanBillAiText(data.address || data.street || data.logradouro || data.endereco));
+    const rawNumber = cleanBillAiText(data.number || data.numero);
+    const number = rawNumber.replace(/^(?:n[ºo°.]?|n[uú]mero)\s*/i, "").replace(/[^\dA-Za-z-]/g, "").slice(0, 12);
+    const complement = titleCaseName(cleanBillAiText(data.complement || data.complemento));
+    const neighborhood = titleCaseName(cleanBillAiText(data.neighborhood || data.bairro));
+    let city = normalizeCityText(cleanBillAiText(data.city || data.cidade));
+    city = titleCaseName(city).replace(/\b([a-z]{2})$/, (m) => m.toUpperCase());
+    const propertyId = cleanBillAiText(data.propertyId || data.property_id || data.matricula || data.identificacao)
+      .replace(/[^\dA-Za-zÀ-ÿº°.\-\/ ]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
+    return { name, address, number, complement, neighborhood, city, propertyId };
+  }
+
+  function parseBillAiJson(text) {
+    const source = String(text || "").trim();
+    if (!source) return null;
+    const unfenced = source.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+    const attempts = [unfenced];
+    const first = unfenced.indexOf("{");
+    const last = unfenced.lastIndexOf("}");
+    if (first >= 0 && last > first) attempts.push(unfenced.slice(first, last + 1));
+    for (const attempt of attempts) {
+      try {
+        const parsed = JSON.parse(attempt);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return normalizeBillAiData(parsed);
+      } catch { /* try next */ }
+    }
+    return null;
+  }
+
+  function billAiErrorMessage(err) {
+    const status = err && err.status;
+    if (status === 400 || status === 401 || status === 403) return "A chave da IA parece inválida. Confira em Configurar.";
+    if (status === 429) return "Limite gratuito da IA atingido agora. Usei o leitor local.";
+    return "A IA não conseguiu analisar a foto agora. Usei o leitor local.";
+  }
+
+  async function runBillAi(dataUrl, apiKey) {
+    const base64 = String(dataUrl || "").split(",")[1] || "";
+    if (!base64) throw new Error("bill-ai-image");
+    const prompt = [
+      "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara) e extraia apenas os dados visíveis.",
+      "Responda SOMENTE com um JSON válido, sem explicações e sem markdown, com exatamente estas chaves:",
+      "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"matrícula, número da ligação, RGI, código do imóvel ou código para débito automático\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
+      "Regras: use string vazia quando o dado não aparecer e nunca invente. Corrija apenas erros visíveis de leitura. Não extraia CPF, CNPJ, CEP nem telefone (não existem na conta de água).",
+      "Em propertyId, se houver vários códigos, prefira a matrícula do imóvel ou o código para débito automático, mantendo apenas números.",
+      "No endereço, separe o logradouro do número e do complemento quando possível. Em city, use o formato Cidade-UF."
+    ].join("\n");
+    let lastError = null;
+    for (const model of BILL_AI_MODELS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{
+              role: "user",
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType: "image/jpeg", data: base64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0, responseMimeType: "application/json" }
+          })
+        });
+        clearTimeout(timer);
+        if (res.status === 404) {
+          lastError = Object.assign(new Error("model-not-found"), { status: 404 });
+          continue;
+        }
+        if (!res.ok) {
+          let detail = "";
+          try {
+            const payload = await res.json();
+            detail = payload && payload.error && payload.error.message ? String(payload.error.message) : "";
+          } catch { /* ignore */ }
+          const error = new Error(detail || `http-${res.status}`);
+          error.status = res.status;
+          throw error;
+        }
+        const payload = await res.json();
+        const parts = payload && payload.candidates && payload.candidates[0] && payload.candidates[0].content && payload.candidates[0].content.parts;
+        const text = Array.isArray(parts) ? parts.map((part) => part && part.text ? part.text : "").join("").trim() : "";
+        const parsed = parseBillAiJson(text);
+        if (parsed) return parsed;
+        lastError = new Error("bill-ai-format");
+        break;
+      } catch (err) {
+        clearTimeout(timer);
+        if (err && err.status === 404) { lastError = err; continue; }
+        throw err;
+      }
+    }
+    throw lastError || new Error("bill-ai-failed");
+  }
+
   async function handleBillFile(file) {
     if (!file) return;
     if (file.size > 25 * 1024 * 1024) {
@@ -6840,15 +7357,38 @@
       }
       const empty = $("#billPreviewEmpty");
       if (empty) empty.hidden = true;
-      setBillStatus("Lendo a conta… isso pode levar alguns segundos.");
-      let ocrText = "";
-      try {
-        ocrText = await runBillOcr(prepared.canvas);
-      } catch {
-        setBillStatus("Não consegui usar o leitor automático agora. Preencha os campos abaixo pela foto.", "error");
+      const aiKey = getBillAiKey();
+      let filled = false;
+      let aiError = "";
+      if (aiKey && navigator.onLine) {
+        setBillStatus("Analisando a conta com IA…");
+        try {
+          const aiData = await runBillAi(prepared.aiDataUrl, aiKey);
+          if (aiData && Object.values(aiData).some(Boolean)) {
+            fillBillFields(aiData);
+            filled = true;
+            setBillStatus("Conta lida com IA. Confira e corrija os campos antes de usar.", "ok");
+          }
+        } catch (err) {
+          aiError = billAiErrorMessage(err);
+        }
       }
-      if (ocrText) fillBillFields(parseBillText(ocrText));
-      else if (!ocrText) setBillStatus("Não consegui ler os dados. Confira a foto e preencha os campos abaixo.", "error");
+      if (!filled) {
+        setBillStatus(aiError ? `${aiError} Tentando leitura local…` : "Lendo a conta… isso pode levar alguns segundos.");
+        let ocrText = "";
+        try {
+          ocrText = await runBillOcr(prepared.canvas);
+        } catch {
+          setBillStatus(aiError || "Não consegui usar o leitor automático agora. Preencha os campos abaixo pela foto.", "error");
+          return;
+        }
+        if (ocrText) {
+          fillBillFields(parseBillText(ocrText));
+          if (aiError) showToast(aiError, "error");
+        } else {
+          setBillStatus(aiError || "Não consegui ler os dados. Confira a foto e preencha os campos abaixo.", "error");
+        }
+      }
     } catch {
       setBillStatus("Não foi possível abrir esta foto. Tente outra imagem ou digite os dados.", "error");
     } finally {
@@ -6860,9 +7400,6 @@
     if (billBusy) return;
     const data = {
       name: getBillField("billName"),
-      doc: formatCpfCnpj(getBillField("billDoc")),
-      phone: formatPhoneBR(getBillField("billPhone")),
-      cep: formatCep(getBillField("billCep")),
       address: getBillField("billAddress"),
       number: getBillField("billNumber"),
       complement: getBillField("billComplement"),
@@ -6878,20 +7415,13 @@
 
     if (billTarget === "recibo") {
       if (data.name) receipt.payerName = data.name;
-      if (data.doc) receipt.payerDoc = data.doc;
-      if (data.phone) receipt.payerPhone = data.phone;
-      if (data.cep) receipt.payerCep = data.cep;
       const fullAddress = normalizeCityText([data.address, data.number, data.complement, data.neighborhood, data.city].filter(Boolean).join(", "));
       if (fullAddress) receipt.payerAddress = fullAddress;
       payerCollapsed = false;
       bindReceiptForm();
       renderReceipt();
-      if (data.cep) scheduleReceiptCepLookup(data.cep);
     } else {
       if (data.name) state.clientName = data.name;
-      if (data.doc) state.clientCnpj = data.doc;
-      if (data.phone) state.clientPhone = data.phone;
-      if (data.cep) state.clientCep = data.cep;
       if (data.address) state.clientAddress = data.address;
       if (data.number) state.clientNumber = data.number;
       if (data.complement) state.clientComplement = data.complement;
@@ -6904,8 +7434,6 @@
       renderPaper();
       renderReview();
       saveDraft();
-      if (data.cep) scheduleCepLookup(data.cep);
-      if (data.doc) validateDocumentStatus(data.doc, $("#cnpjStatus"));
     }
 
     closeBillDialog();
@@ -7806,6 +8334,31 @@
         }
       });
     }
+    const billAiConfigBtn = $("#billAiConfigBtn");
+    if (billAiConfigBtn) {
+      billAiConfigBtn.addEventListener("click", () => {
+        const cfg = $("#billAiConfig");
+        if (!cfg) return;
+        cfg.hidden = !cfg.hidden;
+        if (!cfg.hidden) {
+          refreshBillAiUI();
+          const input = $("#billAiKey");
+          if (input) input.focus();
+        }
+      });
+    }
+    const billAiSave = $("#billAiSave");
+    if (billAiSave) {
+      billAiSave.addEventListener("click", () => {
+        const input = $("#billAiKey");
+        const key = input ? input.value.trim() : "";
+        safeStorageSet(BILL_AI_KEY_STORAGE, key);
+        refreshBillAiUI();
+        const cfg = $("#billAiConfig");
+        if (cfg) cfg.hidden = true;
+        showToast(key ? "Chave de IA salva neste aparelho." : "Chave removida. Leitura local ativada.");
+      });
+    }
     if (els.billDialog) {
       els.billDialog.addEventListener("click", (e) => {
         if (e.target === els.billDialog) closeBillDialog();
@@ -7913,6 +8466,36 @@
     if (financeCancel) financeCancel.addEventListener("click", closeFinanceDialog);
     const financeDialogClose = $("#financeDialogClose");
     if (financeDialogClose) financeDialogClose.addEventListener("click", closeFinanceDialog);
+    const financeCategoryEl = $("#financeCategory");
+    if (financeCategoryEl) {
+      financeCategoryEl.addEventListener("change", () => {
+        financeCategoryEl.classList.remove("invalid");
+        updateFinanceRefundUI();
+        if (financeRefundActive()) {
+          const clientSel = $("#financeClient");
+          if (clientSel && !clientSel.value) {
+            const quickEl = $("#financeQuick");
+            const descEl = $("#financeDesc");
+            matchFinanceRefundClient(`${quickEl ? quickEl.value : ""} ${descEl ? descEl.value : ""}`);
+          }
+        }
+      });
+    }
+    const financeClientSel = $("#financeClient");
+    if (financeClientSel) {
+      financeClientSel.addEventListener("change", () => {
+        financeClientSel.classList.remove("invalid");
+        updateFinanceRefundUI();
+        if (financeClientSel.value === "__other") {
+          const other = $("#financeClientOther");
+          if (other) setTimeout(() => other.focus({ preventScroll: true }), 40);
+        }
+      });
+    }
+    const financeClientOther = $("#financeClientOther");
+    if (financeClientOther) {
+      financeClientOther.addEventListener("input", () => financeClientOther.classList.remove("invalid"));
+    }
     $$(".finance-type-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         setFinanceType(btn.dataset.financeType);
@@ -8087,6 +8670,40 @@
     if (clientCancel) clientCancel.addEventListener("click", closeClientDialog);
     const clientDialogClose = $("#clientDialogClose");
     if (clientDialogClose) clientDialogClose.addEventListener("click", closeClientDialog);
+    const clientBankDialog = $("#clientBankDialog");
+    const clientBankClose = $("#clientBankClose");
+    if (clientBankClose) clientBankClose.addEventListener("click", closeClientBank);
+    const clientBankDone = $("#clientBankDone");
+    if (clientBankDone) clientBankDone.addEventListener("click", closeClientBank);
+    const clientBankEdit = $("#clientBankEdit");
+    if (clientBankEdit) {
+      clientBankEdit.addEventListener("click", () => {
+        const id = clientBankId;
+        closeClientBank();
+        if (id) openClientDialog(id);
+      });
+    }
+    const clientBankNew = $("#clientBankNew");
+    if (clientBankNew) {
+      clientBankNew.addEventListener("click", () => {
+        const id = clientBankId;
+        closeClientBank();
+        openDocChoice(id);
+      });
+    }
+    if (clientBankDialog) {
+      clientBankDialog.addEventListener("click", (e) => {
+        if (e.target === clientBankDialog) closeClientBank();
+      });
+      clientBankDialog.addEventListener("close", () => {
+        clientBankId = "";
+        body.classList.remove("modal-open");
+      });
+      clientBankDialog.addEventListener("cancel", () => {
+        clientBankId = "";
+        body.classList.remove("modal-open");
+      });
+    }
     const clientDeleteBtn = $("#clientDeleteBtn");
     if (clientDeleteBtn) {
       clientDeleteBtn.addEventListener("click", () => {
@@ -8187,7 +8804,6 @@
           receipt[key] = input.value;
         }
         input.classList.remove("invalid");
-        if (key === "serviceDescription") growTextarea(input);
         renderReceipt();
       });
       input.addEventListener("change", () => {
@@ -8210,16 +8826,67 @@
         } else if (key === "paymentMode") {
           updateReciboPaymentUI(input.value === "Outro");
           renderReceipt();
-        } else if (key === "amount") {
-          const formatted = formatBRL(input.value);
-          if (formatted) {
-            input.value = formatted;
-            receipt.amount = formatted;
-            renderReceipt();
-          }
         }
       });
     });
+    const reciboAddItem = $("#reciboAddItem");
+    if (reciboAddItem) {
+      reciboAddItem.addEventListener("click", () => {
+        ensureReceiptItems();
+        receipt.items.push(emptyReceiptItem());
+        renderReceiptItemRows();
+        syncReceiptDerived();
+        renderReceipt();
+        requestAnimationFrame(() => {
+          const rows = $$(".receipt-item", $("#reciboItems") || document);
+          const last = rows[rows.length - 1];
+          const input = last && $(".receipt-item-title", last);
+          if (input) input.focus({ preventScroll: true });
+        });
+      });
+    }
+    const reciboItems = $("#reciboItems");
+    if (reciboItems) {
+      reciboItems.addEventListener("input", (e) => {
+        const field = e.target.dataset.receiptField;
+        if (!field) return;
+        const row = e.target.closest("[data-receipt-item]");
+        if (!row) return;
+        const item = (receipt.items || [])[Number(row.dataset.receiptItem)];
+        if (!item) return;
+        item[field] = e.target.value;
+        e.target.classList.remove("invalid");
+        syncReceiptDerived();
+        updateReceiptRowTotals();
+        renderReceipt();
+      });
+      reciboItems.addEventListener("change", (e) => {
+        const field = e.target.dataset.receiptField;
+        if (field !== "unit") return;
+        const row = e.target.closest("[data-receipt-item]");
+        if (!row) return;
+        const item = (receipt.items || [])[Number(row.dataset.receiptItem)];
+        if (!item) return;
+        const formatted = maskMoneyInput(e.target.value);
+        e.target.value = formatted;
+        item.unit = formatted;
+        syncReceiptDerived();
+        updateReceiptRowTotals();
+        renderReceipt();
+      });
+      reciboItems.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-receipt-remove]");
+        if (!btn) return;
+        e.preventDefault();
+        const index = Number(btn.dataset.receiptRemove);
+        ensureReceiptItems();
+        if (receipt.items.length <= 1) receipt.items[0] = emptyReceiptItem();
+        else receipt.items.splice(index, 1);
+        renderReceiptItemRows();
+        syncReceiptDerived();
+        renderReceipt();
+      });
+    }
     els.reciboForm.addEventListener("submit", (e) => e.preventDefault());
     $("#reciboClientSelect").addEventListener("change", (e) => {
       if (e.target.value) useReceiptClient(e.target.value);
@@ -8230,7 +8897,7 @@
     $("#reciboPreviewDownloadBtn").addEventListener("click", downloadReciboPdf);
     $("#reciboSave").addEventListener("click", async () => {
       const teamCtx = teamEditing && teamEditing.kind === "recibos" ? { ...teamEditing } : null;
-      const snapshot = { ...receipt };
+      const snapshot = { ...receipt, items: (receipt.items || []).map((item) => ({ ...item })) };
       const saved = await saveRecibo();
       if (!saved) return;
       if (teamCtx) {
@@ -8651,11 +9318,43 @@
         requestDeleteClient(delClient.dataset.delClient);
         return;
       }
-      const use = e.target.closest("[data-use-client]");
-      if (use) {
+      const openClient = e.target.closest("[data-open-client]");
+      if (openClient) {
         e.preventDefault();
         closeHomeDialog();
-        openDocChoice(use.dataset.useClient);
+        openClientBank(openClient.dataset.openClient);
+        return;
+      }
+      const bankLaudo = e.target.closest("[data-bank-laudo]");
+      if (bankLaudo) {
+        e.preventDefault();
+        const id = bankLaudo.dataset.bankLaudo;
+        closeClientBank();
+        openLaudo(id);
+        return;
+      }
+      const bankRecibo = e.target.closest("[data-bank-recibo]");
+      if (bankRecibo) {
+        e.preventDefault();
+        const id = bankRecibo.dataset.bankRecibo;
+        closeClientBank();
+        openRecibo(id);
+        return;
+      }
+      const bankOrcamento = e.target.closest("[data-bank-orcamento]");
+      if (bankOrcamento) {
+        e.preventDefault();
+        const id = bankOrcamento.dataset.bankOrcamento;
+        closeClientBank();
+        openOrcamento(id);
+        return;
+      }
+      const bankFinance = e.target.closest("[data-bank-finance]");
+      if (bankFinance) {
+        e.preventDefault();
+        const id = bankFinance.dataset.bankFinance;
+        closeClientBank();
+        openFinanceDialog({ id });
         return;
       }
       const goto = e.target.closest("[data-goto-step]");
@@ -9224,6 +9923,7 @@
     if (!receipt.date) receipt.date = item.date || todayISO();
     if (!receipt.payerName) receipt.payerName = item.payerName || "";
     if (!String(receipt.amount || "").trim() && item.amount) receipt.amount = formatBRL(item.amount) || "";
+    ensureReceiptItems(receipt);
     receipt.payerAddress = normalizeCityText(receipt.payerAddress);
     receipt.city = normalizeCityText(receipt.city);
     currentReciboId = item.id;
@@ -9338,6 +10038,7 @@
         if (!receipt.date) receipt.date = item.date || todayISO();
         if (!receipt.payerName) receipt.payerName = item.payerName || "";
         if (!String(receipt.amount || "").trim() && item.amount) receipt.amount = formatBRL(item.amount) || "";
+        ensureReceiptItems(receipt);
         receipt.payerAddress = normalizeCityText(receipt.payerAddress);
         receipt.city = normalizeCityText(receipt.city);
         renderReceipt();

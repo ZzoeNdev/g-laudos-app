@@ -6856,6 +6856,8 @@ html[data-theme] .fin-new-btn { width: 100%; margin-top: 12px; min-height: 46px;
 
 html[data-theme] .finance-kpi-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
 html[data-theme] .finance-kpi {
+  --tint: var(--accent);
+  --tint-soft: var(--accent-soft);
   position: relative;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
   min-width: 0;
@@ -6868,6 +6870,8 @@ html[data-theme] .finance-kpi {
   overflow: hidden;
   transition: transform .2s cubic-bezier(.2, .9, .3, 1.35), border-color .16s ease, box-shadow .18s ease;
 }
+html[data-theme] .finance-kpi.income { --tint: var(--ok); --tint-soft: var(--ok-soft); }
+html[data-theme] .finance-kpi.expense { --tint: var(--danger); --tint-soft: var(--danger-soft); }
 html[data-theme] .finance-kpi-btn { cursor: default; -webkit-tap-highlight-color: transparent; padding: 0; display: flex; flex-direction: column; align-items: stretch; gap: 0; }
 html[data-theme] .finance-kpi-btn::after { content: none; }
 html[data-theme] .finance-kpi-main {
@@ -6880,7 +6884,7 @@ html[data-theme] .finance-kpi-main {
   font: inherit; text-align: left;
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
-html[data-theme] .finance-kpi-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 20px; }
+html[data-theme] .finance-kpi-main:focus-visible { outline: 2px solid var(--tint); outline-offset: -2px; border-radius: 20px; }
 html[data-theme] .finance-kpi-add {
   position: absolute; top: 10px; right: 11px; z-index: 2;
   width: 26px; height: 26px; padding: 0;
@@ -6892,16 +6896,17 @@ html[data-theme] .finance-kpi-add {
   transition: transform .2s cubic-bezier(.2, .9, .3, 1.5), background .18s ease, color .18s ease, border-color .18s ease;
 }
 html[data-theme] .finance-kpi-add .icon { width: 14px; height: 14px; }
-html[data-theme] .finance-kpi-add:hover { color: var(--accent); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+html[data-theme] .finance-kpi-add:hover { color: var(--tint); background: var(--tint-soft); border-color: color-mix(in srgb, var(--tint) 40%, var(--line)); }
 html[data-theme] .finance-kpi-add:active { transform: scale(.9); }
-html[data-theme] .finance-kpi-add:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-html[data-theme] .finance-kpi-btn:hover { transform: translateY(-2px); border-color: var(--line-strong); box-shadow: 0 16px 30px -24px rgba(0, 0, 0, .7); }
+html[data-theme] .finance-kpi-add:focus-visible { outline: 2px solid var(--tint); outline-offset: 2px; }
+html[data-theme] .finance-kpi-btn:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--tint) 40%, var(--line)); box-shadow: 0 16px 30px -24px color-mix(in srgb, var(--tint) 55%, transparent); }
+html[data-theme] .finance-kpi-btn:hover .finance-kpi-label { color: var(--tint); }
 html[data-theme] .finance-kpi-btn:active { transform: scale(.98); }
 html[data-theme] .finance-kpi-btn.is-active {
-  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: color-mix(in srgb, var(--tint) 55%, transparent);
+  box-shadow: 0 0 0 3px var(--tint-soft);
 }
-html[data-theme] .finance-kpi-btn.is-active .finance-kpi-label { color: var(--accent); }
+html[data-theme] .finance-kpi-btn.is-active .finance-kpi-label { color: var(--tint); }
 html[data-theme] .finance-kpi-icon {
   width: 36px; height: 36px; flex: none;
   display: grid; place-items: center;
@@ -7946,3 +7951,597 @@ html[data-theme] .page-glow { pointer-events: none; }
   html[data-theme] .step { min-width: 40px; }
 }
 
+
+/* ============================================================
+   v49: recibo (normas dos campos) + IA na conta de água
+   ============================================================ */
+
+/* ---------- Leitura por IA (diálogo da conta) ---------- */
+html[data-theme] .bill-ai-box {
+  width: 100%;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+html[data-theme] .bill-ai-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+html[data-theme] .bill-ai-badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  font-size: 9.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+}
+html[data-theme] .bill-ai-status { flex: 1; min-width: 120px; font-size: 11px; font-weight: 650; color: var(--ink-2); }
+html[data-theme] .bill-ai-head .link-btn { font-size: 11px; padding: 2px 4px; }
+html[data-theme] .bill-ai-config {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--line-strong);
+}
+html[data-theme] .bill-ai-config[hidden] { display: none !important; }
+html[data-theme] .bill-ai-config label { font-size: 11px; font-weight: 700; color: var(--ink-2); }
+html[data-theme] .bill-ai-config input {
+  width: 100%; min-height: 40px; padding: 9px 11px;
+  border-radius: 11px; border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font: inherit; font-size: 12px;
+}
+html[data-theme] .bill-ai-config input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+html[data-theme] .bill-ai-config .field-hint { margin: 0; font-size: 10.5px; line-height: 1.45; color: var(--muted); }
+html[data-theme] .bill-ai-config .field-hint a { color: var(--accent); font-weight: 650; text-decoration: none; }
+html[data-theme] .bill-ai-config .btn { align-self: flex-start; }
+
+/* ---------- Formulário: serviços do recibo ---------- */
+html[data-theme] .receipt-items-labels,
+html[data-theme] .receipt-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 74px 84px 76px 30px;
+  gap: 6px;
+  align-items: center;
+}
+html[data-theme] .receipt-items-labels {
+  padding: 0 2px;
+  font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
+}
+html[data-theme] .receipt-items-labels span:nth-child(5) { text-align: right; }
+html[data-theme] .receipt-items { display: flex; flex-direction: column; gap: 6px; }
+html[data-theme] .receipt-item { animation: d2Reveal .26s cubic-bezier(.2, .85, .25, 1) both; }
+html[data-theme] .receipt-item input { padding: 8px 9px; border-radius: 11px; font-size: 12px; min-height: 0; }
+html[data-theme] .receipt-item .receipt-item-qty { text-align: center; padding: 8px 3px; }
+html[data-theme] .receipt-item .receipt-item-warranty { text-align: center; padding: 8px 4px; font-size: 10.5px; font-weight: 700; text-transform: uppercase; }
+html[data-theme] .receipt-item .receipt-item-unit { text-align: right; font-variant-numeric: tabular-nums; padding: 8px 7px; }
+html[data-theme] .receipt-item-total {
+  padding-right: 2px; text-align: right;
+  font-size: 11.5px; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .receipt-item-remove {
+  width: 30px; height: 30px; padding: 0;
+  display: grid; place-items: center;
+  border: 0; border-radius: 10px;
+  background: transparent; color: var(--muted);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background .16s ease, color .16s ease, transform .16s cubic-bezier(.2, .9, .3, 1.4);
+}
+html[data-theme] .receipt-item-remove:hover:not(:disabled) { background: var(--danger-soft); color: var(--danger); }
+html[data-theme] .receipt-item-remove:active:not(:disabled) { transform: scale(.9); }
+html[data-theme] .receipt-item-remove:disabled { opacity: .32; cursor: not-allowed; }
+html[data-theme] .receipt-item-remove .icon { width: 14px; height: 14px; }
+html[data-theme] .receipt-total-live-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 2px; padding-top: 11px;
+  border-top: 1px dashed var(--line-strong);
+}
+html[data-theme] .receipt-total-live-row span {
+  font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+html[data-theme] .receipt-total-live-row strong {
+  font-size: 21px; font-weight: 760; letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--accent);
+}
+
+/* ---------- Papel do recibo (Design 02 / Aurora) ---------- */
+.receipt-paper { color: #0B1219; }
+.receipt-paper .doc-company-name { color: #0B5FAE; }
+.receipt-paper .doc-icon { stroke: #1E7FE0; }
+.receipt-paper .doc-tagline { color: #0B5FAE; }
+.receipt-paper .doc-date-badge { background: #EAF3FD; color: #0B5FAE; }
+.receipt-paper .doc-date-badge .doc-icon { stroke: #1E7FE0; }
+
+.receipt-paper .receipt-band {
+  margin-top: 4pt;
+  padding: 8pt 11pt;
+  border-radius: 8pt;
+  background: linear-gradient(118deg, #0B5FAE 0%, #1E7FE0 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: 12pt;
+}
+.receipt-paper .receipt-band-left { display: flex; flex-direction: column; gap: 1pt; }
+.receipt-paper .receipt-band-title { font-size: 15pt; font-weight: 800; line-height: 16pt; letter-spacing: .08em; }
+.receipt-paper .receipt-band-number { font-size: 8.8pt; font-weight: 600; line-height: 11pt; opacity: .94; }
+.receipt-paper .receipt-band-number span { font-weight: 750; }
+.receipt-paper .receipt-band-date {
+  padding: 4pt 9pt; border-radius: 999pt;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .3);
+  font-size: 9pt; font-weight: 700; line-height: 11pt; white-space: nowrap;
+}
+
+.receipt-paper .receipt-parties {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 8pt; margin-top: 9pt;
+}
+.receipt-paper .receipt-party {
+  min-width: 0;
+  padding: 7.5pt 9.5pt;
+  border-radius: 7pt;
+  background: #F2F6FC;
+  border: 1px solid #D8E6F8;
+}
+.receipt-paper .receipt-party-label {
+  display: block;
+  font-size: 7.3pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: #0B5FAE; line-height: 9pt;
+}
+.receipt-paper .receipt-party-name {
+  display: block; margin-top: 2.6pt;
+  font-size: 9.4pt; font-weight: 700; line-height: 12pt; color: #0B1219;
+  overflow-wrap: anywhere;
+}
+.receipt-paper .receipt-party-address { font-weight: 650; }
+.receipt-paper .receipt-party-line {
+  display: block; margin-top: 1.4pt;
+  font-size: 8.4pt; line-height: 11pt; color: #41505E;
+  overflow-wrap: anywhere;
+}
+.receipt-paper .receipt-party-line[hidden] { display: none !important; }
+
+.receipt-paper .receipt-intro {
+  margin: 10pt 0 0;
+  font-size: 9.5pt; line-height: 14pt; color: #1B252E;
+}
+.receipt-paper .receipt-intro strong { font-weight: 750; color: #0B1219; }
+.receipt-paper #receiptAmountWords { font-weight: 650; color: #0B5FAE; }
+
+.receipt-paper .receipt-table {
+  margin-top: 9pt;
+  border-radius: 7pt;
+  border: 1px solid #D8E6F8;
+  overflow: hidden;
+}
+.receipt-paper .receipt-table-head,
+.receipt-paper .receipt-item-row {
+  display: grid;
+  grid-template-columns: 26pt minmax(0, 1fr) 56pt 58pt 62pt;
+  gap: 6pt;
+  align-items: center;
+}
+.receipt-paper .receipt-table-head {
+  padding: 6pt 8pt;
+  background: linear-gradient(118deg, #0B5FAE 0%, #1E7FE0 100%);
+  color: #fff;
+  font-size: 7.6pt; font-weight: 800; letter-spacing: .035em; line-height: 9pt;
+  text-transform: uppercase;
+}
+.receipt-paper .col-qty, .receipt-paper .r-qty { text-align: center; }
+.receipt-paper .col-warranty, .receipt-paper .r-warranty { text-align: center; }
+.receipt-paper .col-unit, .receipt-paper .r-unit,
+.receipt-paper .col-subtotal, .receipt-paper .r-subtotal { text-align: right; white-space: nowrap; }
+.receipt-paper .receipt-table-body { background: #fff; }
+.receipt-paper .receipt-item-row {
+  padding: 6.5pt 8pt;
+  font-size: 9pt; line-height: 11.5pt; color: #1B252E;
+  border-top: 1px solid #E3ECF8;
+}
+.receipt-paper .receipt-item-row:nth-child(even) { background: #F7FAFE; }
+.receipt-paper .receipt-item-row:first-child { border-top: 0; }
+.receipt-paper .r-title { font-weight: 600; overflow-wrap: anywhere; }
+.receipt-paper .r-qty, .receipt-paper .r-unit, .receipt-paper .r-subtotal { font-variant-numeric: tabular-nums; }
+.receipt-paper .r-subtotal { font-weight: 750; }
+.receipt-paper .warranty-badge {
+  display: inline-block;
+  padding: 1.8pt 5pt;
+  border-radius: 4pt;
+  background: #FFF1CC; color: #7A5200;
+  font-size: 7pt; font-weight: 800; letter-spacing: .02em; line-height: 9.5pt;
+  white-space: nowrap;
+}
+.receipt-paper .warranty-badge.is-long { background: #DDF4E6; color: #0A6B42; }
+
+.receipt-paper .receipt-total-band {
+  margin-top: 8.5pt;
+  padding: 8pt 11pt;
+  border-radius: 7pt;
+  background: linear-gradient(118deg, #0B5FAE 0%, #1E7FE0 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: 10pt;
+}
+.receipt-paper .receipt-payment-line { font-size: 9pt; line-height: 11.5pt; }
+.receipt-paper .receipt-payment-line strong { font-weight: 700; }
+.receipt-paper .receipt-total-line { font-size: 11.5pt; font-weight: 800; line-height: 13pt; white-space: nowrap; letter-spacing: .01em; }
+
+.receipt-paper .receipt-warranty {
+  margin-top: 8.5pt;
+  padding: 7.5pt 9.5pt;
+  border-radius: 7pt;
+  background: #EEF5FE;
+  border: 1px solid #C9DDF8;
+  color: #22303C;
+}
+.receipt-paper .receipt-warranty-title {
+  margin-bottom: 2pt;
+  font-size: 7.8pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: #0B5FAE; line-height: 9.5pt;
+}
+.receipt-paper .receipt-warranty p { margin: 0; font-size: 7.75pt; line-height: 10.3pt; }
+.receipt-paper .receipt-warranty strong { font-weight: 700; color: #0B3F78; }
+
+.receipt-paper .receipt-signature {
+  margin-top: 17pt;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16pt;
+  text-align: left;
+}
+.receipt-paper .receipt-sign-date {
+  flex: 1; min-width: 0;
+  font-size: 9pt; font-weight: 600; line-height: 12pt; color: #22303C;
+  padding-bottom: 2pt;
+}
+.receipt-paper .receipt-sign-block { flex: 0 0 220pt; text-align: center; }
+.receipt-paper .receipt-signature .sign-image-wrap { height: 27pt; margin: 0 0 1pt; justify-content: center; }
+.receipt-paper .receipt-signature .sign-image-wrap img { max-width: 195pt; max-height: 25pt; }
+.receipt-paper .receipt-signature .sign-line { width: 100%; margin: 23pt 0 0; border-top: 1pt solid #22303C; }
+.receipt-paper .receipt-signature.has-signature .sign-line { margin-top: 1pt; }
+.receipt-paper .receipt-signature .sign-company { margin-top: 2.2pt; font-size: 8.7pt; font-weight: 750; letter-spacing: .02em; color: #0B5FAE; }
+.receipt-paper .receipt-signature .sign-name { font-size: 8.7pt; color: #1B252E; line-height: 10pt; }
+.receipt-paper .receipt-signature .sign-role { font-size: 8.3pt; color: #4D5B68; line-height: 10pt; }
+.receipt-paper .receipt-signature .sign-cnpj { margin-top: .5pt; font-size: 7.7pt; color: #556575; line-height: 9.5pt; }
+.receipt-paper .receipt-signature .sign-cnpj[hidden] { display: none !important; }
+
+.receipt-paper.tight .receipt-parties { margin-top: 7pt; }
+.receipt-paper.tight .receipt-intro { margin-top: 8pt; font-size: 9pt; line-height: 12.5pt; }
+.receipt-paper.tight .receipt-table { margin-top: 7pt; }
+.receipt-paper.tight .receipt-item-row { padding: 5pt 8pt; }
+.receipt-paper.tight .receipt-warranty { margin-top: 6.5pt; padding: 6.5pt 9pt; }
+.receipt-paper.tight .receipt-warranty p { font-size: 7.4pt; line-height: 9.7pt; }
+.receipt-paper.tight .receipt-signature { margin-top: 11pt; }
+.receipt-paper.tight .receipt-signature .sign-line { margin-top: 17pt; }
+.receipt-paper.tight .receipt-signature.has-signature .sign-line { margin-top: 1pt; }
+
+.receipt-paper.tighter .receipt-band { padding: 6pt 10pt; }
+.receipt-paper.tighter .receipt-band-title { font-size: 13pt; line-height: 14pt; }
+.receipt-paper.tighter .receipt-parties { margin-top: 6pt; gap: 6pt; }
+.receipt-paper.tighter .receipt-party { padding: 6pt 8pt; }
+.receipt-paper.tighter .receipt-intro { margin-top: 6.5pt; font-size: 8.6pt; line-height: 11.8pt; }
+.receipt-paper.tighter .receipt-table { margin-top: 5.5pt; }
+.receipt-paper.tighter .receipt-item-row { padding: 4pt 8pt; font-size: 8.6pt; line-height: 10.6pt; }
+.receipt-paper.tighter .receipt-total-band { margin-top: 6.5pt; padding: 6pt 10pt; }
+.receipt-paper.tighter .receipt-warranty { margin-top: 5pt; padding: 5.5pt 8pt; }
+.receipt-paper.tighter .receipt-warranty p { font-size: 7.1pt; line-height: 9.3pt; }
+.receipt-paper.tighter .receipt-signature { margin-top: 8pt; }
+.receipt-paper.tighter .receipt-signature .sign-line { margin-top: 13pt; }
+.receipt-paper.tighter .receipt-signature.has-signature .sign-line { margin-top: 1pt; }
+
+@media (max-width: 620px) {
+  html[data-theme] .receipt-items-labels { display: none; }
+  html[data-theme] .receipt-item {
+    grid-template-columns: 42px 70px minmax(0, 1fr) 68px 28px;
+    grid-template-areas:
+      "title title title title remove"
+      "qty warranty unit total remove";
+    row-gap: 6px;
+    padding: 8px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+  }
+  html[data-theme] .receipt-item-title { grid-area: title; }
+  html[data-theme] .receipt-item-qty { grid-area: qty; }
+  html[data-theme] .receipt-item-warranty { grid-area: warranty; }
+  html[data-theme] .receipt-item-unit { grid-area: unit; }
+  html[data-theme] .receipt-item-total { grid-area: total; }
+  html[data-theme] .receipt-item-remove { grid-area: remove; align-self: stretch; height: auto; }
+}
+
+/* ============================================================
+   v49: reembolso no financeiro + banco do cliente
+   ============================================================ */
+
+html[data-theme] .finance-fields .field[hidden],
+html[data-theme] #financeRefundClientWrap[hidden],
+html[data-theme] #financeRefundOtherWrap[hidden] { display: none !important; }
+html[data-theme] .finance-item-client {
+  font-size: 10px; font-weight: 600; line-height: 1.3;
+  color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .finance-item-body { gap: 1px; }
+
+html[data-theme] .client-bank-modal { width: min(760px, calc(100vw - 24px)); }
+html[data-theme] .bank-summary {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+  margin-bottom: 16px;
+}
+html[data-theme] .bank-stat {
+  min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
+  padding: 10px 11px;
+  border-radius: 15px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+html[data-theme] .bank-stat span {
+  font-size: 8.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted);
+}
+html[data-theme] .bank-stat strong {
+  font-size: 19px; font-weight: 760; letter-spacing: -.03em; line-height: 1.15;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .bank-stat small { font-size: 10px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-theme] .bank-stat.is-refund strong { color: var(--danger); }
+
+html[data-theme] .bank-section + .bank-section { margin-top: 16px; }
+html[data-theme] .bank-section-head h4 {
+  display: flex; align-items: center; gap: 7px;
+  margin: 0 0 8px;
+  font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+html[data-theme] .bank-section-head h4 > .icon { width: 15px; height: 15px; color: var(--accent); flex: none; }
+html[data-theme] .bank-count {
+  display: inline-grid; place-items: center;
+  min-width: 20px; height: 18px; padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .bank-list { display: flex; flex-direction: column; gap: 7px; }
+html[data-theme] .bank-item {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 9px 10px;
+  border-radius: 15px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink); font: inherit; text-align: left;
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color .16s ease, background .16s ease, transform .16s cubic-bezier(.2, .9, .3, 1.4);
+}
+html[data-theme] .bank-item:hover { border-color: var(--line-strong); background: var(--surface-2); transform: translateY(-1px); }
+html[data-theme] .bank-item:active { transform: scale(.99); }
+html[data-theme] .bank-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+html[data-theme] .bank-item-ico {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 11px;
+  background: var(--accent-soft); color: var(--accent);
+}
+html[data-theme] .bank-item-ico .icon { width: 16px; height: 16px; }
+html[data-theme] .bank-item-ico.is-recibo,
+html[data-theme] .bank-item-ico.is-income { background: var(--ok-soft); color: var(--ok); }
+html[data-theme] .bank-item-ico.is-orcamento { background: color-mix(in srgb, var(--amber) 16%, transparent); color: var(--amber); }
+html[data-theme] .bank-item-ico.is-expense { background: var(--danger-soft); color: var(--danger); }
+html[data-theme] .bank-item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+html[data-theme] .bank-item-body strong {
+  font-size: 12.5px; font-weight: 700; line-height: 1.3; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .bank-item-body small {
+  font-size: 10.5px; font-weight: 550; line-height: 1.35; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+html[data-theme] .bank-item-amount {
+  flex: none;
+  font-size: 12.5px; font-weight: 800; letter-spacing: -.01em;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: var(--ink-2);
+}
+html[data-theme] .bank-item-amount.is-income { color: var(--ok); }
+html[data-theme] .bank-item-amount.is-expense { color: var(--danger); }
+html[data-theme] .bank-item-side { flex: none; width: 18px; display: grid; place-items: center; color: var(--muted); }
+html[data-theme] .bank-item-side .icon { width: 14px; height: 14px; }
+html[data-theme] .bank-empty {
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11.5px; text-align: center;
+}
+
+@media (max-width: 620px) {
+  html[data-theme] .bank-summary { grid-template-columns: 1fr 1fr; }
+  html[data-theme] .client-bank-modal .modal-actions-split { flex-wrap: wrap; }
+  html[data-theme] .client-bank-modal .modal-actions-right { flex: 1 1 100%; justify-content: flex-end; }
+}
+
+/* ============================================================
+   v49: página de login (Aurora) + correções do gate
+   ============================================================ */
+
+html[data-theme] body.auth-locked { overflow: hidden; }
+html[data-theme] .auth-gate {
+  padding: 24px 18px calc(24px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(75% 55% at 85% -5%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%),
+    radial-gradient(65% 55% at 5% 15%, color-mix(in srgb, var(--accent-2) 15%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 58%, var(--bg) 100%);
+}
+html[data-theme] .auth-card {
+  position: relative;
+  width: min(408px, 100%);
+  padding: 26px 22px 20px;
+  border-radius: 30px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 34px 80px -30px rgba(15, 30, 48, .32), inset 0 1px 0 rgba(255, 255, 255, .6);
+  overflow: hidden;
+}
+html[data-theme="dark"] .auth-card {
+  box-shadow: 0 36px 90px -28px rgba(0, 0, 0, .75), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+html[data-theme] .auth-card::before {
+  content: "";
+  position: absolute;
+  top: -110px; right: -80px;
+  width: 230px; height: 230px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 68%);
+  pointer-events: none;
+}
+html[data-theme] .auth-card > * { position: relative; z-index: 1; }
+
+html[data-theme] .auth-brand {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  gap: 9px; margin-bottom: 18px;
+}
+html[data-theme] .auth-brand .brand-logo-wrap {
+  width: 64px; height: 64px; flex: none;
+  display: grid; place-items: center;
+  padding: 7px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 26px -16px var(--accent-glow);
+  overflow: hidden;
+}
+html[data-theme] .auth-brand .brand-logo-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+html[data-theme] .auth-brand > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+html[data-theme] .auth-brand .page-eyebrow {
+  margin: 0;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .16em;
+  color: var(--accent);
+}
+html[data-theme] .auth-brand h2 {
+  margin: 0;
+  font-size: 22px; font-weight: 800; letter-spacing: -.035em; line-height: 1.15;
+  color: var(--ink);
+}
+html[data-theme] .auth-sub {
+  margin: 0;
+  max-width: 280px;
+  font-size: 11.5px; line-height: 1.45; color: var(--muted);
+}
+
+html[data-theme] .auth-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  border-radius: 15px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+html[data-theme] .auth-tabs button {
+  height: 38px; padding: 0 6px;
+  border: 0; border-radius: 11px;
+  background: transparent; color: var(--ink-2);
+  font: inherit; font-size: 11px; font-weight: 700; letter-spacing: -.01em;
+  white-space: nowrap; cursor: pointer;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+html[data-theme] .auth-tabs button:hover { color: var(--ink); background: color-mix(in srgb, var(--surface) 65%, transparent); }
+html[data-theme] .auth-tabs button.is-active,
+html[data-theme] .auth-tabs button[aria-selected="true"],
+html[data-theme] .auth-tabs button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 4px 12px -6px rgba(15, 30, 48, .28), inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+html[data-theme] .auth-form { display: flex; flex-direction: column; gap: 11px; }
+html[data-theme] .auth-form[hidden] { display: none !important; }
+html[data-theme] .auth-card .field { gap: 6px; }
+html[data-theme] .auth-card .field[hidden] { display: none !important; }
+html[data-theme] .auth-card .field label {
+  font-size: 9.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--ink-2);
+}
+html[data-theme] .auth-card input {
+  width: 100%;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+html[data-theme] .auth-card input::placeholder { color: var(--muted); opacity: .85; }
+html[data-theme] .auth-card input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 3.5px var(--accent-soft);
+}
+html[data-theme] .auth-card input.invalid {
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  box-shadow: 0 0 0 3.5px var(--danger-soft);
+}
+html[data-theme] .auth-submit {
+  width: 100%; height: 48px; min-height: 48px;
+  justify-content: center; gap: 8px;
+  border-radius: 15px;
+  font-size: 13.5px; font-weight: 750;
+  margin-top: 2px;
+}
+html[data-theme] .auth-submit .spinner,
+html[data-theme] .auth-submit .auth-spinner {
+  display: none;
+  flex: none;
+  width: 16px; height: 16px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+  animation: d2Spin .7s linear infinite;
+}
+html[data-theme] .auth-submit.is-loading .auth-spinner { display: inline-block; }
+html[data-theme] .auth-submit.is-loading { opacity: .82; }
+html[data-theme] .auth-link {
+  align-self: center;
+  padding: 5px 6px;
+  border: 0; background: transparent;
+  color: var(--accent);
+  font: inherit; font-size: 11.5px; font-weight: 650;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  text-underline-offset: 3px;
+}
+
+html[data-theme] .auth-join {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+html[data-theme] .auth-join[hidden] { display: none !important; }
+html[data-theme] .auth-join-lead { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--ink-2); text-align: center; }
+html[data-theme] .auth-join-title {
+  margin: 4px 0 0;
+  font-size: 9.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--accent); text-align: center;
+}
+html[data-theme] .auth-join .auth-submit { margin-top: 0; }
+html[data-theme] .auth-join .auth-submit.btn-ghost { background: var(--surface); }
+html[data-theme] .auth-divider {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 9.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+html[data-theme] .auth-divider::before, html[data-theme] .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+html[data-theme] .auth-foot {
+  margin: 16px 0 0; padding-top: 12px;
+  border-top: 1px solid var(--line);
+  text-align: center; font-size: 10.5px; line-height: 1.5; color: var(--muted);
+}
+
+@media (max-width: 380px) {
+  html[data-theme] .auth-card { padding: 22px 16px 16px; border-radius: 24px; }
+  html[data-theme] .auth-tabs button { font-size: 10px; padding: 0 3px; }
+  html[data-theme] .auth-brand h2 { font-size: 20px; }
+}

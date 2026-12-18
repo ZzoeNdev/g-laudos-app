@@ -537,23 +537,23 @@
                   <svg class="icon"><use href="#i-camera"/></svg>
                   <span>Ler conta de água</span>
                 </button>
-                <span class="scan-bill-hint">Preenche pagador, CPF/CNPJ, endereço e telefone pela foto.</span>
+                <span class="scan-bill-hint">Preenche nome, endereço e matrícula pela foto.</span>
               </div>
 
               <div class="grid-2">
                 <div class="receipt-payer-fields span-2" id="receiptPayerFields">
                   <div class="grid-2">
                     <div class="field span-2">
-                      <label for="reciboPayerName">Quem pagou <span class="req">*</span></label>
-                      <input id="reciboPayerName" type="text" maxlength="80" placeholder="Ex.: Power tintas ltda" autocomplete="name" />
+                      <label for="reciboPayerName">Cliente / pagador <span class="req">*</span></label>
+                      <input id="reciboPayerName" type="text" maxlength="80" placeholder="Ex.: José Rocha de Aguiar" autocomplete="name" />
                     </div>
                     <div class="field span-2">
-                      <label for="reciboPayerDoc">CPF ou CNPJ do pagador</label>
+                      <label for="reciboPayerDoc">CPF ou CNPJ do cliente</label>
                       <input id="reciboPayerDoc" type="text" inputmode="numeric" maxlength="22" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
                       <div class="cnpj-status" id="reciboCnpjStatus" role="status" aria-live="polite"></div>
                     </div>
                     <div class="field">
-                      <label for="reciboPayerCep">CEP do pagador</label>
+                      <label for="reciboPayerCep">CEP do serviço</label>
                       <input id="reciboPayerCep" type="text" inputmode="numeric" maxlength="12" placeholder="00000-000" autocomplete="postal-code" />
                       <div class="cep-status" id="reciboCepStatus" role="status" aria-live="polite"></div>
                     </div>
@@ -562,7 +562,7 @@
                       <input id="reciboPayerPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
                     </div>
                     <div class="field span-2">
-                      <label for="reciboPayerAddress">Endereço do pagador</label>
+                      <label for="reciboPayerAddress">Endereço do serviço</label>
                       <input id="reciboPayerAddress" type="text" maxlength="150" placeholder="Rua, número, bairro, cidade e CEP" />
                     </div>
                   </div>
@@ -575,17 +575,32 @@
                   <label for="reciboDate">Data <span class="req">*</span></label>
                   <input id="reciboDate" type="date" />
                 </div>
-                <div class="field span-2">
-                  <label for="reciboAmount">Valor recebido <span class="req">*</span></label>
-                  <input id="reciboAmount" type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" data-money autocomplete="off" />
-                </div>
-                <div class="field span-2">
-                  <label for="reciboServiceTitle">Serviço <span class="req">*</span></label>
-                  <input id="reciboServiceTitle" type="text" maxlength="90" placeholder="Ex.: Caça vazamentos e serviço hidráulico" />
-                </div>
-                <div class="field span-2">
-                  <label for="reciboServiceDesc">Descrição do serviço</label>
-                  <textarea id="reciboServiceDesc" rows="3" maxlength="420" placeholder="Descreva o serviço executado..."></textarea>
+                <div class="receipt-items-field budget-items-field">
+                  <div class="budget-items-head">
+                    <div>
+                      <span class="budget-items-title">Serviços realizados</span>
+                      <span class="budget-items-hint">Serviço, quantidade, garantia e valor unitário</span>
+                    </div>
+                    <button type="button" class="btn btn-ghost btn-sm" id="reciboAddItem">
+                      <svg class="icon"><use href="#i-plus"/></svg>
+                      <span>Adicionar</span>
+                    </button>
+                  </div>
+                  <div class="receipt-items-labels" aria-hidden="true">
+                    <span>Serviço realizado</span><span>Qtd.</span><span>Garantia</span><span>Unit.</span><span>Subtotal</span><span></span>
+                  </div>
+                  <div id="reciboItems" class="receipt-items"></div>
+                  <datalist id="reciboWarrantyOptions">
+                    <option value="90 DIAS"></option>
+                    <option value="1 ANO"></option>
+                    <option value="6 MESES"></option>
+                    <option value="3 MESES"></option>
+                    <option value="SEM GARANTIA"></option>
+                  </datalist>
+                  <div class="receipt-total-live-row">
+                    <span>Total do recibo</span>
+                    <strong id="reciboTotalLive">R$ 0,00</strong>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="reciboPayment">Forma de pagamento</label>
@@ -668,48 +683,64 @@
                 </header>
 
                 <div class="receipt-band">
-                  <div class="receipt-band-title">Recibo</div>
-                  <div class="receipt-band-number" id="receiptNumberPaper">—</div>
+                  <div class="receipt-band-left">
+                    <div class="receipt-band-title">Recibo</div>
+                    <div class="receipt-band-number">Nº <span id="receiptNumberPaper">—</span></div>
+                  </div>
+                  <div class="receipt-band-date" id="receiptBandDate">—</div>
+                </div>
+
+                <div class="receipt-parties">
+                  <div class="receipt-party">
+                    <span class="receipt-party-label">Cliente</span>
+                    <strong class="receipt-party-name" id="receiptPayerName">—</strong>
+                    <span class="receipt-party-line" id="receiptPayerDocLine"></span>
+                  </div>
+                  <div class="receipt-party">
+                    <span class="receipt-party-label">Endereço do serviço</span>
+                    <strong class="receipt-party-name receipt-party-address" id="receiptServiceAddress">—</strong>
+                    <span class="receipt-party-line" id="receiptServiceAddressMeta"></span>
+                  </div>
                 </div>
 
                 <p class="receipt-intro">
-                  Declaro que recebi de <strong id="receiptPayerName">—</strong>, inscrito no
-                  <span id="receiptDocType">CPF/CNPJ</span> sob o n. <span id="receiptPayerDoc">—</span>, com endereço em
-                  <span id="receiptPayerAddress">—</span>, o valor de <strong id="receiptAmount">R$ 0,00</strong> em
-                  <strong id="receiptDateInline">—</strong>, referente aos seguintes serviços:
+                  Recebi a importância de <strong id="receiptAmount">R$ 0,00</strong>
+                  (<span id="receiptAmountWords">zero reais</span>), referente aos serviços:
                 </p>
 
-                <section class="doc-section services receipt-services">
-                  <div class="section-head">Serviços</div>
-                  <div class="section-body">
-                    <div class="service-title" id="receiptServiceTitle">—</div>
+                <section class="receipt-table" aria-label="Serviços realizados">
+                  <div class="receipt-table-head">
+                    <span class="col-qty">Qtd.</span>
+                    <span class="col-title">Serviço realizado</span>
+                    <span class="col-warranty">Garantia</span>
+                    <span class="col-unit">Unitário</span>
+                    <span class="col-subtotal">Subtotal</span>
                   </div>
+                  <div class="receipt-table-body" id="receiptItemsPaper"></div>
                 </section>
 
-                <section class="doc-section report receipt-report" id="receiptReportSection">
-                  <div class="section-head">Relatório</div>
-                  <div class="section-body">
-                    <div class="service-desc" id="receiptServiceDesc"></div>
-                  </div>
-                </section>
+                <div class="receipt-total-band">
+                  <span class="receipt-payment-line">Forma de pagamento: <strong id="receiptPayment">—</strong></span>
+                  <strong class="receipt-total-line">TOTAL <span id="receiptTotal">R$ 0,00</span></strong>
+                </div>
 
-                <section class="doc-section payment receipt-payment">
-                  <div class="section-head">Forma de pagamento</div>
-                  <div class="section-body">
-                    <div class="label-mini">Meios de pagamento</div>
-                    <div class="payment-value" id="receiptPayment">—</div>
-                  </div>
+                <section class="receipt-warranty">
+                  <div class="receipt-warranty-title">Garantia</div>
+                  <p>Garantia somente para os serviços hidráulicos executados, conforme o prazo da tabela, e para as <strong>peças fornecidas pela nossa empresa</strong>, sem custo em caso de defeito dentro do prazo. Se for somente o serviço, sem a peça, a garantia é somente do serviço. <strong>*Caça vazamento:</strong> garantia somente em caso de erro na localização do ponto indicado; <strong>não cobre novo vazamento, outro ponto ou problema surgido depois</strong>, nem mau uso ou alteração por terceiros.</p>
                 </section>
 
                 <div class="doc-signature receipt-signature">
-                  <div class="sign-date" id="receiptSignDate"></div>
-                  <div class="sign-image-wrap" id="receiptSignImageWrap" hidden>
-                    <img id="receiptSignature" alt="Assinatura do responsável" />
+                  <div class="receipt-sign-date sign-date" id="receiptSignDate"></div>
+                  <div class="receipt-sign-block">
+                    <div class="sign-image-wrap" id="receiptSignImageWrap" hidden>
+                      <img id="receiptSignature" alt="Assinatura do responsável" />
+                    </div>
+                    <div class="sign-line"></div>
+                    <div class="sign-company">GOTA CAÇA VAZAMENTOS</div>
+                    <div class="sign-name">José Rocha</div>
+                    <div class="sign-role">Encanador técnico</div>
+                    <div class="sign-cnpj company-cnpj">CNPJ: 29.911.934/0001-67</div>
                   </div>
-                  <div class="sign-line"></div>
-                  <div class="sign-company">GOTA CAÇA VAZAMENTOS</div>
-                  <div class="sign-name">José Rocha</div>
-                  <div class="sign-role">Encanador técnico</div>
                 </div>
 
                 <div class="doc-footer">Página 1/1</div>
@@ -1045,7 +1076,7 @@
                     <svg class="icon"><use href="#i-camera"/></svg>
                     <span>Ler conta de água</span>
                   </button>
-                  <span class="scan-bill-hint">Preenche consumidor, endereço, telefone e identificação do imóvel pela foto.</span>
+                  <span class="scan-bill-hint">Preenche consumidor, endereço e identificação do imóvel pela foto.</span>
                 </div>
                 <div class="grid-2" id="laudoClientFields">
                   <div class="field span-2">
@@ -1717,6 +1748,27 @@
     </div>
   </dialog>
 
+  <dialog class="modal" id="clientBankDialog">
+    <div class="modal-card client-bank-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-users"/></svg></div>
+        <div>
+          <h3 id="clientBankName">Cliente</h3>
+          <p id="clientBankMeta">Histórico do cliente</p>
+        </div>
+        <button type="button" class="btn-icon" id="clientBankClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body" id="clientBankBody"></div>
+      <div class="modal-actions modal-actions-split">
+        <button type="button" class="btn btn-ghost" id="clientBankEdit"><svg class="icon"><use href="#i-pen"/></svg><span>Editar cliente</span></button>
+        <div class="modal-actions-right">
+          <button type="button" class="btn btn-ghost" id="clientBankDone">Fechar</button>
+          <button type="button" class="btn btn-primary" id="clientBankNew"><svg class="icon"><use href="#i-plus"/></svg><span>Novo documento</span></button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="modal" id="companyDialog">
     <div class="modal-card company-modal">
       <div class="modal-head">
@@ -1876,6 +1928,19 @@
               </button>
             </div>
             <p class="field-hint">A leitura automática precisa de internet na primeira vez. Confira e corrija os campos antes de usar.</p>
+            <div class="bill-ai-box" id="billAiBox">
+              <div class="bill-ai-head">
+                <span class="bill-ai-badge"><svg class="ic ic-xs"><use href="#i-spark"/></svg> IA</span>
+                <span class="bill-ai-status" id="billAiStatus">Leitura local (sem IA)</span>
+                <button type="button" class="link-btn" id="billAiConfigBtn">Configurar</button>
+              </div>
+              <div class="bill-ai-config" id="billAiConfig" hidden>
+                <label for="billAiKey">Chave gratuita do Google Gemini</label>
+                <input id="billAiKey" type="password" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Cole aqui sua chave do Google AI Studio" />
+                <p class="field-hint">Crie grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave fica salva só neste aparelho; com ela, a foto é enviada ao Google para leitura.</p>
+                <button type="button" class="btn btn-primary btn-sm" id="billAiSave">Salvar chave</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1884,20 +1949,8 @@
             <label for="billName">Nome do cliente</label>
             <input id="billName" type="text" maxlength="80" placeholder="Nome que aparece na conta" />
           </div>
-          <div class="field">
-            <label for="billDoc">CPF ou CNPJ</label>
-            <input id="billDoc" type="text" inputmode="numeric" maxlength="22" placeholder="000.000.000-00" />
-          </div>
-          <div class="field">
-            <label for="billPhone">Telefone / WhatsApp</label>
-            <input id="billPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" />
-          </div>
-          <div class="field">
-            <label for="billCep">CEP</label>
-            <input id="billCep" type="text" inputmode="numeric" maxlength="12" placeholder="00000-000" />
-          </div>
-          <div class="field">
-            <label for="billProperty">Identificação do imóvel</label>
+          <div class="field span-2">
+            <label for="billProperty">Matrícula / identificação do imóvel</label>
             <input id="billProperty" type="text" maxlength="60" placeholder="Ex.: 160172 / conta de água" />
           </div>
           <div class="field span-2">
@@ -1916,7 +1969,7 @@
             <label for="billNeighborhood">Bairro</label>
             <input id="billNeighborhood" type="text" maxlength="60" placeholder="Centro" />
           </div>
-          <div class="field span-2">
+          <div class="field">
             <label for="billCity">Cidade / UF</label>
             <input id="billCity" type="text" maxlength="60" placeholder="Araraquara-SP" />
           </div>
@@ -1979,6 +2032,14 @@
           <div class="field span-2">
             <label for="financeDesc">Descrição</label>
             <input id="financeDesc" type="text" maxlength="120" placeholder="Ex.: gasolina do carro" />
+          </div>
+          <div class="field span-2" id="financeRefundClientWrap" hidden>
+            <label for="financeClient">Reembolso para qual cliente?</label>
+            <select id="financeClient"></select>
+          </div>
+          <div class="field span-2" id="financeRefundOtherWrap" hidden>
+            <label for="financeClientOther">Nome de quem recebeu o reembolso</label>
+            <input id="financeClientOther" type="text" maxlength="80" placeholder="Ex.: Maria Oliveira" autocomplete="off" />
           </div>
         </div>
       </div>
@@ -2178,6 +2239,7 @@
         <div>
           <span class="page-eyebrow">G Laudos</span>
           <h2 id="authTitle">Entre na sua conta</h2>
+          <p class="auth-sub">Sincronize seus laudos, recibos e clientes entre os aparelhos.</p>
         </div>
       </div>
 
