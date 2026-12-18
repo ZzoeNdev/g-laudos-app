@@ -4698,11 +4698,32 @@
       renderTeamEditBars();
     }
     editingClientId = id;
+    const title = $("#clientDialogTitle");
+    if (title) title.textContent = "Editar cliente";
     const deleteBtn = $("#clientDeleteBtn");
     if (deleteBtn) deleteBtn.hidden = false;
     fillClientDialogFields(client);
     body.classList.add("modal-open");
     openDialog(els.clientDialog);
+  }
+
+  function openNewClientDialog() {
+    if (teamEditing && teamEditing.kind === "clientes") {
+      teamEditing = null;
+      renderTeamEditBars();
+    }
+    editingClientId = null;
+    const title = $("#clientDialogTitle");
+    if (title) title.textContent = "Novo cliente";
+    const deleteBtn = $("#clientDeleteBtn");
+    if (deleteBtn) deleteBtn.hidden = true;
+    fillClientDialogFields({});
+    body.classList.add("modal-open");
+    openDialog(els.clientDialog);
+    requestAnimationFrame(() => {
+      const input = $("#clientEditName");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 80);
+    });
   }
 
   function clientHasName(client, value) {
@@ -4835,6 +4856,8 @@
     teamEditing = { ...ctx, kind: "clientes", authorId: ctx.authorId, id: item.id };
     renderTeamEditBars();
     editingClientId = item.id;
+    const title = $("#clientDialogTitle");
+    if (title) title.textContent = "Editar cliente";
     const deleteBtn = $("#clientDeleteBtn");
     if (deleteBtn) deleteBtn.hidden = true;
     fillClientDialogFields(item);
@@ -4928,7 +4951,8 @@
     const client = isTeam
       ? teamData.clientes.find((c) => c.id === editingClientId && c.__authorId === teamCtx.authorId)
       : clientes.find((c) => c.id === editingClientId);
-    if (!client) {
+    const creating = !isTeam && !editingClientId;
+    if (!client && !creating) {
       closeClientDialog();
       return;
     }
@@ -4948,6 +4972,24 @@
     }
     values.cnpj = formatCpfCnpj(values.cnpj);
     values.cep = formatCep(values.cep);
+    if (creating) {
+      const rec = {
+        id: `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+        ...values,
+        updatedAt: new Date().toISOString()
+      };
+      clientes.unshift(rec);
+      clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+      persistClientes();
+      renderHome();
+      renderClientes();
+      fillSavedClientSelect();
+      fillReceiptClientSelect();
+      fillBudgetClientSelect();
+      closeClientDialog();
+      showToast("Cliente salvo.");
+      return;
+    }
     const rec = { ...client, ...values, updatedAt: new Date().toISOString() };
     if (isTeam) {
       const saved = await saveTeamEditedItem("clientes", rec, { authorId: teamCtx.authorId });
@@ -6788,7 +6830,7 @@
 
   function startFinanceVoice() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    const buttons = [$("#financeMic"), $("#homeFinanceMic")].filter(Boolean);
+    const buttons = [$("#financeMic")].filter(Boolean);
     const setListening = (on) => buttons.forEach((btn) => btn.classList.toggle("is-listening", on));
     if (!SR) {
       showToast("Este navegador não tem ditado por voz. Escreva o lançamento.", "error");
@@ -8743,8 +8785,6 @@
     }
     const financeMic = $("#financeMic");
     if (financeMic) financeMic.addEventListener("click", startFinanceVoice);
-    const homeFinanceMic = $("#homeFinanceMic");
-    if (homeFinanceMic) homeFinanceMic.addEventListener("click", startHomeFinanceVoice);
     if (els.financeDialog) {
       els.financeDialog.addEventListener("click", (e) => {
         if (e.target === els.financeDialog) closeFinanceDialog();
@@ -9407,6 +9447,16 @@
       if (nav) {
         e.preventDefault();
         navigate(nav.dataset.nav);
+        return;
+      }
+      const quickCreate = e.target.closest("[data-quick-create]");
+      if (quickCreate) {
+        e.preventDefault();
+        const kind = quickCreate.dataset.quickCreate;
+        if (kind === "laudo") newLaudo();
+        else if (kind === "recibo") startNewRecibo();
+        else if (kind === "orcamento") startNewOrcamento();
+        else if (kind === "cliente") openNewClientDialog();
         return;
       }
       const homeCollection = e.target.closest("[data-home-collection]");

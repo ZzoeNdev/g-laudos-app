@@ -158,34 +158,28 @@
         <section class="d2-quick-card" aria-label="Visão geral e acesso rápido">
           <div class="d2-quick-head"><span>Visão geral</span><span>Acesso rápido</span></div>
           <div class="d2-quick-grid">
-            <button type="button" class="d2-quick t-laudos" data-home-collection="laudos" aria-label="Abrir todos os laudos">
+            <button type="button" class="d2-quick t-laudos" data-quick-create="laudo" aria-label="Criar novo laudo">
               <span class="d2-quick-ico"><svg class="ic"><use href="#i-file"/></svg></span>
               <strong id="homeLaudosCount">0</strong>
               <span class="d2-quick-label">Laudos</span>
             </button>
-            <button type="button" class="d2-quick t-recibos" data-home-collection="recibos" aria-label="Abrir todos os recibos">
+            <button type="button" class="d2-quick t-recibos" data-quick-create="recibo" aria-label="Criar novo recibo">
               <span class="d2-quick-ico"><svg class="ic"><use href="#i-receipt"/></svg></span>
               <strong id="homeRecibosCount">0</strong>
               <span class="d2-quick-label">Recibos</span>
             </button>
-            <button type="button" class="d2-quick t-orcamentos" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
+            <button type="button" class="d2-quick t-orcamentos" data-quick-create="orcamento" aria-label="Criar novo orçamento">
               <span class="d2-quick-ico"><svg class="ic"><use href="#i-clipboard"/></svg></span>
               <strong id="homeOrcamentosCount">0</strong>
               <span class="d2-quick-label">Orçamentos</span>
             </button>
-            <button type="button" class="d2-quick t-clientes" data-home-collection="clientes" aria-label="Abrir todos os clientes">
+            <button type="button" class="d2-quick t-clientes" data-quick-create="cliente" aria-label="Cadastrar novo cliente">
               <span class="d2-quick-ico"><svg class="ic"><use href="#i-users"/></svg></span>
               <strong id="homeClientesCount">0</strong>
               <span class="d2-quick-label">Clientes</span>
             </button>
           </div>
         </section>
-
-        <div class="d2-voice-row">
-          <button type="button" class="d2-voice-btn" id="homeFinanceMic">
-            <svg class="ic ic-xs"><use href="#i-mic"/></svg>Lançar por voz
-          </button>
-        </div>
 
         <div class="draft-banner" id="draftBanner" hidden>
           <div class="draft-info">
@@ -1704,7 +1698,7 @@
       <div class="modal-head">
         <div class="modal-icon"><svg class="icon"><use href="#i-user"/></svg></div>
         <div>
-          <h3>Editar cliente</h3>
+          <h3 id="clientDialogTitle">Editar cliente</h3>
           <p>Corrija os dados usados nos próximos documentos.</p>
         </div>
         <button type="button" class="btn-icon" value="close" id="clientDialogClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
