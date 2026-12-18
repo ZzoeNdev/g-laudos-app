@@ -6241,7 +6241,7 @@ html[data-theme] .review-val.empty { color: var(--muted); font-style: italic; }
 html[data-theme] .wizard-actions {
   position: sticky; bottom: 12px; z-index: 8;
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
-  margin-top: 16px; padding: 9px 10px;
+  margin: 16px 0 0; padding: 9px 10px;
   border-radius: 20px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   border: 1px solid var(--line);
@@ -7834,6 +7834,15 @@ html[data-theme] .page-glow { pointer-events: none; }
   html[data-theme] .wizard-actions { bottom: calc(124px + env(safe-area-inset-bottom)); }
   html[data-theme] .d2-home { padding-top: 6px; padding-bottom: 8px; }
   html[data-theme] .agenda-form-card { margin-top: 18px; }
+  html[data-theme] body.view-novo .bottom-nav,
+  html[data-theme] body.view-recibo .bottom-nav,
+  html[data-theme] body.view-orcamento .bottom-nav { display: none !important; }
+  html[data-theme] body.view-novo .wizard-actions,
+  html[data-theme] body.view-recibo .wizard-actions,
+  html[data-theme] body.view-orcamento .wizard-actions { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  html[data-theme] body.view-novo .app-main,
+  html[data-theme] body.view-recibo .app-main,
+  html[data-theme] body.view-orcamento .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 760px) {
   html[data-theme] .grid-3 { grid-template-columns: 1fr 1fr; }
@@ -7864,9 +7873,14 @@ html[data-theme] .page-glow { pointer-events: none; }
   html[data-theme] .budget-items-field .budget-discount-grid .field { flex: 1 1 140px; }
   html[data-theme] .step-panel.card, html[data-theme] .agenda-form-card, html[data-theme] .recibo-card, html[data-theme] .budget-form-card { padding: 14px; border-radius: 21px; }
   html[data-theme] .review-row { grid-template-columns: 100px minmax(0, 1fr); gap: 8px; padding: 9px 11px; }
-  html[data-theme] .step { padding: 0 8px; }
-  html[data-theme] .step-label { display: none; }
-  html[data-theme] .step { flex: 1; min-width: 42px; justify-content: center; }
+  html[data-theme] .step,
+  html[data-theme] .step.is-active { flex: 1 1 0; min-width: 0; padding: 0; gap: 0; justify-content: center; }
+  html[data-theme] .step { height: 40px; }
+  html[data-theme] .step-label,
+  html[data-theme] .step.is-active .step-label { display: none; }
+  html[data-theme] .step-num { width: 26px; height: 26px; font-size: 11.5px; }
+  html[data-theme] .step.is-active .step-num { transform: none; }
+  html[data-theme] .stepper { border-radius: 17px; padding: 5px 6px; gap: 3px; }
   html[data-theme] .d2-tile-grid { gap: 10px; margin-top: 18px; }
   html[data-theme] .d2-tile { min-height: 104px; padding: 12px 12px 11px; border-radius: 21px; }
   html[data-theme] .d2-tile-bottom strong { font-size: 24px; }
