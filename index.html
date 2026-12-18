@@ -123,7 +123,7 @@
             </button>
             <div class="d2-search" id="homeSearchBox" role="search">
               <svg class="ic d2-search-ico"><use href="#i-search"/></svg>
-              <input id="homeSearchInput" type="search" placeholder="Buscar nome, nº, matrícula…" autocomplete="off" enterkeyhint="search" aria-label="Buscar laudos, recibos, orçamentos, clientes, agenda e lançamentos" />
+              <input id="homeSearchInput" type="text" name="glaudos-busca" inputmode="search" enterkeyhint="search" placeholder="Buscar nome, nº, matrícula…" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other" aria-label="Buscar laudos, recibos, orçamentos, clientes, agenda e lançamentos" />
               <button type="button" class="d2-search-clear" id="homeSearchClear" aria-label="Limpar busca" hidden><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="d2-hero-actions">
@@ -404,90 +404,6 @@
       </div>
       <div class="record-grid" id="agendaList"></div>
       <div class="team-panel" id="agendaTeam" hidden></div>
-
-      <section class="card agenda-form-card">
-        <header class="card-head">
-          <span class="card-icon"><svg class="icon"><use href="#i-calendar"/></svg></span>
-          <div>
-            <h2 id="agendaFormTitle">Novo compromisso</h2>
-            <p>Comece pelo CEP; o endereço vem sozinho</p>
-          </div>
-        </header>
-        <form id="agendaForm" class="card-body" novalidate>
-          <input type="hidden" id="agendaId" />
-          <div class="grid-2">
-            <div class="field" id="agendaCepField">
-              <label for="agendaCep">CEP</label>
-              <input id="agendaCep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" />
-              <div class="cep-status" id="agendaCepStatus" role="status" aria-live="polite"></div>
-            </div>
-            <div class="field" id="agendaNumberField" hidden>
-              <label for="agendaNumber">Número</label>
-              <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
-            </div>
-            <div class="field" id="agendaComplementField" hidden>
-              <label for="agendaComplement">Complemento</label>
-              <input id="agendaComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
-            </div>
-            <div class="field span-2">
-              <label for="agendaAddress">Endereço para o Waze</label>
-              <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
-            </div>
-            <div class="field span-2">
-              <label for="agendaClientSelect">Cliente já salvo</label>
-              <select id="agendaClientSelect">
-                <option value="">Novo cliente</option>
-              </select>
-            </div>
-            <div class="field span-2">
-              <label for="agendaName">Nome do cliente</label>
-              <input id="agendaName" type="text" maxlength="80" placeholder="Ex.: Maria Oliveira" autocomplete="name" />
-            </div>
-            <div class="field">
-              <label for="agendaPhone">WhatsApp / telefone</label>
-              <input id="agendaPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
-            </div>
-            <div class="field">
-              <label for="agendaService">Serviço / observação</label>
-              <input id="agendaService" type="text" maxlength="80" placeholder="Ex.: Caça vazamento" />
-            </div>
-            <div class="field">
-              <label for="agendaDate">Data <span class="req">*</span></label>
-              <input id="agendaDate" type="date" />
-            </div>
-            <div class="field">
-              <label for="agendaTime">Horário <span class="req">*</span></label>
-              <input id="agendaTime" type="time" />
-            </div>
-            <div class="field">
-              <label for="agendaDuration">Duração</label>
-              <select id="agendaDuration">
-                <option value="30">30 minutos</option>
-                <option value="60" selected>1 hora</option>
-                <option value="90">1 hora e 30</option>
-                <option value="120">2 horas</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="agendaStatus">Status</label>
-              <select id="agendaStatus">
-                <option value="Agendado" selected>Agendado</option>
-                <option value="Confirmado">Confirmado</option>
-                <option value="Reagendado">Reagendado</option>
-                <option value="Concluído">Concluído</option>
-                <option value="Cancelado">Cancelado</option>
-              </select>
-            </div>
-          </div>
-          <div class="agenda-form-actions">
-            <button type="button" class="btn btn-ghost" id="agendaCancelEdit" hidden>Cancelar edição</button>
-            <button type="submit" class="btn btn-primary" id="agendaSave">
-              <svg class="icon"><use href="#i-check"/></svg>
-              <span>Salvar compromisso</span>
-            </button>
-          </div>
-        </form>
-      </section>
     </section>
 
     <!-- ================= RECIBOS ================= -->
@@ -2122,6 +2038,94 @@
         </button>
         <button type="submit" class="btn btn-primary" id="agendaDetailSave">
           <svg class="icon"><use href="#i-check"/></svg><span>Salvar status</span>
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal" id="agendaFormDialog">
+    <form id="agendaForm" class="modal-card agenda-form-modal" novalidate>
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-calendar"/></svg></div>
+        <div>
+          <h3 id="agendaFormTitle">Novo compromisso</h3>
+          <p>Comece pelo CEP; o endereço vem sozinho</p>
+        </div>
+        <button type="button" class="btn-icon" id="agendaFormClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="agendaId" />
+        <div class="grid-2">
+          <div class="field" id="agendaCepField">
+            <label for="agendaCep">CEP</label>
+            <input id="agendaCep" type="text" inputmode="numeric" maxlength="9" placeholder="00000-000" autocomplete="postal-code" />
+            <div class="cep-status" id="agendaCepStatus" role="status" aria-live="polite"></div>
+          </div>
+          <div class="field" id="agendaNumberField" hidden>
+            <label for="agendaNumber">Número</label>
+            <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
+          </div>
+          <div class="field" id="agendaComplementField" hidden>
+            <label for="agendaComplement">Complemento</label>
+            <input id="agendaComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
+          </div>
+          <div class="field span-2">
+            <label for="agendaAddress">Endereço para o Waze</label>
+            <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
+          </div>
+          <div class="field span-2">
+            <label for="agendaClientSelect">Cliente já salvo</label>
+            <select id="agendaClientSelect">
+              <option value="">Novo cliente</option>
+            </select>
+          </div>
+          <div class="field span-2">
+            <label for="agendaName">Nome do cliente</label>
+            <input id="agendaName" type="text" maxlength="80" placeholder="Ex.: Maria Oliveira" autocomplete="name" />
+          </div>
+          <div class="field">
+            <label for="agendaPhone">WhatsApp / telefone</label>
+            <input id="agendaPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
+          </div>
+          <div class="field">
+            <label for="agendaService">Serviço / observação</label>
+            <input id="agendaService" type="text" maxlength="80" placeholder="Ex.: Caça vazamento" />
+          </div>
+          <div class="field">
+            <label for="agendaDate">Data <span class="req">*</span></label>
+            <input id="agendaDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="agendaTime">Horário <span class="req">*</span></label>
+            <input id="agendaTime" type="time" />
+          </div>
+          <div class="field">
+            <label for="agendaDuration">Duração</label>
+            <select id="agendaDuration">
+              <option value="30">30 minutos</option>
+              <option value="60" selected>1 hora</option>
+              <option value="90">1 hora e 30</option>
+              <option value="120">2 horas</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="agendaStatus">Status</label>
+            <select id="agendaStatus">
+              <option value="Agendado" selected>Agendado</option>
+              <option value="Confirmado">Confirmado</option>
+              <option value="Reagendado">Reagendado</option>
+              <option value="Concluído">Concluído</option>
+              <option value="Cancelado">Cancelado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="agendaCancelEdit" hidden>Cancelar edição</button>
+        <button type="button" class="btn btn-ghost" id="agendaFormCancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="agendaSave">
+          <svg class="icon"><use href="#i-check"/></svg>
+          <span>Salvar compromisso</span>
         </button>
       </div>
     </form>

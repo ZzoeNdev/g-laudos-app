@@ -5932,12 +5932,30 @@
   }
 
   function revealAgendaForm() {
+    const dialog = $("#agendaFormDialog");
+    if (!dialog) return;
+    openDialog(dialog);
     requestAnimationFrame(() => {
-      const card = $(".agenda-form-card");
-      if (card) card.scrollIntoView({ block: "start", behavior: "instant" });
       const input = $("#agendaCep");
       if (input && !input.value) input.focus({ preventScroll: true });
     });
+  }
+
+  function closeAgendaFormDialog() {
+    const dialog = $("#agendaFormDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+    cancelAgendaCepLookup();
+  }
+
+  function dismissAgendaForm() {
+    if (teamEditing && teamEditing.kind === "agenda") {
+      cancelTeamEdit();
+      closeAgendaFormDialog();
+      return;
+    }
+    closeAgendaFormDialog();
+    resetAgendaForm();
   }
 
   function resetAgendaForm() {
@@ -6054,10 +6072,7 @@
     }
     fillAgendaFormFromItem(item);
     navigate("agenda");
-    requestAnimationFrame(() => {
-      const form = $(".agenda-form-card");
-      if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    revealAgendaForm();
   }
 
   function openTeamAgendaEdit(item, ctx) {
@@ -6066,10 +6081,7 @@
     renderTeamEditBars();
     fillAgendaFormFromItem(item);
     navigate("agenda");
-    requestAnimationFrame(() => {
-      const form = $(".agenda-form-card");
-      if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
-    });
+    revealAgendaForm();
   }
 
   function openAgendaDetail(id) {
@@ -6182,6 +6194,7 @@
       const ok = await saveTeamEditedItem("agenda", rec, { authorId: teamCtx.authorId });
       if (!ok) return false;
       resetAgendaForm();
+      closeAgendaFormDialog();
       finishTeamEdit(teamCtx, "agenda");
       return true;
     }
@@ -6189,6 +6202,7 @@
     else agenda.unshift(rec);
     persistAgenda();
     resetAgendaForm();
+    closeAgendaFormDialog();
     renderAgenda();
     renderHomeAgenda();
     checkAgendaReminders();
@@ -8790,14 +8804,28 @@
       });
     }
     const agendaCancelEdit = $("#agendaCancelEdit");
-    if (agendaCancelEdit) {
-      agendaCancelEdit.addEventListener("click", () => {
-        if (teamEditing && teamEditing.kind === "agenda") {
-          cancelTeamEdit();
-          return;
-        }
-        resetAgendaForm();
-        showToast("Edição cancelada.");
+    const dismissAgendaFormWithToast = () => {
+      const wasEditing = !!agendaEditingId || !!(teamEditing && teamEditing.kind === "agenda");
+      dismissAgendaForm();
+      if (wasEditing) showToast("Edição cancelada.");
+    };
+    if (agendaCancelEdit) agendaCancelEdit.addEventListener("click", dismissAgendaFormWithToast);
+    const agendaFormCancel = $("#agendaFormCancel");
+    if (agendaFormCancel) agendaFormCancel.addEventListener("click", dismissAgendaForm);
+    const agendaFormClose = $("#agendaFormClose");
+    if (agendaFormClose) agendaFormClose.addEventListener("click", dismissAgendaForm);
+    const agendaFormDialog = $("#agendaFormDialog");
+    if (agendaFormDialog) {
+      agendaFormDialog.addEventListener("click", (e) => {
+        if (e.target === agendaFormDialog) dismissAgendaForm();
+      });
+      agendaFormDialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        dismissAgendaForm();
+      });
+      agendaFormDialog.addEventListener("close", () => {
+        body.classList.remove("modal-open");
+        cancelAgendaCepLookup();
       });
     }
     const agendaDetailForm = $("#agendaDetailForm");

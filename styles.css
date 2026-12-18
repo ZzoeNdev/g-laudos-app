@@ -9396,3 +9396,44 @@ html[data-theme] .d2-hero-v2 .d2-search-clear .ic { width: 11px; height: 11px; }
   html[data-theme] .d2-hero-v2 .d2-search { height: 36px; padding: 0 8px; gap: 5px; }
   html[data-theme] .d2-hero-v2 .d2-search input[type="search"] { font-size: 11.5px; }
 }
+
+/* ============================================================
+   v72: agenda em popup + input de busca sem autofill de login
+   ============================================================ */
+
+html[data-theme] .agenda-form-modal { width: min(620px, calc(100vw - 24px)); }
+html[data-theme] .agenda-form-modal .modal-body { display: flex; flex-direction: column; gap: 0; }
+html[data-theme] .agenda-form-modal .grid-2 { gap: 12px; }
+html[data-theme] .agenda-form-modal .modal-actions #agendaCancelEdit { margin-right: auto; }
+html[data-theme] .agenda-form-modal .modal-actions [hidden] { display: none !important; }
+
+html[data-theme] .d2-hero-v2 .d2-search input,
+html[data-theme] .d2-hero-v2 .d2-search input[type="text"] {
+  flex: 1; min-width: 0; width: 100%; height: auto; min-height: 0;
+  padding: 0; margin: 0;
+  border: 0; border-radius: 0;
+  background: transparent; background-image: none;
+  color: #fff; -webkit-text-fill-color: #fff; caret-color: #fff;
+  font: inherit; font-size: 12px; font-weight: 550; line-height: 1.3;
+  box-shadow: none; outline: none;
+  -webkit-appearance: none; appearance: none;
+}
+html[data-theme] .d2-hero-v2 .d2-search input:focus {
+  border: 0; background: transparent; box-shadow: none;
+}
+html[data-theme] .d2-hero-v2 .d2-search input::placeholder { color: rgba(255, 255, 255, .78); opacity: 1; -webkit-text-fill-color: rgba(255, 255, 255, .78); }
+html[data-theme] .d2-hero-v2 .d2-search input::-webkit-contacts-auto-fill-button,
+html[data-theme] .d2-hero-v2 .d2-search input::-webkit-credentials-auto-fill-button,
+html[data-theme] .d2-hero-v2 .d2-search input::-webkit-search-cancel-button,
+html[data-theme] .d2-hero-v2 .d2-search input::-ms-clear,
+html[data-theme] .d2-hero-v2 .d2-search input::-ms-reveal {
+  display: none !important;
+  -webkit-appearance: none;
+  appearance: none;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 400px) {
+  html[data-theme] .d2-hero-v2 .d2-search input,
+  html[data-theme] .d2-hero-v2 .d2-search input[type="text"] { font-size: 11.5px; }
+}
