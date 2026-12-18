@@ -161,24 +161,31 @@
           </button>
         </div>
 
-        <div class="d2-tile-grid">
-          <button type="button" class="d2-tile t-laudos" data-home-collection="laudos" aria-label="Abrir todos os laudos">
-            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-file"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
-            <span class="d2-tile-bottom"><strong id="homeLaudosCount">0</strong><span>Laudos</span></span>
-          </button>
-          <button type="button" class="d2-tile t-recibos" data-home-collection="recibos" aria-label="Abrir todos os recibos">
-            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
-            <span class="d2-tile-bottom"><strong id="homeRecibosCount">0</strong><span>Recibos</span></span>
-          </button>
-          <button type="button" class="d2-tile t-orcamentos" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
-            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-clipboard"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
-            <span class="d2-tile-bottom"><strong id="homeOrcamentosCount">0</strong><span>Orçamentos</span></span>
-          </button>
-          <button type="button" class="d2-tile t-clientes" data-home-collection="clientes" aria-label="Abrir todos os clientes">
-            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-users"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
-            <span class="d2-tile-bottom"><strong id="homeClientesCount">0</strong><span>Clientes</span></span>
-          </button>
-        </div>
+        <section class="d2-quick-card" aria-label="Visão geral e acesso rápido">
+          <div class="d2-quick-head"><span>Visão geral</span><span>Acesso rápido</span></div>
+          <div class="d2-quick-grid">
+            <button type="button" class="d2-quick t-laudos" data-home-collection="laudos" aria-label="Abrir todos os laudos">
+              <span class="d2-quick-ico"><svg class="ic"><use href="#i-file"/></svg></span>
+              <strong id="homeLaudosCount">0</strong>
+              <span class="d2-quick-label">Laudos</span>
+            </button>
+            <button type="button" class="d2-quick t-recibos" data-home-collection="recibos" aria-label="Abrir todos os recibos">
+              <span class="d2-quick-ico"><svg class="ic"><use href="#i-receipt"/></svg></span>
+              <strong id="homeRecibosCount">0</strong>
+              <span class="d2-quick-label">Recibos</span>
+            </button>
+            <button type="button" class="d2-quick t-orcamentos" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
+              <span class="d2-quick-ico"><svg class="ic"><use href="#i-clipboard"/></svg></span>
+              <strong id="homeOrcamentosCount">0</strong>
+              <span class="d2-quick-label">Orçamentos</span>
+            </button>
+            <button type="button" class="d2-quick t-clientes" data-home-collection="clientes" aria-label="Abrir todos os clientes">
+              <span class="d2-quick-ico"><svg class="ic"><use href="#i-users"/></svg></span>
+              <strong id="homeClientesCount">0</strong>
+              <span class="d2-quick-label">Clientes</span>
+            </button>
+          </div>
+        </section>
 
         <div class="draft-banner" id="draftBanner" hidden>
           <div class="draft-info">
