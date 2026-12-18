@@ -1,0 +1,4 @@
+.vercel
+node_modules/
+index.html.bak-mojibake
+*.log

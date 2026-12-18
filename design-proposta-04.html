@@ -1,0 +1,516 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Proposta 04 — Tela inicial G Laudos</title>
+<style>
+  @font-face { font-family: "Inter"; src: url("assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+  :root {
+    --bg: #F1F3F6;
+    --surface: #FFFFFF;
+    --surface-2: #F4F6F9;
+    --ink: #0B1219;
+    --ink-2: #4D5B68;
+    --muted: #8794A1;
+    --line: rgba(9, 18, 28, .08);
+    --line-2: rgba(9, 18, 28, .13);
+    --accent: #1E6FE0;
+    --accent-2: #5CA2FF;
+    --accent-soft: rgba(30, 111, 224, .12);
+    --ok: #12A46F;
+    --ok-soft: rgba(18, 164, 111, .12);
+    --danger: #E0455F;
+    --danger-soft: rgba(224, 69, 95, .11);
+    --amber: #D98A1F;
+    --amber-soft: rgba(217, 138, 31, .14);
+    --violet: #7C5CFC;
+    --violet-soft: rgba(124, 92, 252, .13);
+    --green: #0E9E8A;
+    --green-soft: rgba(14, 158, 138, .13);
+    --blue: #3B82F6;
+    --blue-soft: rgba(59, 130, 246, .13);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #E9EDF2; color: var(--ink); font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif; -webkit-font-smoothing: antialiased; }
+  .ic { fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; width: 18px; height: 18px; flex: none; display: block; }
+
+  /* ---------- página de apresentação ---------- */
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 34px 22px 60px; }
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 26px; }
+  .page-head .eyebrow { font-size: 10.5px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); }
+  .page-head h1 { margin: 6px 0 0; font-size: clamp(26px, 3.4vw, 36px); font-weight: 800; letter-spacing: -.04em; line-height: 1.08; }
+  .page-head p { margin: 8px 0 0; max-width: 680px; font-size: 13px; line-height: 1.55; color: var(--ink-2); }
+  .note { padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid var(--line); font-size: 11.5px; line-height: 1.5; color: var(--ink-2); max-width: 360px; }
+  .note strong { color: var(--ink); }
+  .examples { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; align-items: start; }
+  .example { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .example-head { width: min(390px, 100%); }
+  .badge { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+  .example-head h2 { margin: 10px 0 0; font-size: 18px; font-weight: 800; letter-spacing: -.025em; }
+  .example-head p { margin: 5px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
+
+  /* ---------- moldura do celular ---------- */
+  .phone {
+    width: min(390px, 100%);
+    border-radius: 38px;
+    background: var(--bg);
+    box-shadow: 0 38px 90px -38px rgba(15, 30, 48, .42), 0 0 0 1px rgba(9, 18, 28, .07), inset 0 0 0 7px #fff;
+    overflow: hidden;
+    position: relative;
+  }
+  .screen { position: relative; border-radius: 31px; overflow: hidden; background: var(--bg); padding-bottom: 24px; }
+
+  /* ---------- hero ---------- */
+  .hero { position: relative; color: #fff; padding: 14px 18px 56px; border-radius: 0 0 34px 34px; overflow: hidden; }
+  .hero::after { content: ""; position: absolute; width: 230px; height: 230px; right: -90px; top: -120px; border-radius: 50%; background: rgba(255, 255, 255, .13); pointer-events: none; }
+  .hero::before { content: ""; position: absolute; width: 160px; height: 160px; left: -70px; bottom: -80px; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+  .hero > * { position: relative; z-index: 1; }
+  .hero-a { background: linear-gradient(158deg, #1B64D2 0%, #2B7BF0 42%, #5CA2FF 100%); }
+  .hero-b { background: linear-gradient(155deg, #0A3485 0%, #1859C4 45%, #347FEF 100%); padding-bottom: 64px; }
+  .hero-c { background: linear-gradient(150deg, #1A5FD0 0%, #3A7CF0 48%, #6C63FF 120%); }
+
+  .topbar { display: grid; grid-template-columns: 82px 1fr 82px; align-items: center; height: 42px; gap: 6px; }
+  .top-left { display: flex; align-items: center; gap: 8px; }
+  .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+  .iconbtn { width: 36px; height: 36px; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .28); background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; }
+  .iconbtn .ic { width: 16px; height: 16px; }
+  .brand-center { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 14.5px; font-weight: 750; letter-spacing: -.015em; white-space: nowrap; }
+  .brand-g { width: 27px; height: 27px; border-radius: 9px; background: linear-gradient(140deg, #fff, #DCEBFF); color: #1B64D2; display: grid; place-items: center; font-size: 14px; font-weight: 850; letter-spacing: -.04em; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .4); }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .22); color: #fff; display: grid; place-items: center; font-size: 12px; font-weight: 800; padding: 0; }
+
+  .hero-label-row { margin-top: 20px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .eyebrow-light { font-size: 9.8px; font-weight: 800; letter-spacing: .13em; text-transform: uppercase; opacity: .88; }
+  .pill-ghost { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3); font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .pill-ghost i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .9; display: block; }
+  .hero-amount { margin: 9px 0 0; display: flex; align-items: baseline; gap: 6px; font-size: 46px; font-weight: 800; letter-spacing: -.05em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .hero-amount small { font-size: .4em; font-weight: 650; letter-spacing: -.02em; opacity: .85; }
+  .hero-sub { margin: 8px 0 0; font-size: 11.5px; font-weight: 500; opacity: .86; }
+
+  /* ---------- corpo ---------- */
+  .body { position: relative; z-index: 2; padding: 0 14px; display: flex; flex-direction: column; gap: 11px; }
+  .body-a { margin-top: -34px; }
+  .body-b { margin-top: 12px; padding: 0 14px; }
+  .body-c { margin-top: -24px; }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 15px; box-shadow: 0 18px 36px -28px rgba(15, 30, 48, .42); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+  .ico { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+  .ico .ic { width: 18px; height: 18px; }
+  .ico.is-green { background: var(--green-soft); color: var(--green); }
+  .ico.is-blue { background: var(--blue-soft); color: var(--blue); }
+  .ico.is-amber { background: var(--amber-soft); color: var(--amber); }
+  .ico.is-violet { background: var(--violet-soft); color: var(--violet); }
+  .ico.is-ok { background: var(--ok-soft); color: var(--ok); }
+  .ico.is-danger { background: var(--danger-soft); color: var(--danger); }
+  .ico.is-accent { background: var(--accent-soft); color: var(--accent); }
+  .tag-visao { font-size: 9.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .kpi-label { font-size: 9.2px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .kpi-value { margin-top: 4px; font-size: 27px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .metric-card.income .kpi-value { color: var(--ok); }
+  .metric-card.expense .kpi-value { color: var(--danger); }
+  .kpi-note { margin-top: 3px; font-size: 10.5px; font-weight: 550; color: var(--muted); }
+
+  /* atalhos 2x2 */
+  .short-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .short { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 12px 13px 13px; box-shadow: 0 14px 28px -26px rgba(15, 30, 48, .42); }
+  .short-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 12px; }
+  .short .ico { width: 33px; height: 33px; border-radius: 11px; }
+  .short .ico .ic { width: 16px; height: 16px; }
+  .short .tag-visao { font-size: 8.8px; }
+  .short-value { display: flex; align-items: baseline; gap: 5px; margin-top: 5px; }
+  .short-value strong { font-size: 21px; font-weight: 800; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .short-value span { font-size: 9.5px; font-weight: 650; color: var(--muted); }
+  .short-label { margin-top: 5px; font-size: 9px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2); }
+
+  /* seção / agenda */
+  .section-block { display: flex; flex-direction: column; gap: 8px; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; padding: 1px 3px 0; }
+  .section-head h3 { margin: 0; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 780; letter-spacing: -.015em; color: var(--ink); }
+  .count-pill { display: inline-grid; place-items: center; min-width: 20px; height: 19px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .section-link { font-size: 11px; font-weight: 700; color: var(--accent); display: inline-flex; align-items: center; gap: 2px; }
+  .section-link .ic { width: 12px; height: 12px; }
+
+  .agenda-item { display: flex; gap: 11px; background: var(--surface); border: 1px solid var(--line); border-radius: 21px; padding: 11px 12px; box-shadow: 0 16px 32px -28px rgba(15, 30, 48, .42); }
+  .agenda-tile { flex: none; width: 58px; min-height: 78px; border-radius: 16px; background: linear-gradient(150deg, var(--accent-soft), rgba(92, 162, 255, .1)); border: 1px solid rgba(30, 111, 224, .2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+  .agenda-tile strong { font-size: 17px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .agenda-tile span { font-size: 7.6px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+  .agenda-body { min-width: 0; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; justify-content: center; }
+  .status-pill { display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 8px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); font-size: 9.5px; font-weight: 750; }
+  .status-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .agenda-body strong { max-width: 100%; font-size: 13.5px; font-weight: 750; letter-spacing: -.015em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .agenda-body .muted-line { font-size: 11px; color: var(--ink-2); }
+  .addr { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; font-size: 10.3px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .addr .ic { width: 12px; height: 12px; color: var(--accent); }
+
+  /* ---------- Exemplo B ---------- */
+  .sheet-b { position: relative; z-index: 3; margin: -46px 12px 0; background: var(--surface); border-radius: 27px; border: 1px solid var(--line); padding: 15px; box-shadow: 0 24px 46px -28px rgba(15, 30, 48, .45); display: flex; flex-direction: column; gap: 12px; }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .sheet-head strong { display: block; margin-top: 3px; font-size: 14.5px; font-weight: 780; letter-spacing: -.02em; color: var(--ink); }
+  .month-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 9.8px; font-weight: 700; color: var(--ink-2); white-space: nowrap; }
+  .mini-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mini-kpi { min-width: 0; padding: 11px; border-radius: 17px; display: flex; flex-direction: column; gap: 3px; border: 1px solid transparent; }
+  .mini-kpi.in { background: var(--ok-soft); color: var(--ok); }
+  .mini-kpi.out { background: var(--danger-soft); color: var(--danger); }
+  .mini-top { display: flex; align-items: center; gap: 6px; font-size: 9px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+  .mini-top .ic { width: 14px; height: 14px; }
+  .mini-kpi strong { margin-top: 2px; font-size: 16px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+  .mini-kpi small { font-size: 9.5px; font-weight: 600; color: var(--muted); }
+  .cta-btn { width: 100%; height: 44px; border: 0; border-radius: 14px; background: linear-gradient(120deg, #1B64D2, #3D8BFF 60%, #5CA2FF); color: #fff; font: inherit; font-size: 12.5px; font-weight: 750; display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-shadow: 0 14px 24px -14px rgba(30, 111, 224, .7); }
+  .cta-btn .ic { width: 16px; height: 16px; }
+
+  .short-grid.colorful .short { padding: 13px; border: 0; box-shadow: none; }
+  .short-grid.colorful .short.is-laudos { background: linear-gradient(155deg, #EAF7F5, #F7FCFB); }
+  .short-grid.colorful .short.is-recibos { background: linear-gradient(155deg, #EDF4FF, #F7FAFF); }
+  .short-grid.colorful .short.is-orcamentos { background: linear-gradient(155deg, #FFF6E6, #FFFAF2); }
+  .short-grid.colorful .short.is-clientes { background: linear-gradient(155deg, #F2EEFF, #F9F7FF); }
+  .short-grid.colorful .short .ico { background: #fff; box-shadow: 0 6px 14px -10px rgba(15, 30, 48, .3); }
+  .short-grid.colorful .short .tag-visao { color: var(--ink-2); opacity: .72; }
+  .short-mid { margin-top: 14px; display: flex; align-items: baseline; gap: 5px; }
+  .short-mid strong { font-size: 23px; font-weight: 800; letter-spacing: -.035em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .short-mid span { font-size: 10px; font-weight: 650; color: var(--ink-2); opacity: .75; }
+
+  .sig-strip { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); }
+  .sig-strip .ico { width: 32px; height: 32px; border-radius: 11px; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+  .sig-strip .ico .ic { width: 15px; height: 15px; }
+  .sig-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .sig-copy strong { font-size: 11.5px; font-weight: 750; color: var(--ink); }
+  .sig-copy small { font-size: 9.8px; color: var(--muted); }
+  .sig-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 9.5px; font-weight: 750; color: var(--ok); white-space: nowrap; }
+  .sig-ok .ic { width: 12px; height: 12px; }
+  .sig-strip > .chev { color: var(--muted); width: 14px; height: 14px; }
+
+  /* ---------- Exemplo C ---------- */
+  .glass-row { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 17px; }
+  .glass-chip { padding: 11px 12px; border-radius: 18px; background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .26); backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .glass-top { display: flex; align-items: center; gap: 5px; font-size: 8.8px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; opacity: .86; }
+  .glass-top .ic { width: 13px; height: 13px; }
+  .glass-chip strong { font-size: 15px; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+  .glass-chip small { font-size: 9.2px; font-weight: 550; opacity: .78; }
+
+  .shortcuts-card .card-top { margin-bottom: 9px; }
+  .quick-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .quick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 9px 3px 8px; border-radius: 15px; background: var(--surface-2); min-width: 0; text-align: center; }
+  .quick .ico { width: 31px; height: 31px; border-radius: 10px; background: #fff; }
+  .quick .ico .ic { width: 15px; height: 15px; }
+  .quick strong { font-size: 16px; font-weight: 800; letter-spacing: -.03em; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .quick span { font-size: 8.4px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  .timeline-card { background: var(--surface); border: 1px solid var(--line); border-radius: 21px; padding: 11px 12px; box-shadow: 0 16px 32px -28px rgba(15, 30, 48, .42); display: flex; flex-direction: column; gap: 10px; }
+  .timeline-main { display: flex; align-items: center; gap: 11px; }
+  .timeline-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .dur-pill { display: inline-flex; align-items: center; height: 21px; padding: 0 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); font-size: 9.3px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+  .timeline-actions { display: flex; align-items: center; gap: 6px; padding-top: 9px; border-top: 1px solid var(--line); }
+  .btn-route { height: 31px; padding: 0 11px; border-radius: 11px; display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 700; text-decoration: none; }
+  .btn-route .ic { width: 13px; height: 13px; }
+  .btn-route.primary { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(30, 111, 224, .25); }
+  .btn-route.ghost { background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line); }
+  .btn-route.icon { width: 31px; padding: 0; justify-content: center; background: transparent; color: var(--muted); border-color: transparent; }
+  .btn-route.icon.end { margin-left: auto; }
+  .btn-route.whats { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+
+  @media (max-width: 1180px) {
+    .examples { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); justify-items: center; }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 22px 12px 40px; }
+    .example-head { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1Z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></symbol>
+  <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></symbol>
+  <symbol id="i-trend-down" viewBox="0 0 24 24"><path d="m3 7 6 6 4-4 8 8"/><path d="M15 17h6v-6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12l1 2v16l-3-2-3 2-3-2-3 2V5Z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c2.8 0 5 1.8 5 4.5"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2Z"/><path d="M9 4v14M15 6v14"/></symbol>
+  <symbol id="i-navigation" viewBox="0 0 24 24"><path d="m3 11 18-8-8 18-2-8Z"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7a2 2 0 0 1 2-2h12v4"/><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 13h3"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4-1 11-11-3-3L5 16Z"/><path d="m14 5 3 3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-whatsapp" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.6-4A8 8 0 1 1 20 11.5Z"/><path d="M9 9.5c.4 2.6 2.9 5.1 5.5 5.5.8-.3 1.2-.9 1.2-1.7l-1.8-.8-.8 1a7 7 0 0 1-2.8-2.8l1-.8-.8-1.8c-.8 0-1.4.4-1.7 1.2Z"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="page-head">
+    <div>
+      <span class="eyebrow">G Laudos · Design 02 / Aurora</span>
+      <h1>Tela inicial — 3 exemplos na pegada do app de energia</h1>
+      <p>Mesma lógica: topo colorido em gradiente com o valor grande, cartões brancos arredondados por cima e atalhos com ícone + “Visão geral”. Cores seguem o Aurora azul do G Laudos. Escolha um exemplo ou misture partes.</p>
+    </div>
+    <div class="note"><strong>Dados de exemplo:</strong> lucro R$ 1.140,00 · entradas R$ 1.550,00 · gastos R$ 410,00 · 1 laudo, 1 recibo, 1 orçamento, 1 cliente · 13:00 Perícia médica INSS.</div>
+  </header>
+
+  <main class="examples">
+
+    <!-- ================= EXEMPLO A ================= -->
+    <article class="example">
+      <div class="example-head">
+        <span class="badge">Exemplo A</span>
+        <h2>Cartões sobrepostos</h2>
+        <p>Mais fiel à referência: hero azul, cartões brancos grandes entrando por cima do gradiente e atalhos 2×2.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <section class="hero hero-a">
+            <div class="topbar">
+              <div class="top-left"><button class="iconbtn" type="button" aria-label="Ajustes"><svg class="ic"><use href="#i-gear"/></svg></button></div>
+              <div class="brand-center"><span class="brand-g">G</span> G Laudos</div>
+              <div class="top-right">
+                <button class="iconbtn" type="button" aria-label="Novo"><svg class="ic"><use href="#i-plus"/></svg></button>
+                <button class="avatar" type="button" aria-label="Conta">G</button>
+              </div>
+            </div>
+            <div class="hero-label-row">
+              <span class="eyebrow-light">Lucro do mês</span>
+              <span class="pill-ghost"><i></i>Dezembro de 2026</span>
+            </div>
+            <div class="hero-amount"><small>R$</small>1.140,00</div>
+            <div class="hero-sub">Entradas menos gastos · visão geral</div>
+          </section>
+
+          <div class="body body-a">
+            <div class="card metric-card income">
+              <div class="card-top"><span class="ico is-ok"><svg class="ic"><use href="#i-trend-up"/></svg></span><span class="tag-visao">Visão geral</span></div>
+              <div class="kpi-label">Entradas do mês</div>
+              <div class="kpi-value">R$ 1.550,00</div>
+              <div class="kpi-note">3 lançamentos</div>
+            </div>
+
+            <div class="card metric-card expense">
+              <div class="card-top"><span class="ico is-danger"><svg class="ic"><use href="#i-trend-down"/></svg></span><span class="tag-visao">Visão geral</span></div>
+              <div class="kpi-label">Gastos do mês</div>
+              <div class="kpi-value">R$ 410,00</div>
+              <div class="kpi-note">7 lançamentos</div>
+            </div>
+
+            <div class="short-grid">
+              <div class="short">
+                <div class="short-top"><span class="ico is-green"><svg class="ic"><use href="#i-file"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-value"><strong>1</strong><span>laudo</span></div>
+                <div class="short-label">Laudos</div>
+              </div>
+              <div class="short">
+                <div class="short-top"><span class="ico is-blue"><svg class="ic"><use href="#i-receipt"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-value"><strong>1</strong><span>recibo</span></div>
+                <div class="short-label">Recibos</div>
+              </div>
+              <div class="short">
+                <div class="short-top"><span class="ico is-amber"><svg class="ic"><use href="#i-clipboard"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-value"><strong>1</strong><span>orçamento</span></div>
+                <div class="short-label">Orçamentos</div>
+              </div>
+              <div class="short">
+                <div class="short-top"><span class="ico is-violet"><svg class="ic"><use href="#i-users"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-value"><strong>1</strong><span>cliente</span></div>
+                <div class="short-label">Clientes</div>
+              </div>
+            </div>
+
+            <section class="section-block">
+              <div class="section-head"><h3>Agenda de hoje <span class="count-pill">1</span></h3><span class="section-link">Ver agenda <svg class="ic"><use href="#i-chevron"/></svg></span></div>
+              <div class="agenda-item">
+                <div class="agenda-tile"><strong>13:00</strong><span>18/12/2026</span></div>
+                <div class="agenda-body">
+                  <span class="status-pill">Agendado</span>
+                  <strong>Perícia médica INSS</strong>
+                  <span class="muted-line">Vistoria · 60 min</span>
+                  <span class="addr"><svg class="ic"><use href="#i-map"/></svg>Rua Otto Benz, 955</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ================= EXEMPLO B ================= -->
+    <article class="example">
+      <div class="example-head">
+        <span class="badge">Exemplo B</span>
+        <h2>Folha branca + ação rápida</h2>
+        <p>Hero mais profundo, uma folha branca única sobreposta com resumo do mês, botão “Novo documento” e atalhos em tons pastéis.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <section class="hero hero-b">
+            <div class="topbar">
+              <div class="top-left"><button class="iconbtn" type="button" aria-label="Ajustes"><svg class="ic"><use href="#i-gear"/></svg></button></div>
+              <div class="brand-center"><span class="brand-g">G</span> G Laudos</div>
+              <div class="top-right"><button class="avatar" type="button" aria-label="Conta">G</button></div>
+            </div>
+            <div class="hero-label-row">
+              <span class="eyebrow-light">Lucro do mês</span>
+              <span class="pill-ghost"><i></i>Dezembro de 2026</span>
+            </div>
+            <div class="hero-amount"><small>R$</small>1.140,00</div>
+            <div class="hero-sub">Entradas menos gastos · visão geral</div>
+          </section>
+
+          <section class="sheet-b">
+            <div class="sheet-head">
+              <div>
+                <span class="kpi-label">Resumo do mês</span>
+                <strong>Visão geral</strong>
+              </div>
+              <span class="month-chip">Dez/2026</span>
+            </div>
+            <div class="mini-kpis">
+              <div class="mini-kpi in">
+                <span class="mini-top"><svg class="ic"><use href="#i-trend-up"/></svg>Entradas</span>
+                <strong>R$ 1.550,00</strong>
+                <small>3 lançamentos</small>
+              </div>
+              <div class="mini-kpi out">
+                <span class="mini-top"><svg class="ic"><use href="#i-trend-down"/></svg>Gastos</span>
+                <strong>R$ 410,00</strong>
+                <small>7 lançamentos</small>
+              </div>
+            </div>
+            <button class="cta-btn" type="button"><svg class="ic"><use href="#i-plus"/></svg>Novo documento</button>
+          </section>
+
+          <div class="body body-b">
+            <div class="short-grid colorful">
+              <div class="short is-laudos">
+                <div class="short-top"><span class="ico is-green"><svg class="ic"><use href="#i-file"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-mid"><strong>1</strong><span>laudo</span></div>
+                <div class="short-label">Laudos</div>
+              </div>
+              <div class="short is-recibos">
+                <div class="short-top"><span class="ico is-blue"><svg class="ic"><use href="#i-receipt"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-mid"><strong>1</strong><span>recibo</span></div>
+                <div class="short-label">Recibos</div>
+              </div>
+              <div class="short is-orcamentos">
+                <div class="short-top"><span class="ico is-amber"><svg class="ic"><use href="#i-clipboard"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-mid"><strong>1</strong><span>orçamento</span></div>
+                <div class="short-label">Orçamentos</div>
+              </div>
+              <div class="short is-clientes">
+                <div class="short-top"><span class="ico is-violet"><svg class="ic"><use href="#i-users"/></svg></span><span class="tag-visao">Visão geral</span></div>
+                <div class="short-mid"><strong>1</strong><span>cliente</span></div>
+                <div class="short-label">Clientes</div>
+              </div>
+            </div>
+
+            <section class="section-block">
+              <div class="section-head"><h3>Agenda de hoje <span class="count-pill">1</span></h3><span class="section-link">Ver agenda <svg class="ic"><use href="#i-chevron"/></svg></span></div>
+              <div class="agenda-item">
+                <div class="agenda-tile"><strong>13:00</strong><span>18/12/2026</span></div>
+                <div class="agenda-body">
+                  <span class="status-pill">Agendado</span>
+                  <strong>Perícia médica INSS</strong>
+                  <span class="muted-line">Vistoria · 60 min</span>
+                  <span class="addr"><svg class="ic"><use href="#i-map"/></svg>Rua Otto Benz, 955</span>
+                </div>
+              </div>
+            </section>
+
+            <div class="sig-strip">
+              <span class="ico"><svg class="ic"><use href="#i-pen"/></svg></span>
+              <span class="sig-copy"><strong>Minha assinatura</strong><small>Aparece em laudos e recibos</small></span>
+              <span class="sig-ok"><svg class="ic"><use href="#i-shield"/></svg>Salva</span>
+              <svg class="ic chev"><use href="#i-chevron"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <!-- ================= EXEMPLO C ================= -->
+    <article class="example">
+      <div class="example-head">
+        <span class="badge">Exemplo C</span>
+        <h2>Vidro no hero + acesso rápido</h2>
+        <p>Entradas e gastos em chips de vidro dentro do hero azul→violeta, atalhos compactos em uma linha e agenda com ações integradas.</p>
+      </div>
+      <div class="phone">
+        <div class="screen">
+          <section class="hero hero-c">
+            <div class="topbar">
+              <div class="top-left"><button class="iconbtn" type="button" aria-label="Ajustes"><svg class="ic"><use href="#i-gear"/></svg></button></div>
+              <div class="brand-center"><span class="brand-g">G</span> G Laudos</div>
+              <div class="top-right">
+                <button class="iconbtn" type="button" aria-label="Novo"><svg class="ic"><use href="#i-plus"/></svg></button>
+                <button class="avatar" type="button" aria-label="Conta">G</button>
+              </div>
+            </div>
+            <div class="hero-label-row">
+              <span class="eyebrow-light">Lucro do mês</span>
+              <span class="pill-ghost"><i></i>Dezembro de 2026</span>
+            </div>
+            <div class="hero-amount"><small>R$</small>1.140,00</div>
+            <div class="hero-sub">Entradas menos gastos · visão geral</div>
+            <div class="glass-row">
+              <div class="glass-chip">
+                <span class="glass-top"><svg class="ic"><use href="#i-trend-up"/></svg>Entradas</span>
+                <strong>+ R$ 1.550,00</strong>
+                <small>3 lançamentos</small>
+              </div>
+              <div class="glass-chip">
+                <span class="glass-top"><svg class="ic"><use href="#i-trend-down"/></svg>Gastos</span>
+                <strong>− R$ 410,00</strong>
+                <small>7 lançamentos</small>
+              </div>
+            </div>
+          </section>
+
+          <div class="body body-c">
+            <div class="card shortcuts-card">
+              <div class="card-top"><span class="kpi-label">Visão geral</span><span class="tag-visao">Acesso rápido</span></div>
+              <div class="quick-grid">
+                <div class="quick"><span class="ico is-green"><svg class="ic"><use href="#i-file"/></svg></span><strong>1</strong><span>Laudos</span></div>
+                <div class="quick"><span class="ico is-blue"><svg class="ic"><use href="#i-receipt"/></svg></span><strong>1</strong><span>Recibos</span></div>
+                <div class="quick"><span class="ico is-amber"><svg class="ic"><use href="#i-clipboard"/></svg></span><strong>1</strong><span>Orçam.</span></div>
+                <div class="quick"><span class="ico is-violet"><svg class="ic"><use href="#i-users"/></svg></span><strong>1</strong><span>Clientes</span></div>
+              </div>
+            </div>
+
+            <section class="section-block">
+              <div class="section-head"><h3>Agenda de hoje <span class="count-pill">1</span></h3><span class="section-link">Ver agenda <svg class="ic"><use href="#i-chevron"/></svg></span></div>
+              <div class="timeline-card">
+                <div class="timeline-main">
+                  <div class="agenda-tile"><strong>13:00</strong><span>18/12/2026</span></div>
+                  <div class="agenda-body">
+                    <div class="timeline-head"><span class="status-pill">Agendado</span><span class="dur-pill">60 min</span></div>
+                    <strong>Perícia médica INSS</strong>
+                    <span class="muted-line">Vistoria</span>
+                    <span class="addr"><svg class="ic"><use href="#i-map"/></svg>Rua Otto Benz, 955</span>
+                  </div>
+                </div>
+                <div class="timeline-actions">
+                  <a class="btn-route primary" href="#"><svg class="ic"><use href="#i-navigation"/></svg>Waze</a>
+                  <a class="btn-route ghost" href="#"><svg class="ic"><use href="#i-map"/></svg>Maps</a>
+                  <a class="btn-route icon end" href="#" aria-label="Editar"><svg class="ic"><use href="#i-pen"/></svg></a>
+                  <a class="btn-route icon" href="#" aria-label="Excluir"><svg class="ic"><use href="#i-spark"/></svg></a>
+                </div>
+              </div>
+            </section>
+
+            <div class="sig-strip">
+              <span class="ico"><svg class="ic"><use href="#i-pen"/></svg></span>
+              <span class="sig-copy"><strong>Minha assinatura</strong><small>Aparece em laudos e recibos</small></span>
+              <span class="sig-ok"><svg class="ic"><use href="#i-shield"/></svg>Salva</span>
+              <svg class="ic chev"><use href="#i-chevron"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+  </main>
+</div>
+</body>
+</html>

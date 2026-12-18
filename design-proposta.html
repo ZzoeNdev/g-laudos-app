@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="pt-BR" data-accent="eletrico" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta visual 03 — G Laudos</title>
+<style>
+  @font-face {
+    font-family: "Inter";
+    src: url("assets/fonts/inter-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #05070E;
+    --bg-2: #0A0F1C;
+    --surface: rgba(255, 255, 255, .045);
+    --surface-2: rgba(255, 255, 255, .07);
+    --surface-3: rgba(255, 255, 255, .11);
+    --line: rgba(255, 255, 255, .09);
+    --line-strong: rgba(255, 255, 255, .17);
+    --ink: #F5F7FB;
+    --ink-2: #B3BDCC;
+    --muted: #7B879C;
+    --accent: #8B7BFF;
+    --accent-2: #22D3EE;
+    --accent-soft: rgba(124, 108, 255, .16);
+    --accent-glow: rgba(108, 120, 255, .42);
+    --accent-ink: #0B0726;
+    --ok: #3DDC97;
+    --ok-soft: rgba(61, 220, 151, .13);
+    --warn: #FFB454;
+    --danger: #FF6B81;
+    --danger-soft: rgba(255, 107, 129, .13);
+    --blue: #62A8FF;
+    --violet: #B195FF;
+    --pink: #FF7AB6;
+    --amber: #FFB454;
+
+    --board-bg: #05070E;
+    --board-ink: #F5F7FB;
+    --board-ink-2: #B3BDCC;
+    --board-muted: #7B879C;
+    --board-line: rgba(255, 255, 255, .09);
+    --board-card: rgba(255, 255, 255, .035);
+    --board-card-2: rgba(255, 255, 255, .07);
+    --board-glow-1: rgba(124, 108, 255, .16);
+    --board-glow-2: rgba(34, 211, 238, .10);
+    --wire-bg: #E7E8EA;
+    --wire-box: #CFD1D4;
+    --wire-ink: #2A2D31;
+
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  html[data-accent="aurora"] { --accent: #2DE2C4; --accent-2: #2F8BFF; --accent-soft: rgba(45, 226, 196, .13); --accent-glow: rgba(45, 226, 196, .32); --accent-ink: #04201B; }
+  html[data-accent="sunset"] { --accent: #FF9E64; --accent-2: #FF4D8D; --accent-soft: rgba(255, 158, 100, .15); --accent-glow: rgba(255, 110, 120, .36); --accent-ink: #2B0B08; }
+  html[data-accent="menta"] { --accent: #A9F26B; --accent-2: #2ED3A5; --accent-soft: rgba(169, 242, 107, .12); --accent-glow: rgba(140, 235, 90, .3); --accent-ink: #0D1F08; }
+
+  html[data-theme="light"] {
+    --bg: #EEF1F7;
+    --bg-2: #FFFFFF;
+    --surface: rgba(255, 255, 255, .82);
+    --surface-2: rgba(255, 255, 255, .96);
+    --surface-3: rgba(15, 25, 45, .08);
+    --line: rgba(12, 24, 48, .08);
+    --line-strong: rgba(12, 24, 48, .15);
+    --ink: #0A1020;
+    --ink-2: #46536A;
+    --muted: #7F8BA0;
+    --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+    --ok: #12A46F;
+    --ok-soft: rgba(18, 164, 111, .11);
+    --danger: #E0455F;
+    --danger-soft: rgba(224, 69, 95, .1);
+    --blue: #3B82F6;
+    --violet: #7C5CFC;
+    --pink: #E2559A;
+    --amber: #D98A1F;
+
+    --board-bg: #E9EDF5;
+    --board-ink: #0A1020;
+    --board-ink-2: #46536A;
+    --board-muted: #7A879C;
+    --board-line: rgba(12, 24, 48, .1);
+    --board-card: rgba(255, 255, 255, .7);
+    --board-card-2: #FFFFFF;
+    --board-glow-1: rgba(124, 108, 255, .18);
+    --board-glow-2: rgba(34, 211, 238, .16);
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--board-bg);
+    color: var(--board-ink);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    transition: background .25s ease, color .25s ease;
+  }
+  button { font: inherit; color: inherit; }
+  img { display: block; }
+
+  .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .ic-sm { width: 16px; height: 16px; }
+  .ic-xs { width: 14px; height: 14px; }
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+  .m0 { margin: 0; }
+
+  /* ================= prancha ================= */
+  .stage {
+    position: relative;
+    overflow: hidden;
+    background:
+      radial-gradient(900px 520px at 8% -5%, var(--board-glow-1), transparent 65%),
+      radial-gradient(900px 600px at 95% 0%, var(--board-glow-2), transparent 65%),
+      radial-gradient(700px 500px at 55% 22%, rgba(177, 149, 255, .055), transparent 70%),
+      var(--board-bg);
+    transition: background .25s ease;
+  }
+  .board { position: relative; max-width: 1560px; margin: 0 auto; padding: 44px 34px 70px; }
+
+  .board-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 34px; flex-wrap: wrap; padding-bottom: 28px; border-bottom: 1px solid var(--board-line); }
+  .board-kicker { margin: 0 0 12px; display: inline-flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--board-muted); }
+  .board-kicker i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 14px var(--accent-glow); }
+  .board-head h1 { margin: 0 0 14px; max-width: 780px; font-size: clamp(30px, 3.4vw, 46px); line-height: 1.06; letter-spacing: -.035em; font-weight: 750; }
+  .board-head h1 em { font-style: normal; background: linear-gradient(100deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .board-head .lede { margin: 0; max-width: 720px; font-size: 15px; line-height: 1.62; color: var(--board-ink-2); }
+  .board-head .lede strong { color: var(--board-ink); font-weight: 650; }
+
+  .controls { display: flex; flex-direction: column; gap: 12px; min-width: 300px; max-width: 420px; background: var(--board-card); border: 1px solid var(--board-line); border-radius: 20px; padding: 16px 16px 14px; backdrop-filter: blur(14px); }
+  .controls .cap { margin: 0 0 2px; font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--board-muted); }
+  .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .swatch { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border-radius: 999px; border: 1px solid var(--board-line); background: transparent; color: var(--board-ink-2); font-size: 12px; font-weight: 600; cursor: pointer; transition: all .15s ease; }
+  .swatch i { width: 22px; height: 22px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(255,255,255,.18); }
+  .swatch[aria-pressed="true"] { border-color: var(--board-ink); color: var(--board-ink); background: var(--board-card-2); }
+  .seg { display: inline-flex; padding: 3px; border-radius: 12px; background: var(--board-card); border: 1px solid var(--board-line); align-self: flex-start; }
+  .seg button { height: 30px; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; color: var(--board-muted); font-size: 12px; font-weight: 650; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .controls .note { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--board-muted); }
+
+  .board-section { margin-top: 52px; }
+  .board-section-head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .board-section-head h2 { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--board-ink); }
+  .board-section-head span { font-size: 12px; color: var(--board-muted); }
+  .board-section-head::after { content: ""; flex: 1; height: 1px; background: var(--board-line); }
+
+  /* ================= rascunho → app ================= */
+  .map { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 36px; align-items: center; }
+  .wire {
+    width: 270px; margin: 0 auto; padding: 22px 20px 0; aspect-ratio: 270 / 590;
+    background: var(--wire-bg); border-radius: 30px; border: 6px solid #1A1D21;
+    display: flex; flex-direction: column; align-items: center; color: var(--wire-ink); overflow: hidden;
+  }
+  .wire .w-g { font-size: 28px; font-weight: 750; letter-spacing: -.03em; color: #8B8F94; line-height: 1; }
+  .wire .w-amount { margin-top: 74px; font-size: 34px; font-weight: 750; letter-spacing: -.02em; color: #A7ABB0; }
+  .wire .w-chips { display: flex; gap: 12px; margin-top: 9px; }
+  .wire .w-chips i { width: 64px; height: 15px; background: var(--wire-box); display: block; }
+  .wire .w-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 46px; }
+  .wire .w-grid i { height: 58px; background: var(--wire-box); display: block; }
+  .wire .w-slider { width: 100%; height: 44px; margin-top: 14px; background: var(--wire-box); display: grid; place-items: center; font-size: 19px; font-weight: 800; letter-spacing: .01em; color: var(--wire-ink); }
+  .wire .w-nav { margin-top: auto; width: calc(100% + 40px); height: 64px; background: #F7F7F8; display: flex; align-items: center; justify-content: space-around; position: relative; }
+  .wire .w-nav i { width: 18px; height: 18px; background: var(--wire-box); display: block; }
+  .wire .w-nav b { position: absolute; left: 50%; top: -17px; transform: translateX(-50%); width: 62px; height: 62px; border-radius: 50%; background: var(--wire-box); border: 5px solid #fff; }
+
+  .map-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .map-item { display: flex; gap: 13px; padding: 15px 16px; border-radius: 18px; background: var(--board-card); border: 1px solid var(--board-line); }
+  .map-num { flex: none; width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 12px; font-weight: 750; background: var(--accent-soft); color: var(--accent); }
+  .map-item b { display: block; font-size: 13px; font-weight: 650; color: var(--board-ink); margin-bottom: 2px; }
+  .map-item span { display: block; font-size: 12px; line-height: 1.5; color: var(--board-muted); }
+  @media (max-width: 980px) { .map { grid-template-columns: 1fr; } .map-list { grid-template-columns: 1fr; } .wire { display: none; } }
+
+  /* ================= molduras ================= */
+  .screens-row { display: flex; flex-wrap: wrap; gap: 44px 34px; align-items: flex-start; justify-content: center; }
+  .screen-item { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .screen-caption { max-width: 360px; text-align: center; font-size: 12px; line-height: 1.55; color: var(--board-muted); }
+  .screen-caption b { color: var(--board-ink-2); font-weight: 650; }
+
+  .phone {
+    position: relative; flex: none; width: 372px; height: 792px; padding: 8px;
+    background: #0A0E13; border-radius: 48px;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 24px 60px -18px rgba(0, 0, 0, .55), 0 50px 100px -40px rgba(0, 0, 0, .6);
+  }
+  html[data-theme="light"] .phone { box-shadow: 0 0 0 1px rgba(9, 18, 28, .1), 0 28px 60px -22px rgba(15, 30, 48, .35), 0 50px 90px -45px rgba(15, 30, 48, .3); }
+  .screen {
+    position: relative; width: 100%; height: 100%; border-radius: 40px; overflow: hidden;
+    background:
+      radial-gradient(260px 200px at 6% -4%, color-mix(in srgb, var(--accent) 36%, transparent), transparent 70%),
+      radial-gradient(290px 230px at 97% 0%, color-mix(in srgb, var(--accent-2) 26%, transparent), transparent 72%),
+      radial-gradient(320px 260px at 50% 32%, rgba(124, 92, 255, .08), transparent 70%),
+      var(--bg);
+    color: var(--ink);
+    display: flex; flex-direction: column;
+    font-size: 13px; line-height: 1.4;
+    transition: background .25s ease, color .25s ease;
+  }
+  html[data-theme="light"] .screen {
+    background:
+      radial-gradient(260px 200px at 6% -4%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+      radial-gradient(290px 230px at 97% 0%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 72%),
+      var(--bg);
+  }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 96px; height: 27px; border-radius: 20px; background: #000; z-index: 9; }
+  .status { flex: none; height: 46px; padding: 14px 24px 0; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 650; letter-spacing: -.01em; }
+  .status svg { display: block; opacity: .9; }
+
+  .app-body { flex: 1; min-height: 0; padding: 4px 16px 0; display: flex; flex-direction: column; overflow: hidden; }
+
+  .slabel { font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .card { background: linear-gradient(165deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .028)); border: 1px solid var(--line); border-radius: 24px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 18px 40px -26px rgba(0, 0, 0, .65); backdrop-filter: blur(14px); }
+  html[data-theme="light"] .card { background: linear-gradient(165deg, #FFFFFF, rgba(255, 255, 255, .8)); box-shadow: inset 0 1px 0 #FFFFFF, 0 16px 32px -24px rgba(20, 35, 70, .3); }
+  .card-soft { background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; }
+
+  .iconbtn { flex: none; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink-2); display: grid; place-items: center; padding: 0; cursor: default; }
+  .avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 750; background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border: 0; box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent), 0 6px 16px -6px var(--accent-glow); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 46px; padding: 0 18px; border-radius: 999px; border: 1px solid transparent; background: transparent; font-size: 13.5px; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; cursor: default; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: var(--accent-ink); box-shadow: 0 12px 26px -10px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, .35); }
+  .btn-outline { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); }
+  .btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+  .btn-xs { height: 32px; padding: 0 12px; border-radius: 999px; font-size: 11.5px; gap: 5px; }
+  .input { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-size: 13px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05); }
+  .input.area { align-items: flex-start; padding: 12px 13px; line-height: 1.5; white-space: normal; }
+  .field > label, .label-row > label { display: block; margin-bottom: 6px; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .label-row { display: flex; align-items: baseline; justify-content: space-between; }
+  .label-row small { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .helper { margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+
+  /* ================= início (glass) ================= */
+  .home-top { flex: none; height: 50px; display: grid; grid-template-columns: 38px 1fr 38px; align-items: center; }
+  .brand-g { justify-self: center; width: 40px; height: 40px; border-radius: 15px; display: grid; place-items: center; background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink); font-size: 20px; font-weight: 800; letter-spacing: -.04em; box-shadow: 0 10px 24px -8px var(--accent-glow), inset 0 1px 0 rgba(255, 255, 255, .4), 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+  .home-hero2 { margin-top: 20px; display: flex; flex-direction: column; align-items: center; flex: none; }
+  .hero-card { position: relative; width: 100%; padding: 23px 10px 0; text-align: center; overflow: visible; background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, .06)), rgba(255, 255, 255, .03) 52%); border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); }
+  html[data-theme="light"] .hero-card { background: linear-gradient(170deg, color-mix(in srgb, var(--accent) 12%, #FFFFFF), #FFFFFF 55%); }
+  .hero-card::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 75%, transparent), transparent 38%, transparent 62%, color-mix(in srgb, var(--accent-2) 65%, transparent)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+  .hero-month { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 11px; border-radius: 999px; background: #0B1020; border: 1px solid var(--line-strong); font-size: 10px; font-weight: 650; letter-spacing: .03em; color: var(--ink-2); white-space: nowrap; box-shadow: 0 6px 14px -8px rgba(0, 0, 0, .6); }
+  html[data-theme="light"] .hero-month { background: #FFFFFF; box-shadow: 0 6px 14px -10px rgba(20, 35, 70, .35); }
+  .hero-month i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .hero-amount { margin: 0; font-size: 42px; font-weight: 790; letter-spacing: -.05em; line-height: 1.04; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .hero-amount small { font-size: 20px; font-weight: 650; letter-spacing: -.02em; color: var(--ink-2); margin-right: 4px; vertical-align: 6px; }
+  .hero-sub { margin: 4px 0 0; font-size: 10.5px; color: var(--muted); }
+  .hero-split { display: grid; grid-template-columns: 1fr 1fr; margin-top: 13px; border-top: 1px solid var(--line); }
+  .hero-cell { padding: 10px 4px 12px; min-width: 0; }
+  .hero-cell + .hero-cell { border-left: 1px solid var(--line); }
+  .hero-cell span { display: inline-flex; align-items: center; gap: 4px; font-size: 8.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .hero-cell.in span .ic { color: var(--ok); }
+  .hero-cell.out span .ic { color: var(--danger); }
+  .hero-cell strong { display: block; margin-top: 3px; font-size: 14.5px; font-weight: 750; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .hero-cell.in strong { color: var(--ok); }
+  .voice-btn { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font-size: 11px; font-weight: 600; cursor: default; }
+  .voice-btn .ic { color: var(--accent); }
+
+  .tile-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; flex: none; }
+  .tile { position: relative; height: 96px; padding: 12px 13px 11px; border-radius: 24px; background: linear-gradient(160deg, color-mix(in srgb, var(--tint, var(--accent)) 15%, rgba(255, 255, 255, .05)), rgba(255, 255, 255, .028) 62%); border: 1px solid color-mix(in srgb, var(--tint, var(--accent)) 18%, var(--line)); display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09); }
+  html[data-theme="light"] .tile { background: linear-gradient(160deg, color-mix(in srgb, var(--tint, var(--accent)) 12%, #FFFFFF), #FFFFFF 62%); box-shadow: inset 0 1px 0 #FFFFFF; }
+  .tile::after { content: ""; position: absolute; right: -30px; top: -36px; width: 100px; height: 100px; border-radius: 50%; background: var(--tint, var(--accent)); opacity: .14; filter: blur(10px); pointer-events: none; }
+  .tile-top { display: flex; align-items: center; justify-content: space-between; }
+  .tile-ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--tint, var(--accent)) 20%, transparent); color: var(--tint, var(--accent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tint, var(--accent)) 22%, transparent); }
+  .tile-arrow { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .06); color: var(--ink-2); }
+  html[data-theme="light"] .tile-arrow { background: rgba(12, 24, 48, .05); }
+  .tile-arrow .ic { width: 12px; height: 12px; stroke-width: 2.2; }
+  .tile-bottom { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; position: relative; z-index: 1; }
+  .tile-bottom strong { font-size: 26px; font-weight: 790; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .tile-bottom span { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+  .tile.t-laudos { --tint: var(--accent); }
+  .tile.t-recibos { --tint: var(--blue); }
+  .tile.t-orcamentos { --tint: var(--amber); }
+  .tile.t-clientes { --tint: var(--violet); }
+
+  .slider-block { margin-top: 14px; flex: none; }
+  .slider-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; padding: 0 2px; }
+  .slider-head strong { font-size: 12px; font-weight: 650; letter-spacing: -.01em; }
+  .slider-head span { font-size: 10.5px; font-weight: 600; color: var(--accent); display: inline-flex; align-items: center; gap: 3px; }
+  .slider-track { display: flex; gap: 10px; overflow: hidden; }
+  .slide-card { flex: none; width: 304px; height: 96px; border-radius: 23px; display: flex; align-items: stretch; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 24%, rgba(255, 255, 255, .05)), rgba(255, 255, 255, .03) 62%); border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1); }
+  html[data-theme="light"] .slide-card { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, #FFFFFF), #FFFFFF 62%); box-shadow: inset 0 1px 0 #FFFFFF; }
+  .slide-rail { flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-right: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line)); }
+  .slide-rail strong { font-size: 20px; font-weight: 780; letter-spacing: -.035em; font-variant-numeric: tabular-nums; line-height: 1; }
+  .slide-rail span { font-size: 8px; font-weight: 700; letter-spacing: .12em; color: var(--muted); }
+  .slide-body { flex: 1; min-width: 0; padding: 12px 12px 11px; display: flex; flex-direction: column; justify-content: space-between; }
+  .slide-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+  .slide-top strong { font-size: 12px; font-weight: 650; line-height: 1.3; }
+  .slide-tag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); font-size: 9.5px; font-weight: 700; }
+  .slide-tag i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+  .slide-addr { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slide-peek { flex: none; width: 34px; height: 96px; border-radius: 23px; background: var(--surface); border: 1px solid var(--line); opacity: .6; }
+  .slider-dots { display: flex; justify-content: center; gap: 5px; margin-top: 9px; }
+  .slider-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line-strong); }
+  .slider-dots i.on { width: 16px; border-radius: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  .dock { flex: none; margin: 0 10px 10px; height: 66px; border-radius: 30px; background: color-mix(in srgb, var(--surface-2) 90%, transparent); border: 1px solid var(--line); backdrop-filter: blur(18px); display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 0 8px; position: relative; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 16px 30px -20px rgba(0, 0, 0, .7); }
+  .dock-item { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 9px; font-weight: 600; color: var(--muted); padding: 6px 4px; border-radius: 16px; }
+  .dock-item.on { color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .dock-new { justify-self: center; width: 56px; height: 56px; margin-top: -32px; border-radius: 50%; border: 0; background: linear-gradient(140deg, var(--accent), var(--accent-2)); color: var(--accent-ink); display: grid; place-items: center; box-shadow: 0 0 0 5px color-mix(in srgb, var(--bg) 92%, transparent), 0 0 0 6px color-mix(in srgb, var(--accent) 35%, transparent), 0 14px 28px -8px var(--accent-glow); }
+  .dock-new .ic { width: 24px; height: 24px; stroke-width: 2.4; }
+  .dock-new span { display: none; }
+
+  /* acentos para o tema claro (mantém contraste em texto e botões) */
+  html[data-theme="light"][data-accent="eletrico"] { --accent: #5B4BE8; --accent-2: #0EA5C6; --accent-ink: #FFFFFF; --accent-glow: rgba(91, 75, 232, .32); }
+  html[data-theme="light"][data-accent="aurora"] { --accent: #0E9E8A; --accent-2: #1E6FE0; --accent-ink: #FFFFFF; --accent-glow: rgba(14, 158, 138, .35); }
+  html[data-theme="light"][data-accent="sunset"] { --accent: #EE6B35; --accent-2: #E23C7A; --accent-ink: #FFFFFF; --accent-glow: rgba(238, 107, 53, .3); }
+  html[data-theme="light"][data-accent="menta"] { --accent: #4E8A12; --accent-2: #17966A; --accent-ink: #FFFFFF; --accent-glow: rgba(78, 138, 18, .28); }
+
+  /* ================= laudo (wizard) ================= */
+  .topbar { flex: none; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 0; }
+  .topbar-title { font-size: 15px; font-weight: 700; letter-spacing: -.02em; }
+  .topbar .spacer { flex: 1; }
+  .pill-saved { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 10px; font-weight: 600; color: var(--muted); }
+  .pill-saved i { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+  .steps { flex: none; padding: 2px 0 0; }
+  .steps-meta { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 7px; }
+  .steps-name { font-size: 12px; font-weight: 650; color: var(--ink-2); }
+  .steps-bars { display: flex; gap: 4px; }
+  .steps-bars i { flex: 1; height: 4px; border-radius: 99px; background: var(--surface-3); transition: flex .2s ease; }
+  .steps-bars i.done { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+  .steps-bars i.now { flex: 2.6; background: linear-gradient(90deg, var(--accent), var(--accent-2)); box-shadow: 0 0 12px var(--accent-glow); }
+
+  .wiz-body { flex: 1; min-height: 0; padding: 14px 0 0; display: flex; flex-direction: column; gap: 11px; overflow: hidden; }
+  .form-card { padding: 15px 15px 14px; }
+  .form-card .slabel { display: block; margin-bottom: 12px; }
+  .field + .field { margin-top: 11px; }
+  .input.placeholder { color: var(--muted); }
+  .input .ic { color: var(--muted); margin-right: 8px; }
+  .btn-add { width: 100%; height: 40px; margin-top: 11px; border-radius: 999px; border: 1px dashed var(--line-strong); background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: default; }
+  .btn-add .ic { color: var(--accent); width: 16px; height: 16px; }
+  .fixed-note { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
+  .fixed-note .ic { color: var(--ok); width: 15px; height: 15px; }
+  .wiz-note { margin: 0; padding: 0 4px; font-size: 11px; line-height: 1.5; color: var(--muted); }
+  .wiz-note strong { color: var(--ink-2); font-weight: 650; }
+  .wiz-foot { flex: none; display: grid; grid-template-columns: 1fr 1.4fr; gap: 9px; padding: 10px 0 12px; }
+  .wiz-foot .btn { height: 48px; }
+
+  .pay-list { display: flex; flex-direction: column; gap: 7px; }
+  .pay-row { display: flex; align-items: center; gap: 10px; height: 43px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; font-weight: 550; }
+  .pay-row .box { flex: none; width: 20px; height: 20px; border-radius: 7px; border: 1.5px solid var(--line-strong); display: grid; place-items: center; color: transparent; }
+  .pay-row .box .ic { width: 13px; height: 13px; stroke-width: 3; }
+  .pay-row .pay-ico { margin-left: auto; color: var(--muted); width: 17px; height: 17px; }
+  .pay-row.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 9%, var(--surface-2)); }
+  .pay-row.on .box { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-ink); }
+  .pay-row.on .pay-ico { color: var(--accent); }
+  .pay-summary { display: flex; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--surface)), var(--surface) 62%); border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--line)); }
+  .pay-summary .dot { flex: none; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .pay-summary strong { display: block; font-size: 12px; font-weight: 650; }
+  .pay-summary span { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+
+  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .photo-slot { position: relative; aspect-ratio: 1; border-radius: 18px; overflow: hidden; border: 1px dashed var(--line-strong); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font-size: 10px; font-weight: 600; }
+  .photo-slot .ic { width: 20px; height: 20px; }
+  .photo-slot.filled { border: 1px solid var(--line); }
+  .photo-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .photo-slot .edit-badge { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; background: rgba(7, 9, 13, .7); backdrop-filter: blur(8px); color: #fff; display: grid; place-items: center; z-index: 2; }
+  .photo-slot .edit-badge .ic { width: 12px; height: 12px; }
+  .photo-label-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  .photo-label-row .mini { height: 32px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+  .photo-label-row .mini.off { color: var(--muted); border-style: dashed; background: transparent; }
+
+  /* ================= financeiro ================= */
+  .fin-body { padding-top: 4px; gap: 11px; }
+  .month-row { display: flex; align-items: center; justify-content: space-between; }
+  .month-row strong { font-size: 19px; letter-spacing: -.02em; font-weight: 750; }
+  .year { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .month-nav { display: flex; gap: 6px; }
+  .month-nav .iconbtn { width: 32px; height: 32px; border-radius: 11px; }
+  .fin-hero { padding: 14px 14px 12px; background: linear-gradient(150deg, color-mix(in srgb, var(--accent) 17%, var(--surface)), var(--surface) 56%); border-color: color-mix(in srgb, var(--accent) 24%, var(--line)); flex: none; }
+  .fin-big { display: block; margin-top: 5px; font-size: 30px; font-weight: 760; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--ok); }
+  .fin-split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 11px; }
+  .fin-cell { padding: 9px 10px; border-radius: 14px; background: color-mix(in srgb, var(--bg) 45%, transparent); border: 1px solid var(--line); }
+  .fin-cell span { display: flex; align-items: center; justify-content: space-between; font-size: 9px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+  .fin-cell span .ic { width: 12px; height: 12px; }
+  .fin-cell strong { display: block; margin-top: 3px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .btn-block { width: 100%; flex: none; }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px; flex: none; }
+  .sec-head h2 { margin: 0; font-size: 12.5px; font-weight: 650; letter-spacing: -.01em; }
+  .sec-head a { font-size: 11px; font-weight: 600; color: var(--accent); text-decoration: none; }
+  .cat-card { padding: 12px 14px 13px; display: flex; flex-direction: column; gap: 10px; flex: none; }
+  .cat-top { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-2); }
+  .cat-top strong { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+  .bar { height: 5px; margin-top: 5px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .list-card { padding: 0; overflow: hidden; flex: none; }
+  .entry { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 13px; }
+  .entry + .entry { border-top: 1px solid var(--line); }
+  .entry-main { min-width: 0; }
+  .entry-main strong { display: block; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-main span { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .amt { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  /* ================= equipe / dependente ================= */
+  .team-top { gap: 9px; }
+  .team-title { flex: 1; min-width: 0; }
+  .team-title strong { display: block; font-size: 13.5px; font-weight: 700; letter-spacing: -.015em; }
+  .team-title span { display: block; font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .tabs { flex: none; display: flex; gap: 6px; padding: 2px 14px 0; height: 42px; align-items: center; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 90%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs span { flex: none; display: inline-flex; align-items: center; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 10.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .tabs span.on { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: transparent; color: var(--accent-ink); font-weight: 700; box-shadow: 0 6px 16px -8px var(--accent-glow); }
+  .team-body { padding-top: 12px; gap: 9px; }
+  .team-body .slabel { display: block; margin-bottom: 1px; }
+  .rec-item { padding: 11px 13px; border-radius: 18px; flex: none; }
+  .rec-top { display: flex; justify-content: space-between; align-items: baseline; }
+  .rec-top strong { font-size: 12px; font-weight: 650; }
+  .rec-top span { font-size: 10px; color: var(--muted); }
+  .rec-sub { font-size: 10.5px; color: var(--ink-2); margin-top: 2px; }
+  .rec-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; font-size: 10.5px; color: var(--muted); }
+  .link-accent { display: inline-flex; align-items: center; gap: 3px; color: var(--accent); font-weight: 650; }
+  .detail-card { padding: 12px 13px; border-radius: 18px; flex: none; background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 13%, var(--surface)), var(--surface) 62%); border-color: color-mix(in srgb, var(--accent) 24%, var(--line)); }
+  .detail-head { font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); margin-bottom: 9px; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .detail-grid span { display: block; font-size: 8.5px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .detail-grid strong { display: block; font-size: 11.5px; font-weight: 600; margin-top: 1px; }
+  .detail-actions { display: flex; gap: 6px; margin-top: 11px; }
+  .detail-actions .btn { flex: 1; padding: 0 4px; }
+
+  /* ================= documento A4 ================= */
+  .doc-wrap { display: flex; justify-content: center; width: 100%; }
+  .paper {
+    --doc-accent: color-mix(in srgb, var(--accent) 58%, #06262C);
+    width: 452px; min-height: 650px; padding: 30px 32px 24px;
+    background: #FFFFFF; color: #1B2226; border-radius: 8px;
+    box-shadow: 0 30px 70px -28px rgba(0, 0, 0, .55), 0 0 0 1px rgba(0, 0, 0, .06);
+    display: flex; flex-direction: column;
+    font-size: 9px; line-height: 1.5;
+  }
+  .doc-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .doc-logo { height: 46px; width: auto; }
+  .doc-company { text-align: right; font-size: 7.5px; line-height: 1.55; color: #68737B; }
+  .doc-company strong { display: block; font-size: 8.5px; letter-spacing: .06em; color: #1B2226; }
+  .doc-rule { height: 1px; margin: 12px 0; background: #E2E6E9; }
+  .doc-title-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; }
+  .doc-title-row h1 { margin: 0; font-size: 16px; letter-spacing: .06em; font-weight: 750; color: #12191D; }
+  .doc-meta { text-align: right; line-height: 1.45; }
+  .doc-meta strong { display: block; font-size: 10px; font-weight: 700; }
+  .doc-meta span { font-size: 8px; color: #68737B; }
+  .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 16px; padding: 10px 12px; border-radius: 6px; background: #F4F6F7; }
+  .doc-grid .span2 { grid-column: span 2; }
+  .doc-grid span { display: block; font-size: 6.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7A858D; }
+  .doc-grid strong { display: block; font-size: 8.5px; font-weight: 600; color: #1B2226; margin-top: 1px; }
+  .doc-sec { margin-top: 13px; }
+  .doc-sec h2 { margin: 0 0 5px; padding-bottom: 4px; border-bottom: 1px solid #E2E6E9; font-size: 7.5px; font-weight: 750; letter-spacing: .1em; text-transform: uppercase; color: var(--doc-accent); }
+  .doc-sec p { margin: 0; font-size: 9px; line-height: 1.6; color: #2C353A; }
+  .doc-service { padding: 4px 8px 4px 10px; border-left: 2px solid var(--doc-accent); margin-top: 4px; font-size: 9px; font-weight: 600; }
+  .doc-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .doc-photos figure { margin: 0; }
+  .doc-photos img { width: 100%; height: 84px; object-fit: cover; border-radius: 5px; display: block; }
+  .doc-photos figcaption { margin-top: 3px; font-size: 7px; color: #68737B; text-align: center; }
+  .doc-sign { width: 62%; margin: 16px auto 0; text-align: center; color: #2C353A; }
+  .doc-sign-date { margin-bottom: 2px; font-size: 8.5px; font-weight: 600; }
+  .doc-sign-space { position: relative; height: 34px; }
+  .doc-sign .scribble { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); width: 94px; height: 29px; fill: none; stroke: #2C3A40; stroke-width: 1.5; stroke-linecap: round; opacity: .8; }
+  .doc-sign-line { border-top: 1px solid #3A454B; }
+  .doc-sign strong { display: block; margin-top: 3px; font-size: 8.5px; font-weight: 700; letter-spacing: .05em; }
+  .doc-sign span { display: block; font-size: 8.5px; }
+  .doc-sign small { display: block; font-size: 7.5px; color: #7A858D; }
+  .doc-foot { margin-top: auto; padding-top: 16px; font-size: 7.5px; color: #7A858D; text-align: center; }
+
+  /* ================= fechamento ================= */
+  .principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .principle { padding: 16px 17px; border-radius: 18px; background: var(--board-card); border: 1px solid var(--board-line); }
+  .principle b { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 650; color: var(--board-ink); }
+  .principle span { font-size: 12px; line-height: 1.55; color: var(--board-muted); }
+  .board-foot { margin-top: 44px; padding-top: 20px; border-top: 1px solid var(--board-line); font-size: 12px; color: var(--board-muted); text-align: center; }
+
+  @media (max-width: 900px) {
+    .principles { grid-template-columns: 1fr 1fr; }
+    .board { padding: 34px 20px 54px; }
+    .controls { max-width: none; width: 100%; }
+    .board-head { align-items: flex-start; }
+  }
+  @media (max-width: 520px) {
+    .board { padding: 24px 12px 44px; }
+    .board-head h1 { font-size: 28px; }
+    .screens-row { gap: 34px 16px; }
+    .principles { grid-template-columns: 1fr; }
+    .phone { zoom: .80; }
+    .paper { zoom: .70; }
+    .screen-item { width: 100%; }
+    .screen-caption { max-width: 300px; }
+  }
+</style>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M14 3v4h4M9.5 12h5M9.5 15.5h5"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21z"/><path d="M9.5 8.5h5M9.5 12.5h5"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3.5h6v1M9 10h6M9 13.5h6M9 17h3.5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M16 5.6a3 3 0 0 1 0 5.8M17.5 14.8c1.7.6 2.8 2.2 3.1 4.7"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="15" rx="3"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H18a2 2 0 0 1 2 2v10.5a2 2 0 0 1-2 2H6.5A2.5 2.5 0 0 1 4 17z"/><path d="M4 8.5h13"/><path d="M15.2 12.6h2.6"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></symbol>
+  <symbol id="i-arrow-down-left" viewBox="0 0 24 24"><path d="M17 7 7 17M15 17H7V9"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5"/></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12 15 18.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="4.5" width="16" height="15" rx="2.5"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4.5 16.5 4.5-4 3.5 3 2.5-2 4.5 4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 3.8h4M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.4h6.4a1.5 1.5 0 0 0 1.5-1.4l.8-12M10 10.5v6M14 10.5v6"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19.5 8.7a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8z"/><path d="m13.8 6 4.2 4.2"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.5 5 6.2v5.4c0 4.3 2.9 7.6 7 8.9 4.1-1.3 7-4.6 7-8.9V6.2z"/><path d="m9 12 2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.5c3.4 4.2 6 7.3 6 10.6a6 6 0 0 1-12 0c0-3.3 2.6-6.4 6-10.6z"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M3.5 10h17M7 14.5h4"/></symbol>
+  <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.6 9.6h.01M17.4 14.4h.01"/></symbol>
+  <symbol id="i-pix" viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/><path d="M12 8.5 15.5 12 12 15.5 8.5 12z"/></symbol>
+  <symbol id="i-bank" viewBox="0 0 24 24"><path d="M4 9.5 12 4l8 5.5M5.5 9.5v8.5M9.8 9.5v8.5M14.2 9.5v8.5M18.5 9.5v8.5M4 18.5h16"/></symbol>
+</svg>
+
+<div class="board">
+  <header class="board-head">
+    <div>
+      <p class="board-kicker"><i></i>Proposta visual 03 · variação da aprovada</p>
+      <h1>A mesma ideia, com acabamento <em>em vidro e aurora</em>.</h1>
+      <p class="lede">A proposta 02, que você gostou, está guardada em <strong>design-proposta-02.html</strong>. Esta é uma variação em cima dela: mesma estrutura (G no topo, lucro do mês em destaque, atalhos 2×2, agenda deslizando, + flutuante e <strong>Relatório como etapa 3</strong>), agora com <strong>cartões de vidro fosco</strong>, fundo com aurora, cantos mais suaves e uma nova cor padrão. Também tirei a assinatura do cliente: o documento tem só a assinatura do responsável técnico.</p>
+    </div>
+    <div class="controls">
+      <p class="cap">Cor de destaque</p>
+      <div class="swatches">
+        <button type="button" class="swatch" data-accent="eletrico" aria-pressed="true" style="--sw: linear-gradient(135deg, #8B7BFF, #22D3EE)"><i></i>Elétrico</button>
+        <button type="button" class="swatch" data-accent="aurora" aria-pressed="false" style="--sw: linear-gradient(135deg, #2DE2C4, #2F8BFF)"><i></i>Aurora</button>
+        <button type="button" class="swatch" data-accent="sunset" aria-pressed="false" style="--sw: linear-gradient(135deg, #FF9E64, #FF4D8D)"><i></i>Pôr do sol</button>
+        <button type="button" class="swatch" data-accent="menta" aria-pressed="false" style="--sw: linear-gradient(135deg, #A9F26B, #2ED3A5)"><i></i>Menta</button>
+      </div>
+      <p class="cap" style="margin-top: 4px">Tema</p>
+      <div class="seg" id="themeSeg">
+        <button type="button" data-theme="dark" aria-pressed="true"><svg class="ic ic-xs"><use href="#i-drop"/></svg>Escuro</button>
+        <button type="button" data-theme="light" aria-pressed="false">Claro</button>
+      </div>
+      <p class="note">Clique para testar: todas as telas mudam junto. No app, a escolha fica salva para o seu usuário.</p>
+    </div>
+  </header>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>Da sua ideia para o app</h2><span>o esboço que você mandou, traduzido tela a tela</span></div>
+    <div class="map">
+      <div class="wire" aria-hidden="true">
+        <div class="w-g">G</div>
+        <div class="w-amount">R$ 3.480</div>
+        <div class="w-chips"><i></i><i></i></div>
+        <div class="w-grid"><i></i><i></i><i></i><i></i></div>
+        <div class="w-slider">AGENDA</div>
+        <div class="w-nav"><i></i><i></i><b></b><i></i><i></i></div>
+      </div>
+      <div class="map-list">
+        <div class="map-item"><span class="map-num">1</span><div><b>G no topo, marca limpa</b><span>O “G” luminoso vira a âncora visual da home. Os dados da empresa e a logo completa continuam no PDF.</span></div></div>
+        <div class="map-item"><span class="map-num">2</span><div><b>Lucro do mês em destaque</b><span>O maior número da tela. Logo abaixo, entradas e gastos do mês em dois chips clicáveis.</span></div></div>
+        <div class="map-item"><span class="map-num">3</span><div><b>Atalhos em grade 2×2</b><span>Laudos, Recibos, Orçamentos e Clientes com contagem, ícone e seta — cada um com sua cor de apoio.</span></div></div>
+        <div class="map-item"><span class="map-num">4</span><div><b>Agenda deslizando</b><span>Cartões com horário, status e cliente. “Confirmado” em verde, como você já usa hoje.</span></div></div>
+        <div class="map-item"><span class="map-num">5</span><div><b>Botão + flutuante</b><span>No centro da barra inferior, cria um laudo a partir de qualquer tela — o mesmo fluxo de sempre.</span></div></div>
+        <div class="map-item"><span class="map-num">6</span><div><b>Escuro por padrão, claro opcional</b><span>A mesma linguagem nos dois temas, com a cor de destaque escolhida por você.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>01 · Início</h2><span>visão geral, atalhos e agenda</span></div>
+    <div class="screens-row">
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body">
+              <div class="home-top">
+                <button type="button" class="iconbtn round" aria-label="Ajustes"><svg class="ic ic-sm"><use href="#i-gear"/></svg></button>
+                <span class="brand-g">G</span>
+                <span class="avatar">JR</span>
+              </div>
+              <div class="home-hero2">
+                <div class="hero-card card">
+                  <span class="hero-month"><i></i>Dezembro · 2026</span>
+                  <p class="hero-amount"><small>R$</small>3.480,00</p>
+                  <p class="hero-sub">Lucro do mês · visão geral</p>
+                  <div class="hero-split">
+                    <div class="hero-cell in"><span><svg class="ic ic-xs"><use href="#i-arrow-down-left"/></svg>Entradas do mês</span><strong>+ R$ 5.200,00</strong></div>
+                    <div class="hero-cell out"><span><svg class="ic ic-xs"><use href="#i-arrow-up-right"/></svg>Gastos do mês</span><strong>− R$ 1.720,00</strong></div>
+                  </div>
+                </div>
+                <button type="button" class="voice-btn"><svg class="ic ic-xs"><use href="#i-mic"/></svg>Lançar por voz</button>
+              </div>
+              <div class="tile-grid">
+                <div class="tile t-laudos">
+                  <div class="tile-top"><span class="tile-ico"><svg class="ic"><use href="#i-file"/></svg></span><span class="tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></div>
+                  <div class="tile-bottom"><strong>12</strong><span>Laudos</span></div>
+                </div>
+                <div class="tile t-recibos">
+                  <div class="tile-top"><span class="tile-ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span class="tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></div>
+                  <div class="tile-bottom"><strong>8</strong><span>Recibos</span></div>
+                </div>
+                <div class="tile t-orcamentos">
+                  <div class="tile-top"><span class="tile-ico"><svg class="ic"><use href="#i-clipboard"/></svg></span><span class="tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></div>
+                  <div class="tile-bottom"><strong>5</strong><span>Orçamentos</span></div>
+                </div>
+                <div class="tile t-clientes">
+                  <div class="tile-top"><span class="tile-ico"><svg class="ic"><use href="#i-users"/></svg></span><span class="tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></div>
+                  <div class="tile-bottom"><strong>14</strong><span>Clientes</span></div>
+                </div>
+              </div>
+              <div class="slider-block">
+                <div class="slider-head"><strong>Agenda de hoje</strong><span>Ver agenda <svg class="ic ic-xs"><use href="#i-chevron-right"/></svg></span></div>
+                <div class="slider-track">
+                  <div class="slide-card">
+                    <div class="slide-rail"><strong>08:30</strong><span>HOJE</span></div>
+                    <div class="slide-body">
+                      <div class="slide-top"><strong>Maria Oliveira · Caça vazamentos</strong><span class="slide-tag"><i></i>Confirmado</span></div>
+                      <span class="slide-addr">Rua das Flores, 120 · Centro</span>
+                    </div>
+                  </div>
+                  <div class="slide-peek"></div>
+                </div>
+                <div class="slider-dots"><i class="on"></i><i></i><i></i></div>
+              </div>
+            </div>
+            <nav class="dock">
+              <span class="dock-item on"><svg class="ic ic-sm"><use href="#i-home"/></svg>Início</span>
+              <span class="dock-item"><svg class="ic ic-sm"><use href="#i-file"/></svg>Laudos</span>
+              <span class="dock-new"><svg class="ic"><use href="#i-plus"/></svg></span>
+              <span class="dock-item"><svg class="ic ic-sm"><use href="#i-calendar"/></svg>Agenda</span>
+              <span class="dock-item"><svg class="ic ic-sm"><use href="#i-wallet"/></svg>Financeiro</span>
+            </nav>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Início · vidro e aurora</b> · A sua ideia com o lucro do mês dentro de um cartão de vidro (entradas e gastos na mesma peça), atalhos 2×2, agenda com trilho de horário e o + flutuante com anel luminoso.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>02 · Laudo em 6 passos</h2><span>Cliente · Serviço · Relatório · Pagamento · Fotos · Revisar</span></div>
+    <div class="screens-row">
+      <!-- LAUDO · PASSO 2 · SERVIÇO -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body">
+              <header class="topbar">
+                <button type="button" class="iconbtn" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg></button>
+                <span class="topbar-title">Novo laudo</span>
+                <span class="spacer"></span>
+                <span class="pill-saved"><i></i>Salvo neste aparelho</span>
+              </header>
+              <div class="steps">
+                <div class="steps-meta"><span class="slabel">Passo 2 de 6</span><span class="steps-name">Serviço</span></div>
+                <div class="steps-bars"><i class="done"></i><i class="now"></i><i></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="wiz-body">
+                <div class="form-card card">
+                  <span class="slabel">Serviços oferecidos</span>
+                  <div class="field">
+                    <label>Serviço 1</label>
+                    <div class="input">Caça vazamentos e serviço hidráulico</div>
+                  </div>
+                  <div class="field">
+                    <label>Serviço 2</label>
+                    <div class="input">Troca de reparo</div>
+                  </div>
+                  <button type="button" class="btn-add"><svg class="ic"><use href="#i-plus"/></svg>Adicionar serviço</button>
+                  <div class="fixed-note"><svg class="ic"><use href="#i-shield"/></svg>Garantia de 90 dias para o serviço executado.</div>
+                </div>
+                <p class="wiz-note">Cada serviço guarda só o nome do que foi executado. A descrição do problema e do reparo fica na etapa seguinte, <strong>Relatório</strong>.</p>
+              </div>
+              <div class="wiz-foot">
+                <button type="button" class="btn btn-outline">Voltar</button>
+                <button type="button" class="btn btn-primary">Próximo <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Laudo · passo 2 · Serviço</b> · Só os serviços executados, um por bloco, com “Adicionar serviço”. Sem campo de relatório aqui dentro.</p>
+      </div>
+
+      <!-- LAUDO · PASSO 3 · RELATÓRIO -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body">
+              <header class="topbar">
+                <button type="button" class="iconbtn" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg></button>
+                <span class="topbar-title">Novo laudo</span>
+                <span class="spacer"></span>
+                <span class="pill-saved"><i></i>Salvo neste aparelho</span>
+              </header>
+              <div class="steps">
+                <div class="steps-meta"><span class="slabel">Passo 3 de 6</span><span class="steps-name">Relatório</span></div>
+                <div class="steps-bars"><i class="done"></i><i class="done"></i><i class="now"></i><i></i><i></i><i></i></div>
+              </div>
+              <div class="wiz-body">
+                <div class="form-card card">
+                  <span class="slabel">Relatório</span>
+                  <div class="field">
+                    <div class="label-row"><label>Relatório do serviço</label><small>184/280</small></div>
+                    <div class="input area" style="min-height: 156px">Vazamento localizado na caixa acoplada do banheiro social. Foi trocado o reparo, a vedação e o flexível; pressão testada e local liberado sem vazamentos.</div>
+                  </div>
+                  <p class="helper" style="margin-top: 12px">Descreva o problema encontrado e o reparo executado. Esse texto vira a seção <strong>RELATÓRIO</strong> do PDF, como um tópico próprio — acima de <strong>SERVIÇOS</strong>.</p>
+                </div>
+                <p class="wiz-note">Etapa nova no lugar certo: o passo 2 continua só com serviços, e o relatório ganhou o passo 3, com o texto do laudo inteiro em um único campo.</p>
+              </div>
+              <div class="wiz-foot">
+                <button type="button" class="btn btn-outline">Voltar</button>
+                <button type="button" class="btn btn-primary">Próximo <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Laudo · passo 3 · Relatório</b> · O tópico ganhou vida própria: 1 Cliente, 2 Serviço, 3 Relatório, 4 Pagamento, 5 Fotos, 6 Revisar.</p>
+      </div>
+
+      <!-- LAUDO · PASSO 4 · PAGAMENTO -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body">
+              <header class="topbar">
+                <button type="button" class="iconbtn" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg></button>
+                <span class="topbar-title">Novo laudo</span>
+                <span class="spacer"></span>
+                <span class="pill-saved"><i></i>Salvo neste aparelho</span>
+              </header>
+              <div class="steps">
+                <div class="steps-meta"><span class="slabel">Passo 4 de 6</span><span class="steps-name">Pagamento</span></div>
+                <div class="steps-bars"><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i><i></i><i></i></div>
+              </div>
+              <div class="wiz-body">
+                <div class="form-card card">
+                  <span class="slabel">Forma de pagamento</span>
+                  <div class="pay-list">
+                    <div class="pay-row on"><span class="box"><svg class="ic"><use href="#i-check"/></svg></span>Pix<svg class="ic pay-ico"><use href="#i-pix"/></svg></div>
+                    <div class="pay-row"><span class="box"><svg class="ic"><use href="#i-check"/></svg></span>Cartão de crédito<svg class="ic pay-ico"><use href="#i-card"/></svg></div>
+                    <div class="pay-row"><span class="box"><svg class="ic"><use href="#i-check"/></svg></span>Cartão de débito<svg class="ic pay-ico"><use href="#i-card"/></svg></div>
+                    <div class="pay-row on"><span class="box"><svg class="ic"><use href="#i-check"/></svg></span>Dinheiro<svg class="ic pay-ico"><use href="#i-cash"/></svg></div>
+                    <div class="pay-row"><span class="box"><svg class="ic"><use href="#i-check"/></svg></span>Transferência<svg class="ic pay-ico"><use href="#i-bank"/></svg></div>
+                  </div>
+                </div>
+                <div class="pay-summary">
+                  <span class="dot"><svg class="ic ic-sm"><use href="#i-wallet"/></svg></span>
+                  <div><strong>Pix + Dinheiro</strong><span>2 formas selecionadas · total R$ 450,00</span></div>
+                </div>
+                <p class="wiz-note">Vários meios no mesmo laudo, com caixas de seleção simples. O resumo confirma o que vai para o PDF.</p>
+              </div>
+              <div class="wiz-foot">
+                <button type="button" class="btn btn-outline">Voltar</button>
+                <button type="button" class="btn btn-primary">Próximo <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Laudo · passo 4 · Pagamento</b> · O mesmo pagamento múltiplo de hoje, agora com destaque na cor escolhida e resumo claro.</p>
+      </div>
+
+      <!-- LAUDO · PASSO 5 · FOTOS -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body">
+              <header class="topbar">
+                <button type="button" class="iconbtn" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg></button>
+                <span class="topbar-title">Novo laudo</span>
+                <span class="spacer"></span>
+                <span class="pill-saved"><i></i>Salvo neste aparelho</span>
+              </header>
+              <div class="steps">
+                <div class="steps-meta"><span class="slabel">Passo 5 de 6</span><span class="steps-name">Fotos</span></div>
+                <div class="steps-bars"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="now"></i><i></i></div>
+              </div>
+              <div class="wiz-body">
+                <div class="form-card card">
+                  <span class="slabel">Fotos do serviço</span>
+                  <div class="photo-grid">
+                    <div class="photo-slot filled">
+                      <img src="assets/demo-antes.jpg" alt="Foto do serviço">
+                      <span class="edit-badge"><svg class="ic"><use href="#i-edit"/></svg></span>
+                    </div>
+                    <div class="photo-slot"><svg class="ic"><use href="#i-camera"/></svg>Câmera</div>
+                    <div class="photo-slot"><svg class="ic"><use href="#i-image"/></svg>Galeria</div>
+                  </div>
+                  <div class="photo-label-row">
+                    <span class="mini">Antes</span>
+                    <span class="mini off">Foto 2</span>
+                    <span class="mini off">Foto 3</span>
+                  </div>
+                  <div class="fixed-note"><svg class="ic"><use href="#i-shield"/></svg>Opcional: de 0 a 3 fotos. Toque na miniatura para ajustar.</div>
+                </div>
+                <p class="wiz-note">Câmera ou galeria, legenda editável, ajuste pela miniatura e exclusão. Sem foto obrigatória — e sem ícones coloridos.</p>
+              </div>
+              <div class="wiz-foot">
+                <button type="button" class="btn btn-outline">Voltar</button>
+                <button type="button" class="btn btn-primary">Próximo <svg class="ic ic-sm"><use href="#i-arrow-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Laudo · passo 5 · Fotos</b> · Miniaturas com o mesmo toque para ajustar, câmera e galeria lado a lado, e a garantia de sempre no rodapé.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>03 · Financeiro e equipe</h2><span>números claros e o sistema do dependente nas mãos do dono</span></div>
+    <div class="screens-row">
+      <!-- FINANCEIRO -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <div class="app-body fin-body">
+              <header class="topbar">
+                <button type="button" class="iconbtn" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-arrow-left"/></svg></button>
+                <span class="topbar-title">Financeiro</span>
+                <span class="spacer"></span>
+                <button type="button" class="iconbtn" aria-label="Lançar por voz"><svg class="ic ic-sm"><use href="#i-mic"/></svg></button>
+              </header>
+              <div class="month-row">
+                <div style="display:flex;align-items:baseline;gap:7px"><strong>Dezembro</strong><span class="year">2026</span></div>
+                <div class="month-nav">
+                  <button type="button" class="iconbtn" aria-label="Mês anterior"><svg class="ic ic-xs"><use href="#i-chevron-left"/></svg></button>
+                  <button type="button" class="iconbtn" aria-label="Próximo mês"><svg class="ic ic-xs"><use href="#i-chevron-right"/></svg></button>
+                </div>
+              </div>
+              <div class="fin-hero card">
+                <span class="slabel">Lucro do mês</span>
+                <strong class="fin-big">R$ 3.480,00</strong>
+                <div class="fin-split">
+                  <div class="fin-cell"><span>Entradas do mês <svg class="ic"><use href="#i-chevron-right"/></svg></span><strong class="pos">+ R$ 5.200,00</strong></div>
+                  <div class="fin-cell"><span>Gastos do mês <svg class="ic"><use href="#i-chevron-right"/></svg></span><strong>− R$ 1.720,00</strong></div>
+                </div>
+              </div>
+              <button type="button" class="btn btn-primary btn-block"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Novo lançamento</button>
+              <div class="sec-head"><h2>Gastos por categoria</h2><a href="#" onclick="return false">Histórico</a></div>
+              <div class="cat-card card">
+                <div class="cat-row">
+                  <div class="cat-top"><span>Automóvel</span><strong>R$ 640,00</strong></div>
+                  <div class="bar"><i style="width:62%"></i></div>
+                </div>
+                <div class="cat-row">
+                  <div class="cat-top"><span>Materiais</span><strong>R$ 530,00</strong></div>
+                  <div class="bar"><i style="width:51%;opacity:.72"></i></div>
+                </div>
+                <div class="cat-row">
+                  <div class="cat-top"><span>Outros</span><strong>R$ 240,00</strong></div>
+                  <div class="bar"><i style="width:23%;opacity:.5"></i></div>
+                </div>
+              </div>
+              <div class="sec-head"><h2>Últimos lançamentos</h2><a href="#" onclick="return false">Extrato</a></div>
+              <div class="list-card card">
+                <div class="entry">
+                  <div class="entry-main"><strong>Pix recebido · Laudo Nº 2648</strong><span>Hoje · Maria Oliveira</span></div>
+                  <span class="amt pos">+ R$ 450,00</span>
+                </div>
+                <div class="entry">
+                  <div class="entry-main"><strong>Posto Shell</strong><span>Automóvel · 11/12</span></div>
+                  <span class="amt">− R$ 180,00</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Financeiro</b> · Um valor principal (lucro do mês), entradas e gastos como células clicáveis, categorias em barras finas e lançamentos com valor à direita.</p>
+      </div>
+
+      <!-- POPUP DO DEPENDENTE -->
+      <div class="screen-item">
+        <div class="phone">
+          <div class="island"></div>
+          <div class="screen">
+            <div class="status"><span>9:41</span><svg width="46" height="12" viewBox="0 0 46 12" fill="none"><rect x="0" y="8" width="2.5" height="4" rx=".6" fill="currentColor"/><rect x="4" y="6" width="2.5" height="6" rx=".6" fill="currentColor"/><rect x="8" y="3.5" width="2.5" height="8.5" rx=".6" fill="currentColor"/><rect x="12" y="1" width="2.5" height="11" rx=".6" fill="currentColor"/><path d="M22 3.6a8.5 8.5 0 0 1 10.5 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M24.2 6.3a5.2 5.2 0 0 1 6.1 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="27.2" cy="9.4" r="1.2" fill="currentColor"/><rect x="36" y="2.5" width="8" height="8" rx="1.6" stroke="currentColor" stroke-width="1.2"/><rect x="37.3" y="3.8" width="4" height="5.4" rx=".8" fill="currentColor"/><rect x="44.6" y="4.8" width="1.4" height="3.2" rx=".6" fill="currentColor"/></svg></div>
+            <header class="topbar team-top" style="padding: 0 16px">
+              <button type="button" class="iconbtn round" aria-label="Voltar"><svg class="ic ic-sm"><use href="#i-chevron-left"/></svg></button>
+              <span class="avatar">D</span>
+              <div class="team-title"><strong>Diego</strong><span>Dependente · visão do dono</span></div>
+              <button type="button" class="iconbtn round" aria-label="Fechar"><svg class="ic ic-sm"><use href="#i-x"/></svg></button>
+            </header>
+            <div class="tabs">
+              <span>Início</span><span class="on">Laudos</span><span>Recibos</span><span>Orçamentos</span><span>Agenda</span><span>Clientes</span><span>Financeiro</span>
+            </div>
+            <div class="app-body team-body">
+              <span class="slabel">Laudos de Diego · 3</span>
+              <div class="rec-item card">
+                <div class="rec-top"><strong>Laudo Nº L-801</strong><span>17/12/2026</span></div>
+                <div class="rec-sub">Maria Oliveira · Araraquara-SP</div>
+                <div class="rec-meta"><span>R$ 450,00 · 2 serviços</span><span class="link-accent">Detalhes <svg class="ic ic-xs" style="transform:rotate(90deg)"><use href="#i-chevron-right"/></svg></span></div>
+              </div>
+              <div class="detail-card card">
+                <div class="detail-head">Laudo Nº L-801 · detalhes</div>
+                <div class="detail-grid">
+                  <div><span>Cliente</span><strong>Maria Oliveira</strong></div>
+                  <div><span>Data</span><strong>17/12/2026</strong></div>
+                  <div><span>Pagamento</span><strong>Pix, Dinheiro</strong></div>
+                  <div><span>Feito por</span><strong>Diego</strong></div>
+                </div>
+                <div class="detail-actions">
+                  <button type="button" class="btn btn-outline btn-xs"><svg class="ic ic-xs"><use href="#i-edit"/></svg>Editar</button>
+                  <button type="button" class="btn btn-outline btn-xs"><svg class="ic ic-xs"><use href="#i-download"/></svg>Baixar PDF</button>
+                  <button type="button" class="btn btn-danger btn-xs"><svg class="ic ic-xs"><use href="#i-trash"/></svg>Excluir</button>
+                </div>
+              </div>
+              <div class="rec-item card">
+                <div class="rec-top"><strong>Laudo Nº L-800</strong><span>16/12/2026</span></div>
+                <div class="rec-sub">João Pereira · Centro</div>
+                <div class="rec-meta"><span>R$ 280,00 · 1 serviço</span><span class="link-accent">Detalhes <svg class="ic ic-xs" style="transform:rotate(90deg)"><use href="#i-chevron-right"/></svg></span></div>
+              </div>
+              <div class="rec-item card">
+                <div class="rec-top"><strong>Recibo Nº 092</strong><span>16/12/2026</span></div>
+                <div class="rec-sub">João Pereira · Pix</div>
+                <div class="rec-meta"><span>R$ 280,00</span><span class="link-accent">Detalhes <svg class="ic ic-xs" style="transform:rotate(90deg)"><use href="#i-chevron-right"/></svg></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="screen-caption"><b>Popup do dependente</b> · O dono abre o sistema completo do dependente, com as mesmas abas do app. No detalhe: Editar, Baixar PDF e Excluir em contorno — só Excluir usa vermelho.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>04 · Documento A4</h2><span>o PDF continua sóbrio, para imprimir e assinar</span></div>
+    <div class="screens-row">
+      <div class="screen-item" style="width:100%">
+        <div class="doc-wrap">
+          <div class="paper">
+            <div class="doc-head">
+              <img class="doc-logo" src="assets/logo-transparent.png" alt="Gota Caça Vazamentos">
+              <div class="doc-company">
+                <strong>GOTA CAÇA VAZAMENTOS</strong>
+                G SERVICOS E CACA VAZAMENTOS LTDA<br>
+                CNPJ 00.000.000/0001-00 · Araraquara-SP<br>
+                contato@gota.com.br · +55 (16) 99220-2303
+              </div>
+            </div>
+            <div class="doc-rule"></div>
+            <div class="doc-title-row">
+              <h1>LAUDO TÉCNICO</h1>
+              <div class="doc-meta"><strong>Nº 2648-2026</strong><span>17 de dezembro de 2026</span></div>
+            </div>
+            <div class="doc-grid">
+              <div><span>Cliente</span><strong>Maria Oliveira</strong></div>
+              <div><span>CPF/CNPJ</span><strong>123.456.789-00</strong></div>
+              <div class="span2"><span>Endereço</span><strong>Rua das Flores, 120 · Centro · Araraquara-SP · CEP 14800-000</strong></div>
+              <div><span>Contato</span><strong>(16) 99999-0000</strong></div>
+              <div><span>Imóvel / matrícula</span><strong>Matrícula 218103</strong></div>
+            </div>
+            <div class="doc-sec">
+              <h2>Relatório</h2>
+              <p>Vazamento localizado na caixa acoplada do banheiro social. Foi trocado o reparo, a vedação e o flexível; pressão testada e local liberado sem vazamentos.</p>
+            </div>
+            <div class="doc-sec">
+              <h2>Serviços</h2>
+              <div class="doc-service">Caça vazamentos e serviço hidráulico</div>
+              <div class="doc-service">Troca de reparo</div>
+            </div>
+            <div class="doc-sec">
+              <h2>Forma de pagamento</h2>
+              <p>Pix, Dinheiro</p>
+            </div>
+            <div class="doc-sec">
+              <h2>Fotos</h2>
+              <div class="doc-photos">
+                <figure><img src="assets/demo-antes.jpg" alt="Antes"><figcaption>17/12/2026 · Antes</figcaption></figure>
+                <figure><img src="assets/demo-depois.jpg" alt="Depois"><figcaption>17/12/2026 · Depois</figcaption></figure>
+              </div>
+            </div>
+            <div class="doc-sign">
+              <div class="doc-sign-date">Araraquara, 17 de dezembro de 2026</div>
+              <div class="doc-sign-space">
+                <svg class="scribble" viewBox="0 0 96 30"><path d="M4 21c9-15 15-16 12 1s3 8 9-2 8-9 12-1 6 8 12 1 8-11 14-6 8 10 15 5"/></svg>
+              </div>
+              <div class="doc-sign-line"></div>
+              <strong>GOTA CAÇA VAZAMENTOS</strong>
+              <span>José Rocha</span>
+              <small>Encanador técnico</small>
+            </div>
+            <div class="doc-foot">Garantia de 90 dias para o serviço executado</div>
+          </div>
+        </div>
+        <p class="screen-caption" style="max-width: 460px"><b>Documento A4</b> · Relatório vem antes de Serviços, cada tópico com título em caixa alta e um detalhe na cor escolhida. Assinatura única do responsável técnico, como no app — sem campo de assinatura do cliente. O papel não fica escuro.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="board-section">
+    <div class="board-section-head"><h2>O que a proposta não muda</h2><span>regras e recursos do app preservados</span></div>
+    <div class="principles">
+      <div class="principle"><b>Relatório como etapa 3</b><span>O passo 3 é o Relatório; o passo 2 fica só com os serviços. No PDF, RELATÓRIO vem antes de SERVIÇOS.</span></div>
+      <div class="principle"><b>9 recursos atuais</b><span>CEP limpo, logo configurável, relatório separado, vários serviços, pagamento múltiplo, fotos opcionais, PDF compartilhado, edição de dependentes e ajuste de foto.</span></div>
+      <div class="principle"><b>Login e equipe</b><span>Dono → dependentes, dados isolados por conta e popup com o sistema completo do dependente.</span></div>
+      <div class="principle"><b>Offline e PWA</b><span>Mesmo funcionamento sem internet, rascunho local e instalação na tela inicial.</span></div>
+      <div class="principle"><b>Assinatura só do técnico</b><span>O documento tem apenas a assinatura do responsável (“Minha assinatura”). Não existe campo de assinatura do cliente.</span></div>
+      <div class="principle"><b>Marca, textos e lógica intactos</b><span>Gota Caça Vazamentos / G Laudos, CNPJ, campos, validações e avisos continuam iguais; o redesenho troca só a aparência.</span></div>
+    </div>
+  </section>
+
+  <footer class="board-foot">
+    Proposta visual 03 · G Laudos — Gota Caça Vazamentos · variação da proposta 02 · prévia estática, nenhum arquivo do app foi alterado.
+  </footer>
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+    var swatches = Array.prototype.slice.call(document.querySelectorAll(".swatch"));
+    swatches.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        root.setAttribute("data-accent", btn.getAttribute("data-accent"));
+        swatches.forEach(function (other) {
+          other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+        });
+      });
+    });
+    var themeBtns = Array.prototype.slice.call(document.querySelectorAll("#themeSeg button"));
+    themeBtns.forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        root.setAttribute("data-theme", btn.getAttribute("data-theme"));
+        themeBtns.forEach(function (other) {
+          other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+        });
+      });
+    });
+  })();
+</script>
+</body>
+</html>
