@@ -593,6 +593,7 @@
                     <option value="Pix.">Pix</option>
                     <option value="Dinheiro.">Dinheiro</option>
                     <option value="Cartão de crédito.">Cartão de crédito</option>
+                    <option value="Cartão parcelado.">Cartão parcelado</option>
                     <option value="Cartão de débito.">Cartão de débito</option>
                     <option value="Transferência bancária.">Transferência bancária</option>
                     <option value="Boleto.">Boleto</option>
@@ -1032,7 +1033,7 @@
             <button type="button" class="step" data-step="0" role="tab"><span class="step-num">1</span><span class="step-label">Cliente</span></button>
             <button type="button" class="step" data-step="1" role="tab"><span class="step-num">2</span><span class="step-label">Serviço</span></button>
             <button type="button" class="step" data-step="2" role="tab"><span class="step-num">3</span><span class="step-label">Relatório</span></button>
-            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Observações</span></button>
+            <button type="button" class="step" data-step="3" role="tab"><span class="step-num">4</span><span class="step-label">Pagamento</span></button>
             <button type="button" class="step" data-step="4" role="tab"><span class="step-num">5</span><span class="step-label">Fotos</span></button>
             <button type="button" class="step" data-step="5" role="tab"><span class="step-num">6</span><span class="step-label">Revisar</span></button>
           </div>
@@ -1190,18 +1191,27 @@
 
             <section class="step-panel card" data-step-panel="3" hidden>
               <div class="card-head">
-                <span class="card-icon"><svg class="icon"><use href="#i-info"/></svg></span>
+                <span class="card-icon"><svg class="icon"><use href="#i-card"/></svg></span>
                 <div>
-                  <h2>Informações adicionais</h2>
-                  <p>Observações e recomendações que aparecem no laudo</p>
+                  <h2>Forma de pagamento</h2>
+                  <p>Marque uma ou mais formas de pagamento</p>
                 </div>
               </div>
               <div class="card-body">
-                <div class="label-row">
-                  <label for="additionalInfo">Informações adicionais (opcional)</label>
-                  <span class="counter" id="infoCounter">0/240</span>
+                <div class="payment-grid" id="paymentGrid">
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão parcelado" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão parcelado</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="paymentModes" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
                 </div>
-                <textarea id="additionalInfo" data-bind="additionalInfo" rows="4" maxlength="240" placeholder="Ex.: recomendações, condições do local, observações..."></textarea>
+                <div class="field custom-payment" id="paymentCustomWrap" hidden>
+                  <label for="paymentCustom">Descreva a forma de pagamento</label>
+                  <input id="paymentCustom" data-bind="paymentCustom" type="text" maxlength="60" placeholder="Ex.: 2x no cartão + Pix" />
+                </div>
               </div>
             </section>
 
@@ -1262,6 +1272,14 @@
                     </div>
                   </div>
                 </div>
+
+                <div class="divider"></div>
+
+                <div class="label-row">
+                  <label for="additionalInfo">Informações adicionais (opcional)</label>
+                  <span class="counter" id="infoCounter">0/240</span>
+                </div>
+                <textarea id="additionalInfo" data-bind="additionalInfo" rows="2" maxlength="240" placeholder="Ex.: recomendações, condições do local, observações..."></textarea>
               </div>
             </section>
 

@@ -99,8 +99,8 @@
   };
   const DEFAULT_LOGO_SRC = "assets/logo.jpg";
   const PAYMENT_OPTIONS = [
-    "Cartão de crédito ou pix.",
     "Pix",
+    "Cartão parcelado",
     "Dinheiro",
     "Cartão de crédito",
     "Cartão de débito",
@@ -114,7 +114,7 @@
   const PDF_W = 595.5;
   const PDF_H = 842.25;
 
-  const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Observações", "Fotos", "Revisar"];
+  const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Pagamento", "Fotos", "Revisar"];
   const LAST_STEP = STEP_LABELS.length - 1;
   const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento"];
 
@@ -133,6 +133,7 @@
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
     previewFoot: $(".preview-foot"),
+    paymentCustomWrap: $("#paymentCustomWrap"),
     descCounter: $("#descCounter"),
     infoCounter: $("#infoCounter"),
     toast: $("#toast"),
@@ -187,8 +188,8 @@
     warrantyTime: "",
     report: "",
     serviceDescription: "",
-    paymentModes: ["Cartão de crédito ou pix."],
-    paymentMode: "Cartão de crédito ou pix.",
+    paymentModes: ["Pix"],
+    paymentMode: "Pix",
     paymentCustom: "",
     additionalInfo: ""
   });
@@ -1833,6 +1834,17 @@
     cepTimer = setTimeout(() => lookupCep(cep), 360);
   }
 
+  function paymentText(src = state) {
+    const modes = Array.isArray(src.paymentModes)
+      ? src.paymentModes
+      : (String(src.paymentMode || "").trim() ? [String(src.paymentMode).trim()] : []);
+    const parts = modes.map((mode) => {
+      if (mode === "Outro") return (src.paymentCustom || "").trim() || "Outro";
+      return String(mode || "").trim();
+    }).filter(Boolean);
+    return parts.join(", ");
+  }
+
   /* ---------------- render form ---------------- */
 
   function renderServicesForm() {
@@ -1878,7 +1890,11 @@
       if (el.type === "checkbox") el.checked = !!state[key];
       else el.value = state[key] ?? "";
     });
+    $$('input[name="paymentModes"]', els.form).forEach((box) => {
+      box.checked = (state.paymentModes || []).includes(box.value);
+    });
     renderServicesForm();
+    updatePaymentUI(false);
     updateWarrantyUI(false);
     updateCounters();
     fillSavedClientSelect();
@@ -1912,6 +1928,14 @@
     setText("laudoClientSummaryName", String(state.clientName || "").trim() || "—");
     setText("laudoClientSummaryDoc", [state.clientCnpj, state.clientPhone].filter(Boolean).join(" · "));
     setText("laudoClientSummaryAddress", [paperAddress(), state.clientCity].filter(Boolean).join(" · "));
+  }
+
+  function updatePaymentUI(focus = false) {
+    const isOther = (state.paymentModes || []).includes("Outro");
+    if (els.paymentCustomWrap) els.paymentCustomWrap.hidden = !isOther;
+    if (isOther && focus) {
+      requestAnimationFrame(() => { const input = $("#paymentCustom"); if (input) input.focus(); });
+    }
   }
 
   function updateWarrantyUI(focus = false) {
@@ -2430,6 +2454,7 @@
       ["Relatório", (state.report || "").trim()],
       ["Serviços", (state.serviceTitle || "").trim()],
       ["Garantia", state.hasWarranty ? (String(state.warrantyTime || "").trim() || "Sim") : "Sem garantia"],
+      ["Pagamento", paymentText()],
       ["Fotos", (() => { const n = photos.filter(Boolean).length; return n ? `${n} foto${n > 1 ? "s" : ""} anexada${n > 1 ? "s" : ""}` : "Nenhuma foto anexada"; })()],
       ["Observações", (state.additionalInfo || "").trim()]
     ];
@@ -8787,6 +8812,19 @@
         }
         return;
       }
+      if (el.matches('input[name="paymentModes"]')) {
+        const selected = new Set(Array.isArray(state.paymentModes) ? state.paymentModes : []);
+        if (el.checked) selected.add(el.value);
+        else selected.delete(el.value);
+        state.paymentModes = PAYMENT_OPTIONS.filter((mode) => selected.has(mode))
+          .concat([...selected].filter((mode) => !PAYMENT_OPTIONS.includes(mode)));
+        state.paymentMode = state.paymentModes.join(", ");
+        updatePaymentUI(el.checked && el.value === "Outro");
+        draftDirty = true;
+        renderPaper();
+        renderReview();
+        scheduleSave();
+      }
     });
 
     els.form.addEventListener("submit", (e) => e.preventDefault());
@@ -12258,6 +12296,7 @@
     if (kind === "laudos") {
       const st = normalizeLaudoState(item.state || {});
       const address = normalizeCityText([st.clientAddress, st.clientNumber, st.clientNeighborhood, st.clientCity].filter(Boolean).join(", "));
+      const payment = teamPaymentText(st);
       const titles = (Array.isArray(st.services) ? st.services : [])
         .map((entry) => String((entry && entry.title) || "").trim())
         .filter(Boolean);
@@ -12273,6 +12312,7 @@
         ${teamDetailRow("Data", dateText || formatDateBR(st.laudoDate))}
         ${teamDetailRow("Endereço", address)}
         ${teamDetailRow("Relatório", st.report)}
+        ${teamDetailRow("Pagamento", payment)}
         ${teamDetailRow("Observações", st.additionalInfo)}
       </div>
       ${servicesHtml ? `<h4 class="team-detail-subtitle">Serviços</h4><div class="team-detail-items">${servicesHtml}</div>` : ""}
