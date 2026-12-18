@@ -3,7 +3,14 @@
    POST /api/read-bill  -> { image: "<base64 jpeg>" } -> { data: { name, propertyId, ... } }
    Chave: variável de ambiente GEMINI_API_KEY (ou GOOGLE_API_KEY) na Vercel. */
 
-const BILL_AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+const BILL_AI_MODELS = [
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.0-flash",
+  "gemini-flash-lite-latest",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash-lite"
+];
 
 const BILL_AI_PROMPT = [
   "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara) e extraia apenas os dados visíveis.",
@@ -78,10 +85,11 @@ module.exports = async function handler(req, res) {
       return;
     }
 
-    let lastStatus = 502;
+    let lastStatus = 0;
+    let lastDetail = "";
     for (const model of BILL_AI_MODELS) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 45000);
+      const timer = setTimeout(() => controller.abort(), 15000);
       let upstream;
       try {
         upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -104,22 +112,31 @@ module.exports = async function handler(req, res) {
         });
       } catch {
         clearTimeout(timer);
-        sendJson(res, 504, { error: "ai-timeout-or-network" });
-        return;
+        lastStatus = 504;
+        lastDetail = "timeout-or-network";
+        continue;
       }
       clearTimeout(timer);
 
       if (upstream.status === 404) {
-        lastStatus = 404;
         continue;
       }
       if (!upstream.ok) {
-        if (upstream.status === 429) {
-          sendJson(res, 429, { error: "ai-rate-limit" });
+        let detail = "";
+        try {
+          const errPayload = await upstream.json();
+          detail = errPayload && errPayload.error && errPayload.error.message
+            ? String(errPayload.error.message)
+            : "";
+        } catch { /* ignore */ }
+        lastStatus = upstream.status;
+        lastDetail = detail.slice(0, 300);
+        if (upstream.status === 429) continue;
+        if (upstream.status === 400 || upstream.status === 401 || upstream.status === 403) {
+          sendJson(res, 502, { error: "ai-upstream", upstreamStatus: upstream.status, detail: lastDetail });
           return;
         }
-        sendJson(res, 502, { error: "ai-upstream", upstreamStatus: upstream.status });
-        return;
+        continue;
       }
 
       let payload = null;
@@ -135,10 +152,19 @@ module.exports = async function handler(req, res) {
         return;
       }
       lastStatus = 502;
-      break;
+      lastDetail = "format";
+      continue;
     }
 
-    sendJson(res, 502, { error: "ai-failed" });
+    if (lastStatus === 429) {
+      sendJson(res, 429, { error: "ai-rate-limit", detail: lastDetail });
+      return;
+    }
+    sendJson(res, 502, {
+      error: "ai-upstream",
+      upstreamStatus: lastStatus || 502,
+      detail: lastDetail || "ai-failed"
+    });
   } catch {
     sendJson(res, 500, { error: "server-error" });
   }
