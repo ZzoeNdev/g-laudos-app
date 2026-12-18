@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="light" data-accent="aurora">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>G Laudos | Gota Caça Vazamentos</title>
   <meta name="description" content="Gere laudos técnicos da Gota Caça Vazamentos direto do celular. Salve laudos, clientes e sua assinatura." />
-  <meta name="theme-color" content="#f2f7fc" />
+  <meta name="theme-color" content="#F1F3F6" />
+  <meta name="color-scheme" content="dark light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="G Laudos" />
@@ -60,6 +61,17 @@
     <symbol id="i-trend-up" viewBox="0 0 24 24"><path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/></symbol>
     <symbol id="i-trend-down" viewBox="0 0 24 24"><path d="m3 7 6 6 4-4 8 8"/><path d="M14 17h7v-7"/></symbol>
     <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20 13 13 20l-9-9V4h7l9 9z"/><circle cx="8" cy="8" r="1.2"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></symbol>
+    <symbol id="i-arrow-down-left" viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="M15 17H7V9"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 5.5 6.5 6.5L9 18.5"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5.5 8.5 12 15 18.5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 12h3M11 12h9M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4.5" width="14" height="16.5" rx="2.5"/><path d="M9 4.5V3.5h6v1M9 10h6M9 13.5h6M9 17h3.5"/></symbol>
+    <symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><circle cx="12" cy="12" r="2.6"/><path d="M6.6 9.6h.01M17.4 14.4h.01"/></symbol>
+    <symbol id="i-pix" viewBox="0 0 24 24"><path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/><path d="M12 8.5 15.5 12 12 15.5 8.5 12z"/></symbol>
+    <symbol id="i-bank" viewBox="0 0 24 24"><path d="M4 9.5 12 4l8 5.5M5.5 9.5v8.5M9.8 9.5v8.5M14.2 9.5v8.5M18.5 9.5v8.5M4 18.5h16"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4.2L19.5 8.7a2 2 0 0 0 0-2.8l-1.4-1.4a2 2 0 0 0-2.8 0L4 15.8z"/><path d="m13.8 6 4.2 4.2"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.7 9.7 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 4"/><path d="M6.6 6.8A16.6 16.6 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.2-.95"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></symbol>
   </svg>
 
   <div class="page-glow" aria-hidden="true"></div>
@@ -103,138 +115,82 @@
 
     <!-- ================= HOME ================= -->
     <section class="view" id="view-home" data-view="home">
-      <div class="page-head home-head">
-        <div>
-          <span class="page-eyebrow">Painel</span>
-          <h1>O que vamos fazer hoje?</h1>
-          <p>Laudos, recibos e clientes em um só lugar.</p>
-        </div>
-        <div class="head-actions">
-          <button type="button" class="btn btn-ghost" data-new-receipt>
-            <svg class="icon"><use href="#i-receipt"/></svg>
-            <span>Novo recibo</span>
+      <div class="d2-home">
+        <div class="d2-home-top">
+          <button type="button" class="d2-iconbtn round" id="companySettingsBtn" aria-label="Ajustes e dados da empresa" title="Ajustes">
+            <svg class="ic ic-sm"><use href="#i-gear"/></svg>
           </button>
-          <button type="button" class="btn btn-primary" id="homeNewBtn">
-            <svg class="icon"><use href="#i-plus"/></svg>
-            <span>Novo laudo</span>
+          <span class="d2-brand-g" aria-label="G Laudos">G</span>
+          <button type="button" class="d2-avatar" id="homeAvatarBtn" aria-label="Conta e equipe" title="Conta e equipe">G</button>
+        </div>
+
+        <div class="d2-hero">
+          <span class="d2-hero-month"><i></i><span id="homeMonthPill">Este mês</span></span>
+          <p class="d2-hero-amount"><small>R$</small><span id="homeFinanceNet">0,00</span></p>
+          <p class="d2-hero-sub"><span id="homeFinanceLabel">Lucro do mês</span> · visão geral</p>
+          <button type="button" class="d2-hide-balance" id="homeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo" title="Esconder saldo">
+            <svg class="ic"><use href="#i-eye"/></svg>
+          </button>
+          <div class="d2-hero-chips">
+            <button type="button" class="d2-hero-chip in" id="homeChipIncome" data-home-finance="income" aria-label="Ver entradas do mês">
+              <span class="dot"><svg class="ic ic-sm"><use href="#i-arrow-down-left"/></svg></span>
+              <span class="copy"><span>Entradas do mês</span><strong id="homeFinanceIncome">+ R$ 0,00</strong></span>
+            </button>
+            <button type="button" class="d2-hero-chip out" id="homeChipExpense" data-home-finance="expense" aria-label="Ver gastos do mês">
+              <span class="dot"><svg class="ic ic-sm"><use href="#i-arrow-up-right"/></svg></span>
+              <span class="copy"><span>Gastos do mês</span><strong id="homeFinanceExpense">− R$ 0,00</strong></span>
+            </button>
+          </div>
+          <button type="button" class="d2-voice-btn" id="homeFinanceMic">
+            <svg class="ic ic-xs"><use href="#i-mic"/></svg>Lançar por voz
           </button>
         </div>
-      </div>
 
-      <div class="finance-strip-row">
-        <button type="button" class="finance-strip" data-nav="financeiro" aria-label="Abrir lançamentos financeiros">
-          <span class="finance-strip-icon"><svg class="icon"><use href="#i-wallet"/></svg></span>
-          <span class="finance-strip-text">
-            <strong>Lançamentos</strong>
-            <span>Gastos, entradas e lucro deste mês</span>
-          </span>
-          <span class="finance-strip-value">
-            <strong id="homeFinanceNet">R$ 0,00</strong>
-            <span id="homeFinanceLabel">Lucro do mês</span>
-          </span>
-          <svg class="icon finance-strip-arrow"><use href="#i-arrow-right"/></svg>
-        </button>
-        <button type="button" class="finance-strip-mic" id="homeFinanceMic" aria-label="Falar um gasto ou uma entrada">
-          <svg class="icon"><use href="#i-mic"/></svg>
-        </button>
-      </div>
+        <div class="d2-tile-grid">
+          <button type="button" class="d2-tile t-laudos" data-home-collection="laudos" aria-label="Abrir todos os laudos">
+            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-file"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
+            <span class="d2-tile-bottom"><strong id="homeLaudosCount">0</strong><span>Laudos</span></span>
+          </button>
+          <button type="button" class="d2-tile t-recibos" data-home-collection="recibos" aria-label="Abrir todos os recibos">
+            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-receipt"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
+            <span class="d2-tile-bottom"><strong id="homeRecibosCount">0</strong><span>Recibos</span></span>
+          </button>
+          <button type="button" class="d2-tile t-orcamentos" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
+            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-clipboard"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
+            <span class="d2-tile-bottom"><strong id="homeOrcamentosCount">0</strong><span>Orçamentos</span></span>
+          </button>
+          <button type="button" class="d2-tile t-clientes" data-home-collection="clientes" aria-label="Abrir todos os clientes">
+            <span class="d2-tile-top"><span class="d2-tile-ico"><svg class="ic"><use href="#i-users"/></svg></span><span class="d2-tile-arrow"><svg class="ic"><use href="#i-arrow-up-right"/></svg></span></span>
+            <span class="d2-tile-bottom"><strong id="homeClientesCount">0</strong><span>Clientes</span></span>
+          </button>
+        </div>
 
-      <div class="stat-row">
-        <button type="button" class="stat-card" data-nav="laudos" aria-label="Ver laudos">
-          <span class="stat-icon tone-blue"><svg class="icon"><use href="#i-file"/></svg></span>
-          <div class="stat-text"><strong id="statLaudos">0</strong><span>laudos</span></div>
-        </button>
-        <button type="button" class="stat-card" data-nav="recibos" aria-label="Ver recibos">
-          <span class="stat-icon tone-teal"><svg class="icon"><use href="#i-receipt"/></svg></span>
-          <div class="stat-text"><strong id="statRecibos">0</strong><span>recibos</span></div>
-        </button>
-        <button type="button" class="stat-card" data-nav="clientes" aria-label="Ver clientes">
-          <span class="stat-icon tone-sky"><svg class="icon"><use href="#i-users"/></svg></span>
-          <div class="stat-text"><strong id="statClientes">0</strong><span>clientes</span></div>
-        </button>
-        <button type="button" class="stat-card" data-nav="agenda" aria-label="Ver agenda">
-          <span class="stat-icon tone-ink"><svg class="icon"><use href="#i-calendar"/></svg></span>
-          <div class="stat-text"><strong id="statAgenda">0</strong><span>agenda</span></div>
-        </button>
-      </div>
-
-      <div class="draft-banner" id="draftBanner" hidden>
-        <div class="draft-info">
-          <span class="draft-dot" aria-hidden="true"></span>
-          <div>
-            <strong id="draftTitle">Laudo em andamento</strong>
-            <p id="draftMeta"></p>
+        <div class="draft-banner" id="draftBanner" hidden>
+          <div class="draft-info">
+            <span class="draft-dot" aria-hidden="true"></span>
+            <div>
+              <strong id="draftTitle">Laudo em andamento</strong>
+              <p id="draftMeta"></p>
+            </div>
+          </div>
+          <div class="draft-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="draftDiscardBtn">Começar novo</button>
+            <button type="button" class="btn btn-primary btn-sm" id="draftContinueBtn">Continuar</button>
           </div>
         </div>
-        <div class="draft-actions">
-          <button type="button" class="btn btn-ghost btn-sm" id="draftDiscardBtn">Começar novo</button>
-          <button type="button" class="btn btn-primary btn-sm" id="draftContinueBtn">Continuar</button>
-        </div>
-      </div>
 
-      <div class="block-grid">
-        <section class="block-card agenda-block">
-          <header class="block-head">
-            <span class="block-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
-            <div class="block-title">
-              <h2>Agenda</h2>
-              <p>Compromissos e lembretes</p>
+        <section class="d2-slider-block" aria-label="Agenda de hoje">
+          <div class="d2-slider-head">
+            <h2>Agenda de hoje <span class="d2-slider-count" id="homeAgendaCount">0</span></h2>
+            <div class="d2-slider-head-actions">
+              <button type="button" class="d2-slider-add" id="homeNewAgenda" aria-label="Novo compromisso" title="Novo compromisso"><svg class="ic ic-xs"><use href="#i-plus"/></svg></button>
+              <button type="button" class="d2-slider-link" data-nav="agenda">Ver agenda <svg class="ic ic-xs"><use href="#i-chevron-right"/></svg></button>
             </div>
-            <span class="block-count" id="homeAgendaCount">0</span>
-          </header>
-          <div class="record-list" id="homeAgenda"></div>
-          <footer class="block-foot">
-            <button type="button" class="link-btn" data-nav="agenda">Ver agenda <svg class="icon"><use href="#i-arrow-right"/></svg></button>
-            <button type="button" class="link-btn accent" id="homeNewAgenda"><svg class="icon"><use href="#i-plus"/></svg> Novo compromisso</button>
-          </footer>
-        </section>
-
-        <section class="block-card home-collection-card">
-          <button type="button" class="home-collection-btn" data-home-collection="laudos" aria-label="Abrir todos os laudos">
-            <span class="block-icon tone-blue"><svg class="icon"><use href="#i-file"/></svg></span>
-            <span class="home-collection-copy">
-              <strong>Laudos</strong>
-              <span>Laudos técnicos salvos</span>
-            </span>
-            <span class="block-count" id="homeLaudosCount">0</span>
-            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
-          </button>
-        </section>
-
-        <section class="block-card home-collection-card">
-          <button type="button" class="home-collection-btn" data-home-collection="recibos" aria-label="Abrir todos os recibos">
-            <span class="block-icon tone-teal"><svg class="icon"><use href="#i-receipt"/></svg></span>
-            <span class="home-collection-copy">
-              <strong>Recibos</strong>
-              <span>Comprovantes de pagamento</span>
-            </span>
-            <span class="block-count" id="homeRecibosCount">0</span>
-            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
-          </button>
-        </section>
-
-        <section class="block-card home-collection-card">
-          <button type="button" class="home-collection-btn" data-home-collection="orcamentos" aria-label="Abrir todos os orçamentos">
-            <span class="block-icon tone-violet"><svg class="icon"><use href="#i-tag"/></svg></span>
-            <span class="home-collection-copy">
-              <strong>Orçamentos</strong>
-              <span>Propostas enviadas aos clientes</span>
-            </span>
-            <span class="block-count" id="homeOrcamentosCount">0</span>
-            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
-          </button>
-        </section>
-
-        <section class="block-card home-collection-card">
-          <button type="button" class="home-collection-btn" data-home-collection="clientes" aria-label="Abrir todos os clientes">
-            <span class="block-icon tone-sky"><svg class="icon"><use href="#i-users"/></svg></span>
-            <span class="home-collection-copy">
-              <strong>Clientes</strong>
-              <span>Quem você já atendeu</span>
-            </span>
-            <span class="block-count" id="homeClientesCount">0</span>
-            <span class="home-collection-go"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
-          </button>
+          </div>
+          <div class="d2-slider-viewport">
+            <div class="d2-slider-track" id="homeAgenda"></div>
+          </div>
+          <div class="d2-slider-dots" id="homeAgendaDots" aria-hidden="true"></div>
         </section>
 
         <section class="block-card signature-panel">
@@ -258,15 +214,8 @@
           </div>
           <p class="signature-note"><svg class="icon"><use href="#i-shield"/></svg> Salva só neste aparelho, para usar em todos os documentos.</p>
         </section>
-      </div>
 
-      <section class="block-card team-home-card" id="homeTeam" hidden></section>
-
-      <div class="home-foot">
-        <button type="button" class="link-btn subtle" id="companySettingsBtn">
-          <svg class="icon"><use href="#i-settings"/></svg>
-          <span>Dados da empresa</span>
-        </button>
+        <section class="block-card team-home-card" id="homeTeam" hidden></section>
       </div>
     </section>
 
@@ -279,6 +228,10 @@
           <p>Entradas, gastos e lucro do mês atual.</p>
         </div>
         <div class="head-actions">
+          <button type="button" class="btn btn-ghost" id="financeHideBalanceBtn" aria-pressed="false" aria-label="Esconder saldo">
+            <svg class="icon"><use href="#i-eye"/></svg>
+            <span>Esconder saldo</span>
+          </button>
           <button type="button" class="btn btn-ghost" data-nav="home">
             <svg class="icon"><use href="#i-arrow-left"/></svg>
             <span>Voltar</span>
@@ -291,13 +244,13 @@
       </div>
 
       <div class="finance-kpi-row">
-        <button type="button" class="finance-kpi finance-kpi-btn income" data-finance-open="income" aria-label="Cadastrar uma entrada">
+        <button type="button" class="finance-kpi finance-kpi-btn income" data-finance-open="income" aria-label="Ver só entradas do mês" aria-pressed="false">
           <span class="finance-kpi-icon"><svg class="icon"><use href="#i-trend-up"/></svg></span>
           <span class="finance-kpi-label">Entradas do mês</span>
           <strong id="financeIncome">R$ 0,00</strong>
           <span class="finance-kpi-note" id="financeIncomeCount">0 lançamentos</span>
         </button>
-        <button type="button" class="finance-kpi finance-kpi-btn expense" data-finance-open="expense" aria-label="Cadastrar um gasto">
+        <button type="button" class="finance-kpi finance-kpi-btn expense" data-finance-open="expense" aria-label="Ver só gastos do mês" aria-pressed="false">
           <span class="finance-kpi-icon"><svg class="icon"><use href="#i-trend-down"/></svg></span>
           <span class="finance-kpi-label">Gastos do mês</span>
           <strong id="financeExpense">R$ 0,00</strong>
@@ -317,9 +270,21 @@
           <strong id="financeTodayLabel">—</strong>
         </div>
         <div class="finance-today-nums">
-          <span>Entradas <strong id="financeTodayIncome">R$ 0,00</strong></span>
-          <span>Gastos <strong id="financeTodayExpense">R$ 0,00</strong></span>
-          <span>Lucro <strong id="financeTodayNet">R$ 0,00</strong></span>
+          <button type="button" class="finance-today-cell" data-finance-today="income" aria-label="Ver entradas de hoje">Entradas <strong id="financeTodayIncome">R$ 0,00</strong></button>
+          <button type="button" class="finance-today-cell" data-finance-today="expense" aria-label="Ver gastos de hoje">Gastos <strong id="financeTodayExpense">R$ 0,00</strong></button>
+          <button type="button" class="finance-today-cell" data-finance-today="all" aria-label="Ver todos os lançamentos de hoje">Lucro <strong id="financeTodayNet">R$ 0,00</strong></button>
+        </div>
+      </div>
+
+      <div class="finance-filter-bar">
+        <div class="finance-filter-group" id="financeTypeFilters" role="group" aria-label="Filtrar por tipo">
+          <button type="button" class="fin-filter is-active" data-finance-type-filter="" aria-pressed="true">Todos</button>
+          <button type="button" class="fin-filter" data-finance-type-filter="income" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-arrow-down-left"/></svg>Só entradas</button>
+          <button type="button" class="fin-filter" data-finance-type-filter="expense" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-arrow-up-right"/></svg>Só gastos</button>
+        </div>
+        <div class="finance-filter-group" id="financePeriodFilters" role="group" aria-label="Filtrar por período">
+          <button type="button" class="fin-filter is-active" data-finance-period-filter="month" aria-pressed="true">Mês</button>
+          <button type="button" class="fin-filter" data-finance-period-filter="today" aria-pressed="false">Hoje</button>
         </div>
       </div>
 
@@ -327,8 +292,21 @@
         <span class="finance-month-label" id="financeMonthLabel">Este mês</span>
         <span class="toolbar-count" id="financeCount"></span>
       </div>
-      <div class="finance-tabs" id="financeTabs" role="tablist" aria-label="Filtrar lançamentos por categoria" hidden></div>
+      <div class="finance-extract-tools" id="financeExtractTools" hidden>
+        <label class="search-box finance-search-box">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="search" id="financeSearch" placeholder="Buscar lançamento..." autocomplete="off" />
+        </label>
+        <div class="finance-tabs" id="financeTabs" role="tablist" aria-label="Filtrar lançamentos por categoria" hidden></div>
+      </div>
       <div class="finance-list" id="financeList"></div>
+      <div class="finance-more-row" id="financeMoreRow" hidden>
+        <button type="button" class="btn btn-ghost finance-more-btn" id="financeShowAllBtn">
+          <span id="financeShowAllLabel">Ver todos os lançamentos</span>
+          <svg class="icon"><use href="#i-chevron-right"/></svg>
+        </button>
+        <button type="button" class="finance-showless-btn" id="financeShowLessBtn" hidden>Mostrar menos</button>
+      </div>
       <div class="team-panel" id="financeTeam" hidden></div>
     </section>
 
@@ -427,6 +405,10 @@
             <div class="field" id="agendaNumberField" hidden>
               <label for="agendaNumber">Número</label>
               <input id="agendaNumber" type="text" inputmode="numeric" maxlength="12" placeholder="Ex.: 123" />
+            </div>
+            <div class="field" id="agendaComplementField" hidden>
+              <label for="agendaComplement">Complemento</label>
+              <input id="agendaComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
             </div>
             <div class="field span-2">
               <label for="agendaAddress">Endereço para o Waze</label>
@@ -596,7 +578,7 @@
                 </div>
                 <div class="field span-2">
                   <label for="reciboAmount">Valor recebido <span class="req">*</span></label>
-                  <input id="reciboAmount" type="text" inputmode="decimal" maxlength="18" placeholder="R$ 1.600,00" />
+                  <input id="reciboAmount" type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" data-money autocomplete="off" />
                 </div>
                 <div class="field span-2">
                   <label for="reciboServiceTitle">Serviço <span class="req">*</span></label>
@@ -858,7 +840,7 @@
                 <div class="budget-discount-grid">
                   <div class="field">
                     <label for="orcamentoDiscount">Desconto (R$)</label>
-                    <input id="orcamentoDiscount" type="text" inputmode="decimal" maxlength="14" placeholder="R$ 0,00" />
+                    <input id="orcamentoDiscount" type="text" inputmode="numeric" maxlength="14" placeholder="R$ 0,00" data-money autocomplete="off" />
                   </div>
                   <div class="budget-total-live">
                     <span>Total do orçamento</span>
@@ -1064,7 +1046,7 @@
                     <svg class="icon"><use href="#i-camera"/></svg>
                     <span>Ler conta de água</span>
                   </button>
-                  <span class="scan-bill-hint">Preenche nome, endereço, telefone e matrícula pela foto.</span>
+                  <span class="scan-bill-hint">Preenche consumidor, endereço, telefone e identificação do imóvel pela foto.</span>
                 </div>
                 <div class="grid-2" id="laudoClientFields">
                   <div class="field span-2">
@@ -1094,16 +1076,20 @@
                     <input id="clientNumber" data-bind="clientNumber" type="text" maxlength="12" placeholder="Ex.: 123" inputmode="text" />
                   </div>
                   <div class="field">
+                    <label for="clientComplement">Complemento</label>
+                    <input id="clientComplement" data-bind="clientComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
+                  </div>
+                  <div class="field">
                     <label for="clientNeighborhood">Bairro</label>
                     <input id="clientNeighborhood" data-bind="clientNeighborhood" type="text" maxlength="45" placeholder="Ex.: Centro" />
                   </div>
-                  <div class="field span-2">
+                  <div class="field">
                     <label for="clientCity">Cidade / UF</label>
                     <input id="clientCity" data-bind="clientCity" type="text" maxlength="55" placeholder="Ex.: Araraquara-SP" autocomplete="address-level2" />
                   </div>
                   <div class="field span-2">
-                    <label for="propertyId">Identificação do imóvel / matrícula</label>
-                    <input id="propertyId" data-bind="propertyId" type="text" maxlength="60" placeholder="Ex.: Matrícula 218103 / conta de água" />
+                    <label for="propertyId">Identificação do imóvel</label>
+                    <input id="propertyId" data-bind="propertyId" type="text" maxlength="60" placeholder="Ex.: 160172 / conta de água" />
                   </div>
                   <div class="field">
                     <label for="clientEmail">E-mail</label>
@@ -1196,7 +1182,7 @@
                 </div>
               </div>
               <div class="card-body">
-                <p class="field-hint">Adicione 1, 2 ou nenhuma foto. Use a câmera na hora ou escolha da galeria; depois ajuste o enquadramento arrastando, com zoom ou girando a imagem.</p>
+                <p class="field-hint">Toque em um espaço para adicionar a foto: o app pergunta se é câmera ou galeria. Depois ajuste o enquadramento arrastando, com zoom ou girando a imagem.</p>
                 <div class="photo-grid-form">
                   <div class="photo-card" data-photo-index="0">
                     <div class="photo-thumb-wrap">
@@ -1206,10 +1192,6 @@
                         <span class="photo-overlay"><svg class="icon"><use href="#i-refresh"/></svg> Ajustar</span>
                       </button>
                       <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Antes da galeria" />
-                    </div>
-                    <div class="photo-actions">
-                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
-                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
                     </div>
                     <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Antes com a câmera" />
                     <div class="photo-caption-row">
@@ -1226,10 +1208,6 @@
                       </button>
                       <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Depois da galeria" />
                     </div>
-                    <div class="photo-actions">
-                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
-                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
-                    </div>
                     <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Depois com a câmera" />
                     <div class="photo-caption-row">
                       <input class="caption-input" data-photo-label type="text" maxlength="28" value="Depois" aria-label="Legenda da foto 2" />
@@ -1245,10 +1223,6 @@
                       </button>
                       <input type="file" accept="image/*" data-photo-input class="photo-input" aria-label="Escolher foto Local do reparo da galeria" />
                     </div>
-                    <div class="photo-actions">
-                      <button type="button" class="photo-action-btn" data-action="camera"><svg class="icon"><use href="#i-camera"/></svg><span>Câmera</span></button>
-                      <button type="button" class="photo-action-btn" data-action="gallery"><svg class="icon"><use href="#i-image"/></svg><span>Galeria</span></button>
-                    </div>
                     <input type="file" accept="image/*" capture="environment" data-photo-camera class="photo-camera-input" aria-label="Tirar foto Local do reparo com a câmera" />
                     <div class="photo-caption-row">
                       <input class="caption-input" data-photo-label type="text" maxlength="28" value="Local do reparo" aria-label="Legenda da foto 3" />
@@ -1263,7 +1237,7 @@
                   <label for="additionalInfo">Informações adicionais (opcional)</label>
                   <span class="counter" id="infoCounter">0/240</span>
                 </div>
-                <textarea id="additionalInfo" data-bind="additionalInfo" rows="2" maxlength="240" placeholder="Ex.: matrícula do imóvel, observações..."></textarea>
+                <textarea id="additionalInfo" data-bind="additionalInfo" rows="2" maxlength="240" placeholder="Ex.: identificação do imóvel, observações..."></textarea>
               </div>
             </section>
 
@@ -1383,18 +1357,18 @@
                   </div>
                 </section>
 
-                <section class="doc-section report" id="sectionReport">
-                  <div class="section-head">Relatório</div>
-                  <div class="section-body">
-                    <div class="service-desc" id="paperReport"></div>
-                  </div>
-                </section>
-
                 <section class="doc-section services">
                   <div class="section-head">Serviços</div>
                   <div class="section-body">
                     <div class="service-list" id="paperServiceList"><div class="service-title">—</div></div>
                     <div class="service-guarantee">Garantia de 90 dias para o serviço executado.</div>
+                  </div>
+                </section>
+
+                <section class="doc-section report" id="sectionReport">
+                  <div class="section-head">Relatório</div>
+                  <div class="section-body">
+                    <div class="service-desc" id="paperReport"></div>
                   </div>
                 </section>
 
@@ -1471,17 +1445,78 @@
   </main>
 
   <nav class="bottom-nav" aria-label="Navegação rápida">
-    <button type="button" data-nav="home"><svg class="icon"><use href="#i-home"/></svg><span>Início</span></button>
-    <button type="button" data-nav="laudos"><svg class="icon"><use href="#i-file"/></svg><span>Laudos</span></button>
-    <button type="button" class="bottom-new" id="bottomNewBtn" aria-label="Criar laudo, recibo ou compromisso" aria-haspopup="dialog"><span class="bottom-new-inner"><svg class="icon"><use href="#i-plus"/></svg></span><span>Novo</span></button>
-    <button type="button" data-nav="agenda"><svg class="icon"><use href="#i-calendar"/></svg><span>Agenda</span></button>
-    <button type="button" data-nav="clientes"><svg class="icon"><use href="#i-users"/></svg><span>Clientes</span></button>
+    <button type="button" data-nav="home" aria-label="Início"><svg class="ic"><use href="#i-home"/></svg><span>Início</span></button>
+    <button type="button" data-nav="laudos" aria-label="Laudos"><svg class="ic"><use href="#i-file"/></svg><span>Laudos</span></button>
+    <button type="button" class="bottom-new" id="bottomNewBtn" aria-label="Criar laudo, recibo ou compromisso" aria-haspopup="dialog"><span class="bottom-new-inner"><svg class="ic"><use href="#i-plus"/></svg></span><span class="bottom-new-label">Novo</span></button>
+    <button type="button" data-nav="agenda" aria-label="Agenda"><svg class="ic"><use href="#i-calendar"/></svg><span>Agenda</span></button>
+    <button type="button" data-nav="financeiro" aria-label="Financeiro"><svg class="ic"><use href="#i-wallet"/></svg><span>Financeiro</span></button>
   </nav>
 
   <div class="mobile-bar" id="mobileBar">
     <button type="button" class="btn btn-ghost" id="mobilePreviewBtn"><svg class="icon"><use href="#i-eye"/></svg><span>Prévia</span></button>
     <button type="button" class="btn btn-primary" id="mobileDownloadBtn"><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
   </div>
+
+  <dialog class="modal" id="photoSourceDialog">
+    <div class="modal-card modal-small photo-source-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-camera"/></svg></div>
+        <div>
+          <h3 id="photoSourceTitle">Adicionar foto</h3>
+          <p id="photoSourceText">Escolha de onde vem a imagem</p>
+        </div>
+        <button type="button" class="btn-icon" id="photoSourceClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body photo-source-body">
+        <button type="button" class="photo-source-option" data-photo-source="camera">
+          <span class="photo-source-ico"><svg class="icon"><use href="#i-camera"/></svg></span>
+          <span class="photo-source-copy"><strong>Câmera</strong><span>Tirar a foto agora</span></span>
+          <span class="photo-source-go"><svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </button>
+        <button type="button" class="photo-source-option" data-photo-source="gallery">
+          <span class="photo-source-ico"><svg class="icon"><use href="#i-image"/></svg></span>
+          <span class="photo-source-copy"><strong>Galeria</strong><span>Escolher uma imagem salva</span></span>
+          <span class="photo-source-go"><svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="photoSourceCancel">Cancelar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="laudoShareDialog">
+    <div class="modal-card modal-small share-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-share"/></svg></div>
+        <div>
+          <h3>Compartilhar laudo</h3>
+          <p id="laudoShareHint">Escolha como enviar o PDF</p>
+        </div>
+        <button type="button" class="btn-icon" id="laudoShareClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body share-options">
+        <button type="button" class="share-option wa" id="laudoShareWhatsapp" hidden>
+          <span class="share-ico"><svg class="icon"><use href="#i-whatsapp"/></svg></span>
+          <span class="share-copy"><strong>Abrir WhatsApp do cliente</strong><span id="laudoShareWaHint">Conversa direta com o cliente</span></span>
+          <span class="photo-source-go"><svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </button>
+        <button type="button" class="share-option" id="laudoShareNative">
+          <span class="share-ico"><svg class="icon"><use href="#i-share"/></svg></span>
+          <span class="share-copy"><strong>Compartilhar PDF</strong><span>Escolher aplicativo ou contato</span></span>
+          <span class="photo-source-go"><svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </button>
+        <button type="button" class="share-option" id="laudoShareDownload">
+          <span class="share-ico"><svg class="icon"><use href="#i-download"/></svg></span>
+          <span class="share-copy"><strong>Baixar PDF</strong><span>Salvar no aparelho</span></span>
+          <span class="photo-source-go"><svg class="icon"><use href="#i-chevron-right"/></svg></span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="laudoShareCancel">Cancelar</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog class="modal" id="installDialog">
     <form method="dialog" class="modal-card">
@@ -1652,6 +1687,10 @@
             <input id="clientEditNumber" type="text" maxlength="12" />
           </div>
           <div class="field">
+            <label for="clientEditComplement">Complemento</label>
+            <input id="clientEditComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
+          </div>
+          <div class="field">
             <label for="clientEditNeighborhood">Bairro</label>
             <input id="clientEditNeighborhood" type="text" maxlength="45" />
           </div>
@@ -1690,6 +1729,31 @@
         <button type="button" class="btn-icon" value="close" id="companyClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
       </div>
       <div class="modal-body">
+        <div class="appearance-panel" id="appearancePanel">
+          <div class="appearance-head">
+            <span class="appearance-icon"><svg class="ic ic-sm"><use href="#i-spark"/></svg></span>
+            <div>
+              <strong>Aparência</strong>
+              <span>Escolha o tema e a cor de destaque do app</span>
+            </div>
+          </div>
+          <div class="appearance-row">
+            <span class="appearance-label">Tema</span>
+            <div class="seg-toggle" id="themeToggle" role="group" aria-label="Tema do app">
+              <button type="button" data-set-theme="dark" aria-pressed="true"><svg class="ic ic-xs"><use href="#i-eye"/></svg>Escuro</button>
+              <button type="button" data-set-theme="light" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-spark"/></svg>Claro</button>
+            </div>
+          </div>
+          <div class="appearance-row">
+            <span class="appearance-label">Cor de destaque</span>
+            <div class="swatch-row" id="accentSwatches" role="group" aria-label="Cor de destaque">
+              <button type="button" class="accent-swatch" data-set-accent="aurora" aria-pressed="true"><i></i>Aurora</button>
+              <button type="button" class="accent-swatch" data-set-accent="violet" aria-pressed="false"><i></i>Violeta</button>
+              <button type="button" class="accent-swatch" data-set-accent="coral" aria-pressed="false"><i></i>Coral</button>
+              <button type="button" class="accent-swatch" data-set-accent="lime" aria-pressed="false"><i></i>Lima</button>
+            </div>
+          </div>
+        </div>
         <div class="company-logo-field">
           <label>Logo dos documentos</label>
           <div class="company-logo-row">
@@ -1834,8 +1898,8 @@
             <input id="billCep" type="text" inputmode="numeric" maxlength="12" placeholder="00000-000" />
           </div>
           <div class="field">
-            <label for="billProperty">Matrícula / identificação</label>
-            <input id="billProperty" type="text" maxlength="60" placeholder="Matrícula ou instalação" />
+            <label for="billProperty">Identificação do imóvel</label>
+            <input id="billProperty" type="text" maxlength="60" placeholder="Ex.: 160172 / conta de água" />
           </div>
           <div class="field span-2">
             <label for="billAddress">Endereço</label>
@@ -1844,6 +1908,10 @@
           <div class="field">
             <label for="billNumber">Número</label>
             <input id="billNumber" type="text" maxlength="12" placeholder="123" />
+          </div>
+          <div class="field">
+            <label for="billComplement">Complemento</label>
+            <input id="billComplement" type="text" maxlength="45" placeholder="Ex.: Apto 42, bloco B" />
           </div>
           <div class="field">
             <label for="billNeighborhood">Bairro</label>
@@ -1899,7 +1967,7 @@
         <div class="finance-fields">
           <div class="field">
             <label for="financeAmount">Valor <span class="req">*</span></label>
-            <input id="financeAmount" type="text" inputmode="decimal" maxlength="18" placeholder="R$ 0,00" autocomplete="off" />
+            <input id="financeAmount" type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" data-money autocomplete="off" />
           </div>
           <div class="field">
             <label for="financeDate">Data</label>

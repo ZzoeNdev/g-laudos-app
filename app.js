@@ -22,6 +22,10 @@
   const FINANCE_KEY = "glaudos.finance.v1";
   const NOTIFY_PREF_KEY = "glaudos.notify.pref.v1";
   const GEO_CITY_KEY = "glaudos.geo.city.v1";
+  const THEME_KEY = "glaudos.theme.v1";
+  const ACCENT_KEY = "glaudos.accent.v1";
+  const HIDE_BALANCE_KEY = "glaudos.hideBalance.v1";
+  const ACCENTS = ["aurora", "violet", "coral", "lime"];
   const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
   const OLD_COMPANY_NAME_RE = /^g\s+servi[cç]os?\s+e\s+ca[cç]a\s+vazamentos$/i;
@@ -146,12 +150,13 @@
     clientCep: "",
     clientAddress: "",
     clientNumber: "",
+    clientComplement: "",
     clientNeighborhood: "",
     clientCity: "",
     propertyId: "",
     clientEmail: "",
     clientPhone: "",
-    services: [{ title: "Caça vazamentos e serviço hidráulico" }],
+    services: [{ title: "Caça vazamentos e serviço hidráulico", amount: "" }],
     serviceTitle: "Caça vazamentos e serviço hidráulico",
     report: "",
     serviceDescription: "",
@@ -165,8 +170,12 @@
     const services = Array.isArray(target.services) && target.services.length
       ? target.services
       : [{ title: target.serviceTitle || "" }];
-    // Serviços guardam só o título; o relatório é um campo próprio do laudo.
-    target.services = services.map((item) => ({ title: String((item && item.title) || "") }));
+    // O valor de cada serviço é opcional: não aparece no laudo, mas fica salvo
+    // para preencher o recibo e o lançamento financeiro.
+    target.services = services.map((item) => ({
+      title: String((item && item.title) || ""),
+      amount: item && item.amount ? maskMoneyInput(item.amount) : ""
+    }));
     target.serviceTitle = target.services.map((item) => item.title.trim()).filter(Boolean).join(" · ");
     const report = typeof target.report === "string" ? target.report : "";
     target.report = report;
@@ -194,8 +203,11 @@
     const base = { ...emptyState(), ...source };
     const hasOwnReport = typeof source.report === "string";
     base.report = hasOwnReport ? source.report : (legacyReport || String(source.serviceDescription || ""));
-    base.services = legacyServices.map((item) => ({ title: String((item && item.title) || "") }));
-    if (!base.services.length) base.services = [{ title: "" }];
+    base.services = legacyServices.map((item) => ({
+      title: String((item && item.title) || ""),
+      amount: item && item.amount ? maskMoneyInput(item.amount) : ""
+    }));
+    if (!base.services.length) base.services = [{ title: "", amount: "" }];
     if (!Array.isArray(base.paymentModes)) {
       const legacy = String(base.paymentMode || "").trim();
       base.paymentModes = legacy ? [legacy] : [];
@@ -322,7 +334,14 @@
   let financeEditingId = null;
   let financeGroupSelectedKey = "";
   let financeCategoryFilter = "";
+  let financeTypeFilter = "";
+  let financePeriodFilter = "month";
+  let financeShowAll = false;
+  let financeSearchQuery = "";
+  let hideBalance = false;
   let financeType = "expense";
+  let pendingPhotoIndex = -1;
+  let pendingLaudoShare = null;
   let financeSource = "manual";
   let financeRecognition = null;
   let financeVoiceActive = false;
@@ -425,6 +444,80 @@
     return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
 
+  // Máscara de banco: os dígitos entram pela direita (2 → R$ 0,02; 0 → R$ 0,20; 0 → R$ 2,00).
+  function maskMoneyInput(raw) {
+    const digits = String(raw ?? "").replace(/\D/g, "").slice(0, 12);
+    if (!digits) return "";
+    const cents = Number(digits);
+    if (!Number.isFinite(cents)) return "";
+    return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  function moneyMaskFill(el) {
+    if (!el) return;
+    const formatted = maskMoneyInput(el.value);
+    if (el.value !== formatted) el.value = formatted;
+  }
+
+  function formatMoneyStored(value) {
+    const n = parseAmount(value);
+    if (n === null || n <= 0) return "";
+    return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  }
+
+  function serviceAmountTotal(services) {
+    return (Array.isArray(services) ? services : []).reduce((sum, item) => {
+      const value = parseAmount(item && item.amount);
+      return sum + (value !== null && value > 0 ? value : 0);
+    }, 0);
+  }
+
+  function moneyPlain(value) {
+    const n = Number(value) || 0;
+    return Math.abs(n).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function prefersReducedMotion() {
+    return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  // Número que rola/contabiliza até o novo valor.
+  function setAnimatedMoney(el, value, { prefix = "", hide = false } = {}) {
+    if (!el) return;
+    const to = Number(value) || 0;
+    if (el._moneyRaf) cancelAnimationFrame(el._moneyRaf);
+    if (hide) {
+      el._moneyValue = undefined;
+      el.textContent = `${prefix}••••••`;
+      return;
+    }
+    const from = Number.isFinite(el._moneyValue) ? el._moneyValue : 0;
+    el._moneyValue = to;
+    const render = (n) => `${prefix}${moneyPlain(n)}`;
+    if (prefersReducedMotion() || Math.abs(to - from) < 0.005) {
+      el.textContent = render(to);
+      return;
+    }
+    const started = performance.now();
+    const duration = 560;
+    const step = (now) => {
+      const t = Math.min(1, (now - started) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = render(from + (to - from) * eased);
+      if (t < 1) el._moneyRaf = requestAnimationFrame(step);
+      else {
+        el._moneyRaf = 0;
+        el.textContent = render(to);
+      }
+    };
+    el._moneyRaf = requestAnimationFrame(step);
+  }
+
+  function maskMoneyText(el, format) {
+    if (!el) return;
+    el.textContent = format();
+  }
+
   /* ---------------- persistence ---------------- */
 
   function safeStorageGet(key) {
@@ -450,6 +543,74 @@
       if (saved && typeof saved.city === "string" && saved.city.trim()) return saved;
     } catch { /* ignore */ }
     return null;
+  }
+
+  /* ---------------- aparência / esconder saldo ---------------- */
+
+  function getTheme() {
+    return safeStorageGet(THEME_KEY) === "dark" ? "dark" : "light";
+  }
+
+  function getAccent() {
+    const saved = safeStorageGet(ACCENT_KEY);
+    return ACCENTS.includes(saved) ? saved : "aurora";
+  }
+
+  function applyAppearance() {
+    const theme = getTheme();
+    const accent = getAccent();
+    const root = document.documentElement;
+    root.dataset.theme = theme;
+    root.dataset.accent = accent;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", theme === "light" ? "#F1F3F6" : "#07090D");
+    $$("[data-set-theme]").forEach((btn) => {
+      const active = btn.dataset.setTheme === theme;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    $$("[data-set-accent]").forEach((btn) => {
+      const active = btn.dataset.setAccent === accent;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function setTheme(theme) {
+    safeStorageSet(THEME_KEY, theme === "light" ? "light" : "dark");
+    applyAppearance();
+  }
+
+  function setAccent(accent) {
+    safeStorageSet(ACCENT_KEY, ACCENTS.includes(accent) ? accent : "aurora");
+    applyAppearance();
+  }
+
+  function syncHideBalanceButtons() {
+    [["homeHideBalanceBtn", "homeHideBalanceLabel"], ["financeHideBalanceBtn", "financeHideBalanceLabel"]].forEach(([btnId, labelId]) => {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+      btn.setAttribute("aria-pressed", hideBalance ? "true" : "false");
+      btn.setAttribute("aria-label", hideBalance ? "Mostrar saldo" : "Esconder saldo");
+      const use = btn.querySelector("use");
+      if (use) use.setAttribute("href", hideBalance ? "#i-eye-off" : "#i-eye");
+      const label = document.getElementById(labelId) || btn.querySelector("span:not(.ic)");
+      if (label && label.tagName === "SPAN") label.textContent = hideBalance ? "Mostrar saldo" : "Esconder saldo";
+    });
+  }
+
+  function applyHideBalance() {
+    body.classList.toggle("hide-balance", hideBalance);
+    syncHideBalanceButtons();
+    renderHomeFinance();
+    if ($("#financeList")) renderFinance();
+  }
+
+  function toggleHideBalance() {
+    hideBalance = !hideBalance;
+    safeStorageSet(HIDE_BALANCE_KEY, hideBalance ? "1" : "0");
+    applyHideBalance();
+    showToast(hideBalance ? "Saldo escondido." : "Saldo visível.");
   }
 
   function defaultCity() {
@@ -807,7 +968,8 @@
   }
 
   function formatPhoneBR(value) {
-    const d = String(value || "").replace(/\D/g, "");
+    let d = String(value || "").replace(/\D/g, "");
+    if ((d.length === 12 || d.length === 13) && d.startsWith("55")) d = d.slice(2);
     if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
     if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
     return String(value || "").trim();
@@ -973,6 +1135,7 @@
   }
 
   function openCompanyDialog() {
+    applyAppearance();
     Object.entries(COMPANY_FIELDS).forEach(([id, key]) => {
       const input = document.getElementById(id);
       if (input) input.value = company[key] || "";
@@ -1382,7 +1545,7 @@
     const list = $("#servicesList");
     if (!list) return;
     if (!Array.isArray(state.services) || !state.services.length) {
-      state.services = [{ title: state.serviceTitle || "" }];
+      state.services = [{ title: state.serviceTitle || "", amount: "" }];
     }
     const services = state.services;
     list.innerHTML = services.map((svc, index) => `
@@ -1394,6 +1557,11 @@
         <div class="field">
           <label for="serviceTitle${index}">Serviço <span class="req">*</span></label>
           <input id="serviceTitle${index}" data-service-title="${index}" type="text" list="serviceOptions" maxlength="70" placeholder="Ex.: Caça vazamentos e reparo hidráulico" value="${esc(svc.title || "")}" />
+        </div>
+        <div class="field service-amount-field">
+          <label for="serviceAmount${index}">Valor do serviço <span class="field-optional">opcional</span></label>
+          <input id="serviceAmount${index}" data-service-amount="${index}" data-money type="text" inputmode="numeric" maxlength="18" placeholder="R$ 0,00" value="${esc(svc.amount ? maskMoneyInput(svc.amount) : "")}" autocomplete="off" />
+          <p class="field-hint">Não aparece no laudo. Serve para preencher o recibo e lançar no financeiro.</p>
         </div>
       </div>`).join("");
   }
@@ -1508,11 +1676,19 @@
   function paperAddress() {
     const address = (state.clientAddress || "").trim();
     const number = (state.clientNumber || "").trim();
-    if (!number) return address;
-    if (!address) return number;
-    const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (new RegExp(`(^|[^0-9])${escaped}([^0-9]|$)`).test(address)) return address;
-    return `${address}, ${number}`;
+    const complement = (state.clientComplement || "").trim();
+    let base = address;
+    if (number) {
+      if (!address) base = number;
+      else {
+        const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        if (!new RegExp(`(^|[^0-9])${escaped}([^0-9]|$)`).test(address)) base = `${address}, ${number}`;
+      }
+    }
+    if (!base) return complement;
+    if (!complement) return base;
+    if (norm(base).includes(norm(complement))) return base;
+    return `${base}, ${complement}`;
   }
 
   function applySignatureTo(wrapId, imgId, blockSelector) {
@@ -1720,7 +1896,7 @@
       ["Empresa", (state.clientCompany || "").trim()],
       ["CPF/CNPJ", (state.clientCnpj || "").trim()],
       ["Endereço", [address, location, state.clientCep ? `CEP ${state.clientCep}` : ""].filter(Boolean).join(" · ")],
-      ["Imóvel / matrícula", (state.propertyId || "").trim()],
+      ["Identificação do imóvel", (state.propertyId || "").trim()],
       ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
       ["Relatório", (state.report || "").trim()],
       ["Serviços", (state.serviceTitle || "").trim()],
@@ -2304,6 +2480,36 @@
     }
   }
 
+  function closePhotoSourceDialog() {
+    const dialog = $("#photoSourceDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+    pendingPhotoIndex = -1;
+  }
+
+  function openPhotoSourceDialog(index) {
+    const dialog = $("#photoSourceDialog");
+    if (!dialog) {
+      const card = els.photoCards[index];
+      const input = card && $("[data-photo-input]", card);
+      if (input) input.click();
+      return;
+    }
+    pendingPhotoIndex = index;
+    setText("photoSourceTitle", `Adicionar foto ${DEFAULT_LABELS[index] || index + 1}`);
+    setText("photoSourceText", "Escolha se quer tirar a foto agora ou pegar da galeria.");
+    openDialog(dialog);
+  }
+
+  function pickPhotoSource(index, source) {
+    const card = els.photoCards[index];
+    if (!card) return;
+    const target = source === "camera" ? $("[data-photo-camera]", card) : $("[data-photo-input]", card);
+    if (!target) return;
+    target.value = "";
+    target.click();
+  }
+
   function wirePhotoCards() {
     els.photoCards.forEach((card, index) => {
       const wrap = $(".photo-thumb-wrap", card) || card;
@@ -2319,7 +2525,7 @@
         thumb.addEventListener("click", (e) => {
           e.preventDefault();
           if (photos[index]) openPhotoAdjust(index, photos[index], { existing: true });
-          else input.click();
+          else openPhotoSourceDialog(index);
         });
       }
       input.addEventListener("click", () => {
@@ -2713,6 +2919,7 @@
       cep: (state.clientCep || "").trim(),
       address: (state.clientAddress || "").trim(),
       number: (state.clientNumber || "").trim(),
+      complement: (state.clientComplement || "").trim(),
       neighborhood: (state.clientNeighborhood || "").trim(),
       city: (state.clientCity || "").trim(),
       email: (state.clientEmail || "").trim(),
@@ -2738,6 +2945,7 @@
       cep: String(receipt.payerCep || "").trim() || (existing ? existing.cep : ""),
       address: String(receipt.payerAddress || "").trim() || (existing ? existing.address : ""),
       number: existing ? existing.number : "",
+      complement: existing ? existing.complement || "" : "",
       neighborhood: existing ? existing.neighborhood : "",
       city: existing ? existing.city : "",
       email: existing ? existing.email : "",
@@ -2756,7 +2964,7 @@
     Object.entries(RECEIPT_BIND).forEach(([id, key]) => {
       const el = document.getElementById(id);
       if (!el) return;
-      el.value = receipt[key] ?? "";
+      el.value = key === "amount" ? formatMoneyStored(receipt[key]) : (receipt[key] ?? "");
       el.classList.remove("invalid");
     });
     updateReciboPaymentUI(false);
@@ -3055,9 +3263,6 @@
   }
 
   function renderHome() {
-    setText("statLaudos", String(laudos.length));
-    setText("statRecibos", String(recibos.length));
-    setText("statClientes", String(clientes.length));
     setText("homeLaudosCount", String(laudos.length));
     setText("homeRecibosCount", String(recibos.length));
     setText("homeOrcamentosCount", String(orcamentos.length));
@@ -3325,7 +3530,7 @@
     budget.clientName = client.name || "";
     budget.clientCompany = client.company || "";
     budget.clientDoc = client.cnpj || "";
-    budget.clientAddress = [client.address, client.number, client.neighborhood]
+    budget.clientAddress = [client.address, client.number, client.complement, client.neighborhood]
       .filter(Boolean)
       .join(", ");
     budget.clientCity = client.city || "";
@@ -3340,7 +3545,7 @@
       <div class="budget-item" data-budget-item="${index}">
         <input class="budget-item-desc" data-budget-field="description" type="text" maxlength="120" value="${esc(item.description)}" placeholder="Descrição do serviço" aria-label="Descrição do serviço" />
         <input class="budget-item-qty" data-budget-field="qty" type="text" inputmode="numeric" maxlength="6" value="${esc(item.qty)}" placeholder="1" aria-label="Quantidade" />
-        <input class="budget-item-unit" data-budget-field="unit" type="text" inputmode="decimal" maxlength="14" value="${esc(item.unit)}" placeholder="R$ 0,00" aria-label="Valor unitário" />
+        <input class="budget-item-unit" data-budget-field="unit" data-money type="text" inputmode="numeric" maxlength="18" value="${esc(formatMoneyStored(item.unit))}" placeholder="R$ 0,00" aria-label="Valor unitário" autocomplete="off" />
         <span class="budget-item-total">${formatBRL(budgetLineTotal(item)) || "R$ 0,00"}</span>
         <button type="button" class="budget-item-remove" data-budget-remove="${index}" aria-label="Remover serviço" ${(budget.items || []).length <= 1 ? "disabled" : ""}><svg class="icon"><use href="#i-trash"/></svg></button>
       </div>
@@ -3456,6 +3661,8 @@
       el.classList.remove("invalid");
     });
     renderBudgetItemRows();
+    const discountInput = $("#orcamentoDiscount");
+    if (discountInput) discountInput.value = formatMoneyStored(budget.discount);
     fillBudgetClientSelect();
     const notes = $("#orcamentoNotes");
     if (notes) growTextarea(notes);
@@ -3515,6 +3722,7 @@
       cep: existing ? existing.cep : "",
       address: String(budget.clientAddress || "").trim() || (existing ? existing.address : ""),
       number: existing ? existing.number : "",
+      complement: existing ? existing.complement || "" : "",
       neighborhood: existing ? existing.neighborhood : "",
       city: String(budget.clientCity || "").trim() || (existing ? existing.city : ""),
       email: String(budget.clientEmail || "").trim() || (existing ? existing.email : ""),
@@ -4001,7 +4209,7 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = normalizeCityText([client.address, client.number, client.neighborhood, client.city]
+    receipt.payerAddress = normalizeCityText([client.address, client.number, client.complement, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", "));
     currentReciboId = null;
@@ -4035,6 +4243,8 @@
       .join(", "));
     receipt.serviceTitle = state.serviceTitle || "";
     receipt.serviceDescription = state.report || "";
+    const servicesTotal = serviceAmountTotal(state.services);
+    if (servicesTotal > 0) receipt.amount = formatBRL(servicesTotal);
     currentReciboId = null;
     cityManual.recibo = false;
     payerCollapsed = true;
@@ -4042,9 +4252,11 @@
     bindReceiptForm();
     renderReceipt();
     navigate("recibo");
-    showToast("Recibo criado com os dados do laudo. Informe o valor recebido.");
+    showToast(servicesTotal > 0
+      ? "Recibo criado com os dados do laudo. Confira o valor recebido."
+      : "Recibo criado com os dados do laudo. Informe o valor recebido.");
     requestAnimationFrame(() => {
-      const input = $("#reciboAmount");
+      const input = servicesTotal > 0 ? $("#reciboSave") : $("#reciboAmount");
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
     });
   }
@@ -4131,7 +4343,7 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = normalizeCityText([client.address, client.number, client.neighborhood, client.city]
+    receipt.payerAddress = normalizeCityText([client.address, client.number, client.complement, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", "));
     payerCollapsed = true;
@@ -4167,6 +4379,7 @@
       clientCep: client.cep || "",
       clientAddress: client.address || "",
       clientNumber: client.number || "",
+      clientComplement: client.complement || "",
       clientNeighborhood: client.neighborhood || "",
       clientCity: client.city || "",
       clientEmail: client.email || "",
@@ -4197,6 +4410,7 @@
     clientEditCep: "cep",
     clientEditAddress: "address",
     clientEditNumber: "number",
+    clientEditComplement: "complement",
     clientEditNeighborhood: "neighborhood",
     clientEditCity: "city",
     clientEditEmail: "email",
@@ -4410,7 +4624,8 @@
     agendaStatus: "status",
     agendaCep: "cep",
     agendaAddress: "address",
-    agendaNumber: "number"
+    agendaNumber: "number",
+    agendaComplement: "complement"
   };
 
   function pad2(value) {
@@ -4504,16 +4719,21 @@
     const field = $("#agendaNumberField");
     if (!field) return;
     field.hidden = !show;
+    const compField = $("#agendaComplementField");
+    if (compField) compField.hidden = !show;
     if (!show) {
       const input = $("#agendaNumber");
       if (input) input.value = "";
+      const comp = $("#agendaComplement");
+      if (comp) comp.value = "";
     }
   }
 
-  function composeAgendaAddress({ address, number, cep, data }) {
+  function composeAgendaAddress({ address, number, complement, cep, data }) {
     const street = String(address || "").trim();
     const num = String(number || "").trim();
-    const line1 = [street, num].filter(Boolean).join(", ");
+    const comp = String(complement || "").trim();
+    const line1 = [[street, num].filter(Boolean).join(", "), comp].filter(Boolean).join(", ");
     if (!cep || !data) return line1;
     const city = data.city ? (data.state ? `${data.city}-${data.state}` : data.city) : "";
     const line2 = [String(data.neighborhood || "").trim(), city].filter(Boolean).join(", ");
@@ -4578,10 +4798,12 @@
       if (agendaCepData) {
         const addressInput = $("#agendaAddress");
         const numberInput = $("#agendaNumber");
+        const complementInput = $("#agendaComplement");
         if (addressInput) {
           addressInput.value = composeAgendaAddress({
             address: addressInput.value,
             number: numberInput ? numberInput.value : "",
+            complement: complementInput ? complementInput.value : "",
             cep: "clear",
             data: agendaCepData
           });
@@ -4682,6 +4904,26 @@
       </article>`;
   }
 
+  function homeSlideCardHTML(item) {
+    const status = agendaStatusInfo(item);
+    const past = agendaIsPast(item);
+    const name = String(item.name || "Cliente").trim() || "Cliente";
+    const service = String(item.service || "").trim();
+    const address = String(item.address || "").trim();
+    return `
+      <article class="d2-slide-card${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
+        <div class="d2-slide-top">
+          <span class="d2-slide-time">${esc(item.time || "—")}</span>
+          <span class="d2-slide-tag ${status.className}">${esc(status.label)}</span>
+        </div>
+        <button type="button" class="d2-slide-main" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(name)}">
+          <strong class="d2-slide-name">${esc(name)}</strong>
+          <span class="d2-slide-service">${esc(service || "Serviço não informado")}</span>
+          <span class="d2-slide-address"><svg class="ic ic-xs"><use href="#i-map"/></svg>${esc(address || "Sem endereço")}</span>
+        </button>
+      </article>`;
+  }
+
   function renderHomeAgenda() {
     const box = $("#homeAgenda");
     if (!box) return;
@@ -4689,15 +4931,52 @@
       .filter((item) => agendaIsActive(item) && !agendaIsPast(item))
       .sort((a, b) => (agendaDateTime(a) || 0) - (agendaDateTime(b) || 0));
     setText("homeAgendaCount", String(upcoming.length));
-    setText("statAgenda", String(upcoming.length));
-    box.innerHTML = upcoming.length
-      ? upcoming.slice(0, 3).map((item) => agendaCardHTML(item, { compact: true })).join("")
-      : emptyStateHTML({
-          icon: "i-calendar",
-          title: "Nenhum compromisso",
-          text: "Agende um horário e receba lembrete com atalho para o Waze.",
-          action: false
-        });
+    renderHomeAgendaDots(upcoming.length);
+    if (!upcoming.length) {
+      box.innerHTML = `
+        <div class="d2-slider-empty">
+          <span class="d2-slider-empty-ico"><svg class="ic"><use href="#i-calendar"/></svg></span>
+          <div>
+            <strong>Nenhum compromisso hoje</strong>
+            <span>Agende um horário e receba lembrete com atalho para o Waze.</span>
+          </div>
+        </div>`;
+      return;
+    }
+    box.innerHTML = upcoming.map(homeSlideCardHTML).join("") + `<span class="d2-slide-peek" aria-hidden="true"></span>`;
+    box.scrollLeft = 0;
+    requestAnimationFrame(syncHomeAgendaDots);
+  }
+
+  function renderHomeAgendaDots(count) {
+    const dots = $("#homeAgendaDots");
+    if (!dots) return;
+    dots.innerHTML = count > 1
+      ? Array.from({ length: count }, (_, i) => `<button type="button" class="d2-slide-dot${i === 0 ? " is-active" : ""}" data-home-agenda-dot="${i}" aria-label="Ir para o compromisso ${i + 1}"></button>`).join("")
+      : "";
+  }
+
+  function syncHomeAgendaDots() {
+    const box = $("#homeAgenda");
+    const dots = $("#homeAgendaDots");
+    if (!box || !dots) return;
+    const cards = $$(".d2-slide-card", box);
+    if (!cards.length) return;
+    let active = 0;
+    let best = Infinity;
+    const boxLeft = box.getBoundingClientRect().left;
+    cards.forEach((card, index) => {
+      const dist = Math.abs(card.getBoundingClientRect().left - boxLeft);
+      if (dist < best) { best = dist; active = index; }
+    });
+    $$(".d2-slide-dot", dots).forEach((dot, index) => dot.classList.toggle("is-active", index === active));
+  }
+
+  function scrollHomeAgendaTo(index) {
+    const box = $("#homeAgenda");
+    if (!box) return;
+    const card = $$(".d2-slide-card", box)[index];
+    if (card) box.scrollTo({ left: card.offsetLeft - box.offsetLeft, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }
 
   function agendaArchivedGroups() {
@@ -4902,7 +5181,8 @@
       agendaStatus: "Agendado",
       agendaCep: "",
       agendaAddress: "",
-      agendaNumber: ""
+      agendaNumber: "",
+      agendaComplement: ""
     };
     Object.entries(values).forEach(([id, value]) => {
       const el = document.getElementById(id);
@@ -4930,9 +5210,10 @@
     set("agendaPhone", client.phone);
     set("agendaCep", cep);
     set("agendaNumber", cep ? client.number || "" : "");
+    set("agendaComplement", cep ? client.complement || "" : "");
     set("agendaAddress", cep
       ? client.address || ""
-      : [client.address, client.number, client.neighborhood, client.city].filter(Boolean).join(", "));
+      : [client.address, client.number, client.complement, client.neighborhood, client.city].filter(Boolean).join(", "));
     agendaCepData = cep
       ? {
           street: client.address || "",
@@ -5076,11 +5357,13 @@
     values.phone = formatPhoneBR(values.phone);
     const cep = formatCep(values.cep || "");
     const number = String(values.number || "").trim();
+    const complement = String(values.complement || "").trim();
     const street = String(values.address || "").trim();
     const cepData = cep && cep === agendaCepDataCep ? agendaCepData : null;
     values.cep = cep;
     values.number = cep ? number : "";
-    values.address = composeAgendaAddress({ address: street, number, cep, data: cepData });
+    values.complement = cep ? complement : "";
+    values.address = composeAgendaAddress({ address: street, number, complement, cep, data: cepData });
     values.street = cep ? street : "";
     values.neighborhood = cepData ? String(cepData.neighborhood || "").trim() : "";
     values.city = cepData ? String(cepData.city || "").trim() : "";
@@ -5749,63 +6032,136 @@
       </article>`;
   }
 
+  const FINANCE_COLLAPSED_LIMIT = 5;
+
+  function syncFinanceFilterButtons() {
+    const setPressed = (el, active) => {
+      el.classList.toggle("is-active", active);
+      el.setAttribute("aria-pressed", active ? "true" : "false");
+    };
+    $$("[data-finance-type-filter]").forEach((btn) => {
+      setPressed(btn, (btn.dataset.financeTypeFilter || "") === financeTypeFilter);
+    });
+    $$("[data-finance-period-filter]").forEach((btn) => {
+      setPressed(btn, (btn.dataset.financePeriodFilter || "month") === financePeriodFilter);
+    });
+    $$(".finance-kpi-btn").forEach((btn) => {
+      setPressed(btn, financePeriodFilter === "month" && btn.dataset.financeOpen === financeTypeFilter);
+    });
+    $$("[data-finance-today]").forEach((btn) => {
+      const kind = btn.dataset.financeToday;
+      setPressed(btn, financePeriodFilter === "today" && ((kind === "all" && !financeTypeFilter) || kind === financeTypeFilter));
+    });
+  }
+
+  function openFinanceHomeFilter(kind) {
+    financeTypeFilter = kind === "income" || kind === "expense" ? kind : "";
+    financePeriodFilter = "month";
+    financeCategoryFilter = "";
+    financeSearchQuery = "";
+    financeShowAll = false;
+    navigate("financeiro");
+  }
+
   function renderFinance() {
     const list = $("#financeList");
     if (!list) return;
     const entries = financeMonthEntries()
       .slice()
       .sort((a, b) => `${b.date}${b.createdAt || ""}`.localeCompare(`${a.date}${a.createdAt || ""}`));
-    const tabs = financeCategoryTabs(entries);
-    if (financeCategoryFilter && !tabs.some((tab) => tab.category === financeCategoryFilter)) {
-      financeCategoryFilter = "";
-    }
-    const visibleEntries = financeCategoryFilter
-      ? entries.filter((item) => financeCategoryOf(item) === financeCategoryFilter)
-      : entries;
-    const groups = financeGroupedEntries(visibleEntries);
     const totals = financeTotals(entries);
     const todayKey = todayISO();
     const todayEntries = entries.filter((item) => item.date === todayKey);
     const todayTotals = financeTotals(todayEntries);
 
-    setText("financeIncome", formatBRL(totals.income) || "R$ 0,00");
-    setText("financeExpense", formatBRL(totals.expense) || "R$ 0,00");
-    setText("financeProfit", formatBRL(totals.net) || "R$ 0,00");
+    setAnimatedMoney($("#financeIncome"), totals.income, { prefix: "R$ ", hide: hideBalance });
+    setAnimatedMoney($("#financeExpense"), totals.expense, { prefix: "R$ ", hide: hideBalance });
+    setAnimatedMoney($("#financeProfit"), Math.abs(totals.net), {
+      prefix: hideBalance ? "R$ " : (totals.net < 0 ? "− R$ " : "R$ "),
+      hide: hideBalance
+    });
     setText("financeProfitLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
     setText("financeProfitNote", totals.net < 0 ? "Gastos maiores que entradas" : "Entradas menos gastos");
     setText("financeIncomeCount", `${entries.filter((i) => i.type === "income").length} lançamentos`);
     setText("financeExpenseCount", `${entries.filter((i) => i.type === "expense").length} lançamentos`);
 
-    setText("financeTodayIncome", formatBRL(todayTotals.income) || "R$ 0,00");
-    setText("financeTodayExpense", formatBRL(todayTotals.expense) || "R$ 0,00");
-    setText("financeTodayNet", formatBRL(todayTotals.net) || "R$ 0,00");
+    setAnimatedMoney($("#financeTodayIncome"), todayTotals.income, { prefix: "R$ ", hide: hideBalance });
+    setAnimatedMoney($("#financeTodayExpense"), todayTotals.expense, { prefix: "R$ ", hide: hideBalance });
+    setAnimatedMoney($("#financeTodayNet"), Math.abs(todayTotals.net), {
+      prefix: hideBalance ? "R$ " : (todayTotals.net < 0 ? "− R$ " : "R$ "),
+      hide: hideBalance
+    });
     setText("financeTodayLabel", todayEntries.length ? `${todayEntries.length} lançamento${todayEntries.length === 1 ? "" : "s"}` : "Sem lançamentos");
 
-    setText("financeMonthLabel", financeMonthLabel(financeCurrentMonthKey()));
-    const count = financeCategoryFilter ? visibleEntries.length : entries.length;
-    const suffix = financeCategoryFilter ? ` em ${financeCategoryFilter}` : " neste mês";
-    setText("financeCount", `${count} lançamento${count === 1 ? "" : "s"}${suffix}`);
+    setText("financeMonthLabel", financePeriodFilter === "today"
+      ? `Hoje · ${formatDateBR(todayKey)}`
+      : financeMonthLabel(financeCurrentMonthKey()));
 
+    const periodEntries = financePeriodFilter === "today" ? todayEntries : entries;
+    const typeEntries = financeTypeFilter
+      ? periodEntries.filter((item) => item.type === financeTypeFilter)
+      : periodEntries;
+    const tabs = financeCategoryTabs(typeEntries);
+    if (financeCategoryFilter && !tabs.some((tab) => tab.category === financeCategoryFilter)) {
+      financeCategoryFilter = "";
+    }
+    const categoryEntries = financeCategoryFilter
+      ? typeEntries.filter((item) => financeCategoryOf(item) === financeCategoryFilter)
+      : typeEntries;
+    const query = norm(financeSearchQuery);
+    const filtered = query
+      ? categoryEntries.filter((item) => norm(`${item.description || ""} ${financeCategoryOf(item)} ${financeTypeLabel(item.type)} ${formatBRL(item.amount)}`).includes(query))
+      : categoryEntries;
+
+    setText("financeCount", `${filtered.length} lançamento${filtered.length === 1 ? "" : "s"}${query ? ` na busca “${financeSearchQuery.trim()}”` : ""}`);
+
+    syncFinanceFilterButtons();
+
+    const extractTools = $("#financeExtractTools");
+    if (extractTools) extractTools.hidden = !financeShowAll;
+    const searchInput = $("#financeSearch");
+    if (searchInput && searchInput.value !== financeSearchQuery) searchInput.value = financeSearchQuery;
     const tabsBox = $("#financeTabs");
     if (tabsBox) {
-      tabsBox.hidden = !entries.length;
-      tabsBox.innerHTML = entries.length
-        ? [`<button type="button" class="finance-tab${financeCategoryFilter ? "" : " is-active"}" data-finance-filter="" role="tab" aria-selected="${financeCategoryFilter ? "false" : "true"}">Tudo <span>${entries.length}</span></button>`,
+      tabsBox.hidden = !financeShowAll || !typeEntries.length;
+      tabsBox.innerHTML = financeShowAll && typeEntries.length
+        ? [`<button type="button" class="finance-tab${financeCategoryFilter ? "" : " is-active"}" data-finance-filter="" role="tab" aria-selected="${financeCategoryFilter ? "false" : "true"}">Tudo <span>${typeEntries.length}</span></button>`,
             ...tabs.map(({ category, count: total }) => `<button type="button" class="finance-tab${financeCategoryFilter === category ? " is-active" : ""}" data-finance-filter="${esc(category)}" role="tab" aria-selected="${financeCategoryFilter === category ? "true" : "false"}">${esc(category)} <span>${total}</span></button>`)
           ].join("")
         : "";
     }
 
-    list.innerHTML = groups.length
-      ? groups.map((group) => (group.count > 1 ? financeGroupCardHTML(group) : financeCardHTML(group.latest))).join("")
-      : emptyStateHTML({
-          icon: "i-wallet",
-          title: financeCategoryFilter ? `Nenhum lançamento em ${financeCategoryFilter}` : "Nenhum lançamento neste mês",
-          text: financeCategoryFilter
-            ? "Toque em Tudo para ver todas as categorias."
-            : "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
-          action: false
-        });
+    if (financeShowAll) {
+      list.innerHTML = filtered.length
+        ? filtered.map(financeCardHTML).join("")
+        : emptyStateHTML({
+            icon: "i-wallet",
+            title: "Nenhum lançamento encontrado",
+            text: "Ajuste o tipo, o período, a categoria ou a busca para ver outros lançamentos.",
+            action: false
+          });
+    } else {
+      const groups = financeGroupedEntries(filtered).slice(0, FINANCE_COLLAPSED_LIMIT);
+      list.innerHTML = groups.length
+        ? groups.map((group) => (group.count > 1 ? financeGroupCardHTML(group) : financeCardHTML(group.latest))).join("")
+        : emptyStateHTML({
+            icon: "i-wallet",
+            title: typeEntries.length && financePeriodFilter === "month" ? "Nenhum lançamento com esses filtros" : "Nenhum lançamento neste período",
+            text: financeTypeFilter
+              ? "Toque em Todos ou mude o tipo para ver os demais lançamentos."
+              : "Registre gastos e recebimentos para acompanhar o lucro do dia e do mês.",
+            action: false
+          });
+    }
+
+    const moreRow = $("#financeMoreRow");
+    if (moreRow) moreRow.hidden = financeShowAll ? false : filtered.length <= FINANCE_COLLAPSED_LIMIT;
+    const showAllBtn = $("#financeShowAllBtn");
+    if (showAllBtn) showAllBtn.hidden = financeShowAll;
+    setText("financeShowAllLabel", `Ver todos os lançamentos (${filtered.length})`);
+    const showLessBtn = $("#financeShowLessBtn");
+    if (showLessBtn) showLessBtn.hidden = !financeShowAll;
+
     renderFinanceTeam();
   }
 
@@ -5857,12 +6213,16 @@
   function renderHomeFinance() {
     const entries = financeMonthEntries();
     const totals = financeTotals(entries);
-    const valueEl = $("#homeFinanceNet");
-    if (valueEl) {
-      valueEl.textContent = formatBRL(Math.abs(totals.net)) || "R$ 0,00";
-      valueEl.classList.toggle("is-negative", totals.net < 0);
-    }
+    const netEl = $("#homeFinanceNet");
+    setAnimatedMoney(netEl, Math.abs(totals.net), {
+      prefix: hideBalance ? "" : (totals.net < 0 ? "− " : ""),
+      hide: hideBalance
+    });
+    if (netEl) netEl.classList.toggle("is-negative", totals.net < 0);
     setText("homeFinanceLabel", totals.net < 0 ? "Prejuízo do mês" : "Lucro do mês");
+    setText("homeMonthPill", financeMonthLabel(financeCurrentMonthKey()));
+    setAnimatedMoney($("#homeFinanceIncome"), totals.income, { prefix: "+ R$ ", hide: hideBalance });
+    setAnimatedMoney($("#homeFinanceExpense"), totals.expense, { prefix: "− R$ ", hide: hideBalance });
     const strip = $(".finance-strip");
     if (strip) strip.classList.toggle("is-negative", totals.net < 0);
   }
@@ -5953,13 +6313,18 @@
   }
 
   function offerFinanceAfterLaudo() {
+    syncLaudoDerivedState(state);
+    const total = serviceAmountTotal(state.services);
     askConfirm({
       title: "Registrar o serviço no financeiro?",
-      text: `Quer lançar o valor recebido de ${state.clientName || "este cliente"}? Você informa o valor na próxima tela.`,
+      text: total > 0
+        ? `Quer lançar o valor recebido de ${state.clientName || "este cliente"} (${formatBRL(total)}) como entrada?`
+        : `Quer lançar o valor recebido de ${state.clientName || "este cliente"}? Você informa o valor na próxima tela.`,
       okLabel: "Lançar valor",
       cancelLabel: "Agora não"
     }, () => openFinanceDialog({
       type: "income",
+      ...(total > 0 ? { amount: total } : {}),
       description: [state.clientName, state.serviceTitle].filter(Boolean).join(" · ") || "Serviço executado",
       date: state.laudoDate || todayISO(),
       source: "laudo"
@@ -5968,7 +6333,7 @@
 
   /* ---------------- water bill photo import ---------------- */
 
-  const BILL_FIELD_IDS = ["billName", "billDoc", "billPhone", "billCep", "billAddress", "billNumber", "billNeighborhood", "billCity", "billProperty"];
+  const BILL_FIELD_IDS = ["billName", "billDoc", "billPhone", "billCep", "billAddress", "billNumber", "billComplement", "billNeighborhood", "billCity", "billProperty"];
   const BILL_LABELS = {
     billName: "nome",
     billDoc: "CPF/CNPJ",
@@ -5976,9 +6341,10 @@
     billCep: "CEP",
     billAddress: "endereço",
     billNumber: "número",
+    billComplement: "complemento",
     billNeighborhood: "bairro",
     billCity: "cidade",
-    billProperty: "matrícula"
+    billProperty: "identificação do imóvel"
   };
 
   function setBillField(id, value) {
@@ -6231,24 +6597,46 @@
     let address = String(raw || "").replace(/\bcep\b[:\s-]*\d{5}-?\d{3}/i, "").replace(/\s+/g, " ").trim();
     address = address.replace(/^.*?(?:endereco|endereço|logradouro)\s*[:\-]?\s*/i, "").trim();
 
+    const parts = address.split(/\s*[-,]\s*/).map((part) => part.trim()).filter(Boolean);
     let number = "";
     const numberMatch = address.match(/,\s*(?:n[ºo°.]?\s*)?(\d{1,6}[A-Za-z]?)\b/i)
       || address.match(/\b(?:n[ºo°.]?|numero|número)\s*[:\-]?\s*(\d{1,6}[A-Za-z]?)\b/i)
       || address.match(/\s+(\d{1,6}[A-Za-z]?)\s*(?:,|$)/);
     if (numberMatch) number = numberMatch[1];
 
-    const parts = address.split(/\s*[-,]\s*/).map((part) => part.trim()).filter(Boolean);
     let street = parts[0] || address;
     if (number && street.endsWith(number)) {
       street = street.slice(0, -number.length).replace(/[\s,.-]+$/, "").trim();
     }
-    street = street.replace(/\s*,\s*$/, "").trim();
+    street = street.replace(/\s*,\s*$/, "").replace(/\b(?:n[ºo°.]?|numero|número)\s*$/i, "").trim();
     if (street.length > 90) street = street.slice(0, 90).trim();
+
+    // Complemento vem depois do número (ex.: "Apto 42", "Bloco B", "Fundos").
+    let complement = "";
+    const complementRegex = /^(apto|apt|ap|apartamento|bloco|bl|torre|tr|casa|fundos|fundo|qd|quadra|lt|lote|sala|sl|conj|cj|conjunto|andar|loja|sobrado|complemento)\b/i;
+    const numberKey = String(number || "").replace(/\D/g, "");
+    const numIndex = number ? parts.findIndex((part) => part === number || (numberKey && part.replace(/\D/g, "") === numberKey)) : -1;
+    if (numIndex >= 0) {
+      for (let i = numIndex + 1; i < parts.length; i++) {
+        if (complementRegex.test(parts[i])) {
+          complement = parts[i];
+          break;
+        }
+      }
+    }
+    if (!complement && number) {
+      const inline = address.match(/\b(?:apto\.?|apartamento|ap\.?|bloco|bl\.?|torre|casa|fundos|quadra|qd\.?|lote|lt\.?|sala|sl\.?|conjunto|cj\.?|andar|loja|sobrado)\s*(?:n[ºo°.]?\s*)?[\w-]*/i);
+      if (inline && address.indexOf(inline[0]) > address.indexOf(number)) {
+        complement = inline[0].replace(/\s+/g, " ").trim();
+      }
+    }
+    if (complement) complement = titleCaseName(complement);
 
     let neighborhood = "";
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
       if (!part || part === street || part === number) continue;
+      if (complement && norm(part) === norm(complement)) continue;
       if (/^\d{5}-?\d{3}$/.test(part)) continue;
       if (ufRegex.test(part) && /[-/]/.test(part)) continue;
       if (part.length >= 3 && part.length <= 45 && /[A-Za-zÀ-ÿ]/.test(part) && !/\d{3,}/.test(part)) {
@@ -6278,26 +6666,45 @@
       if (cityLine) city = cityLine.replace(/\s+/g, " ").trim();
     }
 
-    return { address, street, number, neighborhood, city };
+    return { address, street, number, complement, neighborhood, city };
   }
 
   function extractPropertyId(text) {
-    const source = String(text || "");
-    const lines = normalizeOcrLines(source);
-    const value = extractLabeledValue(lines, ["matricula", "matrícula", "instalacao", "instalação", "hidrometro", "hidrômetro", "registro"], { nextLines: 1 });
-    const match = String(value || "").match(/\b\d{5,15}\b/) || source.match(/\b(?:matricula|matrícula|instalacao|instalação|hidrometro|hidrômetro)\D{0,12}(\d{5,15})\b/i);
-    return match ? (match[1] || match[0]).replace(/\D/g, "") : "";
+    const flat = norm(text).replace(/[ \t]+/g, " ");
+    const pattern = /(?:matricula(?:\s+do\s+imovel)?|numero\s+da\s+ligacao|codigo\s+do\s+imovel|codigo\s+para\s+debito\s+automatico|economia|rgi|fornecimento|instalacao|hidrometro|registro)\s*(?:n[ºo°.]?\s*)?[:=\-]?[ \t]*(\d[\d.\-]{3,16}\d)/g;
+    let match;
+    while ((match = pattern.exec(flat))) {
+      const digits = match[1].replace(/\D/g, "");
+      if (digits.length >= 4 && digits.length <= 15) return digits;
+    }
+    return "";
+  }
+
+  function extractBillOwner(lines) {
+    const label = "(?:propriet[aá]rio|proprietario|consumidor|cliente|usu[aá]rio|usuario|nome\\s+do\\s+cliente|nome\\s+do\\s+consumidor|nome\\s+do\\s+usu[aá]rio|nome\\s+da\\s+pessoa)";
+    const withColon = new RegExp(`${label}(?:\\s*\\/\\s*[A-Za-zÀ-ÿ]+)*\\s*[:\\-]\\s*(.+)$`, "i");
+    const withSpace = new RegExp(`^\\s*${label}(?:\\s*\\/\\s*${label})?\\s+(.+)$`, "i");
+    for (const line of lines) {
+      const match = line.match(withColon) || line.match(withSpace);
+      if (!match) continue;
+      const candidate = match[1].replace(/\s+/g, " ").trim();
+      if (candidate.length >= 3 && !/^(cpf|cnpj|endere[cç]o|rua|av|avenida|logradouro)\b/i.test(candidate)) return candidate;
+    }
+    return "";
   }
 
   function parseBillText(text) {
     const lines = normalizeOcrLines(text);
-    let name = extractLabeledValue(lines, [
-      "nome/razao social", "nome/razão social", "razao social", "razão social",
-      "nome do cliente", "nome do consumidor", "nome do usuario", "nome do usuário",
-      "proprietario", "proprietário", "consumidor", "cliente", "usuario", "usuário",
-      "responsavel", "responsável", "nome"
-    ], { nextLines: 3 });
-    name = titleCaseName(name);
+    let name = titleCaseName(extractBillOwner(lines));
+    if (!looksLikePersonName(name)) {
+      name = extractLabeledValue(lines, [
+        "nome/razao social", "nome/razão social", "razao social", "razão social",
+        "nome do cliente", "nome do consumidor", "nome do usuario", "nome do usuário",
+        "proprietario", "proprietário", "consumidor", "cliente", "usuario", "usuário",
+        "responsavel", "responsável", "nome"
+      ], { nextLines: 3 });
+      name = titleCaseName(name);
+    }
     if (!looksLikePersonName(name)) {
       name = lines.map(titleCaseName).find(looksLikePersonName) || name;
     }
@@ -6307,6 +6714,13 @@
 
     const addressRaw = extractLabeledValue(lines, ["endereco", "endereço", "logradouro"], { nextLines: 2 });
     const addressParts = extractAddress(addressRaw ? [addressRaw, ...lines] : lines, text);
+    const street = titleCaseName(addressParts.street || addressParts.address || "");
+
+    let complement = addressParts.complement || "";
+    if (!complement) {
+      complement = titleCaseName(extractLabeledValue(lines, ["complemento", "apto", "apartamento", "bloco"], { nextLines: 0 }));
+      if (!/^(apto|apt|ap|apartamento|bloco|bl|torre|casa|fundos|fundo|qd|quadra|lt|lote|sala|sl|conj|cj|conjunto|andar|loja|sobrado|complemento)\b/i.test(complement)) complement = "";
+    }
 
     let neighborhood = addressParts.neighborhood;
     if (!neighborhood) {
@@ -6328,8 +6742,9 @@
       doc,
       phone,
       cep,
-      address: addressParts.street || addressParts.address || "",
+      address: street,
       number: addressParts.number,
+      complement,
       neighborhood,
       city,
       propertyId
@@ -6343,6 +6758,7 @@
     setBillField("billCep", data.cep);
     setBillField("billAddress", data.address);
     setBillField("billNumber", data.number);
+    setBillField("billComplement", data.complement);
     setBillField("billNeighborhood", data.neighborhood);
     setBillField("billCity", data.city);
     setBillField("billProperty", data.propertyId);
@@ -6441,6 +6857,7 @@
       cep: formatCep(getBillField("billCep")),
       address: getBillField("billAddress"),
       number: getBillField("billNumber"),
+      complement: getBillField("billComplement"),
       neighborhood: getBillField("billNeighborhood"),
       city: getBillField("billCity"),
       propertyId: getBillField("billProperty")
@@ -6456,7 +6873,7 @@
       if (data.doc) receipt.payerDoc = data.doc;
       if (data.phone) receipt.payerPhone = data.phone;
       if (data.cep) receipt.payerCep = data.cep;
-      const fullAddress = normalizeCityText([data.address, data.number, data.neighborhood, data.city].filter(Boolean).join(", "));
+      const fullAddress = normalizeCityText([data.address, data.number, data.complement, data.neighborhood, data.city].filter(Boolean).join(", "));
       if (fullAddress) receipt.payerAddress = fullAddress;
       payerCollapsed = false;
       bindReceiptForm();
@@ -6469,6 +6886,7 @@
       if (data.cep) state.clientCep = data.cep;
       if (data.address) state.clientAddress = data.address;
       if (data.number) state.clientNumber = data.number;
+      if (data.complement) state.clientComplement = data.complement;
       if (data.neighborhood) state.clientNeighborhood = data.neighborhood;
       if (data.city) state.clientCity = normalizeCityText(data.city);
       if (data.propertyId) state.propertyId = data.propertyId;
@@ -6492,11 +6910,23 @@
     const list = $("#servicesList");
     if (list) {
       list.addEventListener("input", (e) => {
+        const amountEl = e.target.closest("[data-service-amount]");
+        if (amountEl) {
+          const index = Number(amountEl.dataset.serviceAmount);
+          if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
+          if (!state.services[index]) state.services[index] = { title: "", amount: "" };
+          moneyMaskFill(amountEl);
+          state.services[index].amount = amountEl.value;
+          draftDirty = true;
+          renderDraftBanner();
+          scheduleSave();
+          return;
+        }
         const titleEl = e.target.closest("[data-service-title]");
         if (!titleEl) return;
         const index = Number(titleEl.dataset.serviceTitle);
-        if (!Array.isArray(state.services)) state.services = [{ title: "" }];
-        if (!state.services[index]) state.services[index] = { title: "" };
+        if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
+        if (!state.services[index]) state.services[index] = { title: "", amount: "" };
         state.services[index].title = titleEl.value;
         titleEl.classList.remove("invalid");
         syncLaudoDerivedState(state);
@@ -6524,8 +6954,8 @@
     const addBtn = $("#serviceAddBtn");
     if (addBtn) {
       addBtn.addEventListener("click", () => {
-        if (!Array.isArray(state.services)) state.services = [{ title: "" }];
-        state.services.push({ title: "" });
+        if (!Array.isArray(state.services)) state.services = [{ title: "", amount: "" }];
+        state.services.push({ title: "", amount: "" });
         syncLaudoDerivedState(state);
         draftDirty = true;
         renderServicesForm();
@@ -6623,7 +7053,7 @@
       savedSelect.addEventListener("change", () => {
         const client = clientes.find((c) => c.id === savedSelect.value);
         if (!client) return;
-        const keys = ["name", "company", "cnpj", "cep", "address", "number", "neighborhood", "city", "email", "phone"];
+        const keys = ["name", "company", "cnpj", "cep", "address", "number", "complement", "neighborhood", "city", "email", "phone"];
         const map = {
           name: "clientName",
           company: "clientCompany",
@@ -6631,6 +7061,7 @@
           cep: "clientCep",
           address: "clientAddress",
           number: "clientNumber",
+          complement: "clientComplement",
           neighborhood: "clientNeighborhood",
           city: "clientCity",
           email: "clientEmail",
@@ -6887,6 +7318,81 @@
     return result;
   }
 
+  function laudoSharePhone() {
+    const direct = String(state.clientPhone || "").trim();
+    const client = clientes.find((c) => norm(c.name) === norm(state.clientName));
+    return direct || (client && client.phone) || "";
+  }
+
+  function closeLaudoShareDialog() {
+    const dialog = $("#laudoShareDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.remove("modal-open");
+    pendingLaudoShare = null;
+  }
+
+  function openLaudoShareDialog({ pdf, filename, overflowing, isTeam = false }) {
+    const phone = laudoSharePhone();
+    const digits = agendaPhoneDigits(phone);
+    pendingLaudoShare = { pdf, filename, overflowing, isTeam, phone, digits };
+    const waBtn = $("#laudoShareWhatsapp");
+    if (waBtn) waBtn.hidden = !digits;
+    setText("laudoShareHint", digits
+      ? `Envie para ${state.clientName || "o cliente"} pelo WhatsApp ou escolha outro aplicativo.`
+      : "Escolha como enviar o PDF para o cliente.");
+    setText("laudoShareWaHint", digits
+      ? `Conversa de ${state.clientName || "cliente"} · ${formatPhoneBR(phone) || phone}`
+      : "Conversa direta com o cliente");
+    openDialog($("#laudoShareDialog"));
+  }
+
+  function finishLaudoShare(result, data) {
+    if (!data || result === "cancelled") return;
+    if (data.overflowing) {
+      showToast("PDF gerado. Atenção: o conteúdo ficou longo e pode ter sido reduzido.", "error");
+    } else if (result === "shared") {
+      showToast("Laudo pronto para compartilhar!");
+    } else if (result === "downloaded") {
+      showToast("Laudo baixado no aparelho.");
+    }
+    if (!data.isTeam) offerReciboAfterLaudo();
+  }
+
+  function shareLaudoViaWhatsapp() {
+    const data = pendingLaudoShare;
+    if (!data || !data.digits) return;
+    const url = `https://wa.me/${data.digits}?text=${encodeURIComponent(laudoShareMessage())}`;
+    closeLaudoShareDialog();
+    window.open(url, "_blank", "noopener");
+    showToast("Abrindo a conversa do WhatsApp do cliente. Anexe o PDF se precisar.");
+    if (!data.isTeam) offerReciboAfterLaudo();
+  }
+
+  function shareLaudoViaNative() {
+    const data = pendingLaudoShare;
+    if (!data) return;
+    closeLaudoShareDialog();
+    sharePdf(data.pdf, data.filename, laudoShareMessage())
+      .then((result) => finishLaudoShare(result, data))
+      .catch((err) => {
+        console.error(err);
+        showToast("Não foi possível abrir o compartilhamento. Baixe o PDF e envie manualmente.", "error");
+      });
+  }
+
+  function downloadLaudoFromShare() {
+    const data = pendingLaudoShare;
+    if (!data) return;
+    closeLaudoShareDialog();
+    try {
+      saveBlobFile(data.pdf.output("blob"), data.filename);
+      finishLaudoShare("downloaded", data);
+    } catch (err) {
+      console.error(err);
+      showToast("Não foi possível baixar o PDF agora.", "error");
+    }
+  }
+
   async function downloadPdf() {
     if (!validate() || !pdfLibrariesReady()) return;
 
@@ -6899,15 +7405,12 @@
         ? preparedLaudo
         : null;
 
-    // Fast path: the PDF was already prepared on the review step, so the
-    // native share sheet keeps the browser's user activation.
+    // Fast path: the PDF was already prepared on the review step.
     if (prepared) {
       preparedLaudo = null;
-      const savePromise = saveLaudo({ silent: true });
-      const result = await shareLaudoPdf(prepared.pdf, prepared.filename, prepared.overflowing);
-      const saved = await savePromise;
+      const saved = await saveLaudo({ silent: true });
       buttons.forEach((b) => { if (b) b.disabled = false; });
-      if (result !== "cancelled" && saved && !isTeam) offerReciboAfterLaudo();
+      if (saved) openLaudoShareDialog({ pdf: prepared.pdf, filename: prepared.filename, overflowing: prepared.overflowing, isTeam });
       return;
     }
 
@@ -6933,8 +7436,7 @@
       buttons.forEach((b) => { if (b) b.disabled = false; });
     }
     if (generated) {
-      const result = await shareLaudoPdf(generated.pdf, generated.filename, generated.overflowing);
-      if (result !== "cancelled" && !isTeam) offerReciboAfterLaudo();
+      openLaudoShareDialog({ pdf: generated.pdf, filename: generated.filename, overflowing: generated.overflowing, isTeam });
     }
   }
 
@@ -7038,7 +7540,108 @@
   function wireUI() {
     wirePhotoAdjust();
     $("#newLaudoBtn").addEventListener("click", newLaudo);
-    $("#homeNewBtn").addEventListener("click", newLaudo);
+
+    const homeAvatarBtn = $("#homeAvatarBtn");
+    if (homeAvatarBtn) {
+      homeAvatarBtn.addEventListener("click", () => {
+        const accountBtn = $("#accountBtn");
+        if (accountBtn && !accountBtn.hidden) accountBtn.click();
+        else openCompanyDialog();
+      });
+    }
+    ["homeHideBalanceBtn", "financeHideBalanceBtn"].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.addEventListener("click", toggleHideBalance);
+    });
+    $$("[data-home-finance]").forEach((btn) => {
+      btn.addEventListener("click", () => openFinanceHomeFilter(btn.dataset.homeFinance));
+    });
+
+    const homeAgendaBox = $("#homeAgenda");
+    if (homeAgendaBox) {
+      let agendaScrollRaf = 0;
+      homeAgendaBox.addEventListener("scroll", () => {
+        if (agendaScrollRaf) return;
+        agendaScrollRaf = requestAnimationFrame(() => {
+          agendaScrollRaf = 0;
+          syncHomeAgendaDots();
+        });
+      }, { passive: true });
+    }
+    const homeAgendaDots = $("#homeAgendaDots");
+    if (homeAgendaDots) {
+      homeAgendaDots.addEventListener("click", (e) => {
+        const dot = e.target.closest("[data-home-agenda-dot]");
+        if (dot) scrollHomeAgendaTo(Number(dot.dataset.homeAgendaDot));
+      });
+    }
+
+    // Máscara monetária estilo banco em qualquer campo [data-money].
+    document.addEventListener("input", (e) => {
+      const el = e.target && e.target.closest ? e.target.closest("[data-money]") : null;
+      if (el) moneyMaskFill(el);
+    }, true);
+
+    // Diálogo de origem da foto (câmera ou galeria).
+    const photoSourceDialog = $("#photoSourceDialog");
+    if (photoSourceDialog) {
+      photoSourceDialog.addEventListener("click", (e) => {
+        const option = e.target.closest("[data-photo-source]");
+        if (option) {
+          const index = pendingPhotoIndex;
+          closePhotoSourceDialog();
+          pickPhotoSource(index, option.dataset.photoSource);
+          return;
+        }
+        if (e.target === photoSourceDialog) closePhotoSourceDialog();
+      });
+      photoSourceDialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closePhotoSourceDialog();
+      });
+      photoSourceDialog.addEventListener("close", () => {
+        body.classList.remove("modal-open");
+        pendingPhotoIndex = -1;
+      });
+    }
+    const photoSourceCancel = $("#photoSourceCancel");
+    if (photoSourceCancel) photoSourceCancel.addEventListener("click", closePhotoSourceDialog);
+    const photoSourceClose = $("#photoSourceClose");
+    if (photoSourceClose) photoSourceClose.addEventListener("click", closePhotoSourceDialog);
+
+    // Diálogo de compartilhar laudo (WhatsApp do cliente, share nativo ou baixar).
+    const laudoShareDialog = $("#laudoShareDialog");
+    if (laudoShareDialog) {
+      laudoShareDialog.addEventListener("click", (e) => {
+        if (e.target === laudoShareDialog) closeLaudoShareDialog();
+      });
+      laudoShareDialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeLaudoShareDialog();
+      });
+      laudoShareDialog.addEventListener("close", () => {
+        body.classList.remove("modal-open");
+        pendingLaudoShare = null;
+      });
+    }
+    const laudoShareWhatsapp = $("#laudoShareWhatsapp");
+    if (laudoShareWhatsapp) laudoShareWhatsapp.addEventListener("click", shareLaudoViaWhatsapp);
+    const laudoShareNative = $("#laudoShareNative");
+    if (laudoShareNative) laudoShareNative.addEventListener("click", shareLaudoViaNative);
+    const laudoShareDownload = $("#laudoShareDownload");
+    if (laudoShareDownload) laudoShareDownload.addEventListener("click", downloadLaudoFromShare);
+    const laudoShareClose = $("#laudoShareClose");
+    if (laudoShareClose) laudoShareClose.addEventListener("click", closeLaudoShareDialog);
+    const laudoShareCancel = $("#laudoShareCancel");
+    if (laudoShareCancel) laudoShareCancel.addEventListener("click", closeLaudoShareDialog);
+
+    // Aparência (tema e acento)
+    $$("[data-set-theme]").forEach((btn) => {
+      btn.addEventListener("click", () => setTheme(btn.dataset.setTheme));
+    });
+    $$("[data-set-accent]").forEach((btn) => {
+      btn.addEventListener("click", () => setAccent(btn.dataset.setAccent));
+    });
 
     const bottomNew = $("#bottomNewBtn");
     if (bottomNew) bottomNew.addEventListener("click", () => openDocChoice());
@@ -7217,8 +7820,64 @@
     const financeNewBtn = $("#financeNewBtn");
     if (financeNewBtn) financeNewBtn.addEventListener("click", () => openFinanceDialog({ type: "expense" }));
     $$(".finance-kpi-btn").forEach((btn) => {
-      btn.addEventListener("click", () => openFinanceDialog({ type: btn.dataset.financeOpen === "income" ? "income" : "expense" }));
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.financeOpen === "income" ? "income" : "expense";
+        const same = financePeriodFilter === "month" && financeTypeFilter === kind;
+        financePeriodFilter = "month";
+        financeTypeFilter = same ? "" : kind;
+        financeCategoryFilter = "";
+        renderFinance();
+      });
     });
+    $$("[data-finance-today]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const kind = btn.dataset.financeToday || "all";
+        const nextType = kind === "all" ? "" : kind;
+        const same = financePeriodFilter === "today" && financeTypeFilter === nextType;
+        financePeriodFilter = same ? "month" : "today";
+        financeTypeFilter = same ? "" : nextType;
+        financeCategoryFilter = "";
+        renderFinance();
+      });
+    });
+    $$("[data-finance-type-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        financeTypeFilter = btn.dataset.financeTypeFilter || "";
+        financeCategoryFilter = "";
+        renderFinance();
+      });
+    });
+    $$("[data-finance-period-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        financePeriodFilter = btn.dataset.financePeriodFilter === "today" ? "today" : "month";
+        renderFinance();
+      });
+    });
+    const financeShowAllBtn = $("#financeShowAllBtn");
+    if (financeShowAllBtn) {
+      financeShowAllBtn.addEventListener("click", () => {
+        financeShowAll = true;
+        renderFinance();
+        const search = $("#financeSearch");
+        if (search) search.focus({ preventScroll: true });
+      });
+    }
+    const financeShowLessBtn = $("#financeShowLessBtn");
+    if (financeShowLessBtn) {
+      financeShowLessBtn.addEventListener("click", () => {
+        financeShowAll = false;
+        financeSearchQuery = "";
+        financeCategoryFilter = "";
+        renderFinance();
+      });
+    }
+    const financeSearch = $("#financeSearch");
+    if (financeSearch) {
+      financeSearch.addEventListener("input", () => {
+        financeSearchQuery = financeSearch.value;
+        renderFinance();
+      });
+    }
     const financeTabs = $("#financeTabs");
     if (financeTabs) {
       financeTabs.addEventListener("click", (e) => {
@@ -9976,6 +10635,11 @@
   }
 
   async function init() {
+    hideBalance = (() => {
+      const saved = safeStorageGet(HIDE_BALANCE_KEY);
+      return saved === "1" || saved === "true";
+    })();
+    applyAppearance();
     loadArchive();
     loadCompany();
     await cloudStart();
@@ -10020,6 +10684,7 @@
     wireUI();
     bindReceiptForm();
     bindBudgetForm();
+    applyHideBalance();
     resetAgendaForm();
     fillAgendaClientSelect();
     updateAgendaNotifyStatus();
