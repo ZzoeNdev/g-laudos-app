@@ -13,11 +13,11 @@ const BILL_AI_MODELS = [
 ];
 
 const BILL_AI_PROMPT = [
-  "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara) e extraia apenas os dados visíveis.",
+  "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara ou Sabesp) e extraia apenas os dados visíveis.",
   "Responda SOMENTE com um JSON válido, sem explicações e sem markdown, com exatamente estas chaves:",
-  "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"matrícula, número da ligação, RGI, código do imóvel ou código para débito automático\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
+  "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"identificação do imóvel: em conta Sabesp, o N. do Fornecimento; nos demais casos, matrícula, número da ligação, RGI ou código do imóvel\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
   "Regras: use string vazia quando o dado não aparecer e nunca invente. Corrija apenas erros visíveis de leitura. Não extraia CPF, CNPJ, CEP nem telefone (não existem na conta de água).",
-  "Em propertyId, se houver vários códigos, prefira a matrícula do imóvel ou o código para débito automático, mantendo apenas números.",
+  "Em propertyId, se houver vários códigos, prefira nesta ordem: N. do Fornecimento (Sabesp, campo 'N. DO FORNECIMENTO', exemplo 86040710157890), matrícula do imóvel, número da ligação, RGI, código do imóvel ou código para débito automático. Nunca use Código do Cliente, Nº do Hidrômetro nem Nº do Débito Automático. Mantenha apenas números.",
   "No endereço, separe o logradouro do número e do complemento quando possível. Em city, use o formato Cidade-UF."
 ].join("\n");
 

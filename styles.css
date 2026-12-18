@@ -7761,26 +7761,7 @@ html[data-theme] .busy-card .spinner, html[data-theme] .busy-overlay .spinner {
 html[data-theme] .home-collection-list { display: flex; flex-direction: column; gap: 7px; max-height: 50vh; overflow-y: auto; padding-right: 2px; }
 html[data-theme] .home-collection-list .record-card { border-radius: 16px; }
 
-/* ---------- 16. Papel do laudo: detalhes em azul ---------- */
-#view-novo #paper .doc-title { background: #0B6FD6; }
-#view-novo #paper .doc-company-name,
-#view-novo #paper .section-head,
-#view-novo #paper .label-mini,
-#view-novo #paper .service-title,
-#view-novo #paper .service-guarantee,
-#view-novo #paper .sign-date,
-#view-novo #paper .sign-company,
-#view-novo #paper .sign-name,
-#view-novo #paper .sign-role,
-#view-novo #paper .doc-tagline,
-#view-novo #paper .doc-footer,
-#view-novo #paper .client-name { color: #0B5FAE; }
-#view-novo #paper .section-head { background: #EAF3FD; }
-#view-novo #paper .doc-date-badge { background: #EAF3FD; color: #0B5FAE; }
-#view-novo #paper .doc-icon { stroke: #1E7FE0; }
-#view-novo #paper .doc-company-name { color: #0B5FAE; }
-#view-novo #paper .paper-rule, #view-novo #paper hr { border-color: #CFE4FB; }
-#view-novo #paper .service-list .service-title { color: #0B5FAE; }
+/* ---------- 16. (Laudo redesenhado no bloco v93, no fim do arquivo) ---------- */
 
 /* ---------- 17. Esconder saldo ---------- */
 body.hide-balance .d2-hero-amount small,
@@ -9920,41 +9901,7 @@ html body.doc-custom-color .receipt-paper .doc-date-badge .doc-icon,
 html body.doc-custom-color .budget-paper .doc-date-badge .doc-icon,
 html body.doc-custom-color .paper.export-mode .doc-date-badge .doc-icon { stroke: var(--doc-accent); }
 
-/* Laudo */
-html body.doc-custom-color #view-novo #paper .doc-title,
-html body.doc-custom-color .paper.export-mode .doc-title { background: var(--doc-band); color: var(--doc-on-accent); }
-
-html body.doc-custom-color #view-novo #paper .doc-company-name,
-html body.doc-custom-color #view-novo #paper .client-name,
-html body.doc-custom-color #view-novo #paper .section-head,
-html body.doc-custom-color #view-novo #paper .label-mini,
-html body.doc-custom-color #view-novo #paper .service-title,
-html body.doc-custom-color #view-novo #paper .service-list .service-title,
-html body.doc-custom-color #view-novo #paper .service-guarantee,
-html body.doc-custom-color #view-novo #paper .sign-date,
-html body.doc-custom-color #view-novo #paper .sign-company,
-html body.doc-custom-color #view-novo #paper .sign-name,
-html body.doc-custom-color #view-novo #paper .sign-role,
-html body.doc-custom-color #view-novo #paper .doc-tagline,
-html body.doc-custom-color #view-novo #paper .doc-footer,
-html body.doc-custom-color .paper.export-mode .client-name,
-html body.doc-custom-color .paper.export-mode .section-head,
-html body.doc-custom-color .paper.export-mode .label-mini,
-html body.doc-custom-color .paper.export-mode .service-title,
-html body.doc-custom-color .paper.export-mode .service-guarantee,
-html body.doc-custom-color .paper.export-mode .sign-date,
-html body.doc-custom-color .paper.export-mode .sign-company,
-html body.doc-custom-color .paper.export-mode .sign-name,
-html body.doc-custom-color .paper.export-mode .sign-role,
-html body.doc-custom-color .paper.export-mode .doc-footer { color: var(--doc-accent); }
-
-html body.doc-custom-color #view-novo #paper .section-head,
-html body.doc-custom-color .paper.export-mode .section-head { background: var(--doc-soft); }
-
-html body.doc-custom-color #view-novo #paper .paper-rule,
-html body.doc-custom-color #view-novo #paper hr,
-html body.doc-custom-color .paper.export-mode .paper-rule,
-html body.doc-custom-color .paper.export-mode hr { border-color: var(--doc-line); }
+/* Laudo: o papel .laudo-paper usa as variáveis --doc-* com fallback original no bloco v93. */
 
 /* Recibo */
 html body.doc-custom-color .receipt-paper .doc-company-name,
@@ -10281,3 +10228,570 @@ html[data-theme] .company-tutorial-row { display: flex; justify-content: flex-en
 html[data-theme] .company-tutorial-row .btn { min-height: 32px; padding: 0 11px; font-size: 11px; border-radius: 11px; gap: 6px; }
 html[data-theme] .company-tutorial-row .icon { width: 14px; height: 14px; }
 html[data-theme] body.tutorial-active .company-tutorial-row { display: none !important; }
+
+/* v90: dia da semana abaixo da data nas agendas */
+html[data-theme] .d2-slide-weekday {
+  font-size: 9.5px; font-weight: 600; letter-spacing: .01em; line-height: 1.1;
+  color: var(--muted); white-space: nowrap;
+}
+html[data-theme] .agenda-time-block .agenda-weekday {
+  margin-top: 1px;
+  font-size: 7.6px; font-weight: 650; letter-spacing: 0; line-height: 1.15;
+  color: var(--muted); text-transform: lowercase;
+}
+
+/* v90: numero do imovel no endereco do servico do recibo */
+html[data-theme] .receipt-address-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 116px;
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+html[data-theme] .receipt-address-fields > .field { min-width: 0; }
+@media (max-width: 420px) {
+  html[data-theme] .receipt-address-fields { grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; }
+}
+
+/* v91: garantia opcional no laudo + botao ler conta em largura total */
+html[data-theme] .warranty-box {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+html[data-theme] .warranty-chip {
+  width: 100%;
+  align-items: flex-start;
+  min-height: 0;
+  padding: 12px 13px;
+  border-radius: 16px;
+}
+html[data-theme] .warranty-chip .pay-check { margin-top: 1px; }
+html[data-theme] .warranty-chip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+html[data-theme] .warranty-chip-text strong {
+  font-size: 12.5px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--ink);
+}
+html[data-theme] .warranty-chip-text small {
+  font-size: 10.5px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--muted);
+}
+html[data-theme] .warranty-time-field { margin-top: 0; }
+html[data-theme] .warranty-time-field[hidden] { display: none !important; }
+html[data-theme] .warranty-time-field .field-hint { margin: 6px 0 0; }
+html[data-theme] .scan-bill-row {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  gap: 7px;
+}
+html[data-theme] .scan-bill-row .btn {
+  width: 100%;
+  flex: none;
+  justify-content: center;
+}
+html[data-theme] .scan-bill-row .scan-bill-hint {
+  flex: none;
+  min-width: 0;
+  width: 100%;
+}
+
+/* v93: seletor pesquisavel de cliente salvo (laudo, recibo, orcamento e agenda) */
+html[data-theme] .saved-client-field .client-picker-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 9px 8px 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+}
+html[data-theme] .saved-client-field .client-picker-trigger:hover { border-color: var(--line-strong); }
+html[data-theme] .saved-client-field .client-picker-trigger:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 3.5px var(--accent-soft);
+}
+html[data-theme] .client-picker-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 550;
+}
+html[data-theme] .client-picker-trigger.has-value .client-picker-value {
+  color: var(--ink);
+  font-weight: 650;
+}
+html[data-theme] .client-picker-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+html[data-theme] .client-picker-go .icon { width: 13px; height: 13px; }
+
+html[data-theme] .modal-card.client-picker-modal { width: min(560px, calc(100vw - 24px)); }
+html[data-theme] .client-picker-body {
+  padding-top: 14px;
+  gap: 11px;
+  overflow: hidden;
+}
+html[data-theme] .client-picker-search { flex: none; min-width: 0; width: 100%; }
+html[data-theme] .client-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-height: 0;
+  max-height: min(52vh, 390px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+  margin-right: -2px;
+}
+html[data-theme] .client-picker-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .16s ease, background .16s ease, transform .16s cubic-bezier(.2, .9, .3, 1.35);
+}
+html[data-theme] .client-picker-item:hover {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+  background: var(--surface);
+  transform: translateY(-1px);
+}
+html[data-theme] .client-picker-item:active { transform: scale(.99); }
+html[data-theme] .client-picker-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+html[data-theme] .client-picker-item.is-selected {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: color-mix(in srgb, var(--accent) 7%, var(--surface-2));
+}
+html[data-theme] .client-picker-avatar { width: 40px; height: 40px; border-radius: 13px; font-size: 12.5px; }
+html[data-theme] .client-picker-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html[data-theme] .client-picker-info strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-theme] .client-picker-info span {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+html[data-theme] .client-picker-info .client-picker-doc {
+  font-size: 10.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+html[data-theme] .client-picker-check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: transparent;
+}
+html[data-theme] .client-picker-check .icon { width: 13px; height: 13px; stroke-width: 2.6; }
+html[data-theme] .client-picker-item.is-selected .client-picker-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+html[data-theme] .client-picker-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 14px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  background: var(--surface-2);
+  text-align: center;
+  color: var(--muted);
+}
+html[data-theme] .client-picker-empty .icon { width: 22px; height: 22px; color: var(--accent); }
+html[data-theme] .client-picker-empty strong { font-size: 13px; color: var(--ink); }
+html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.45; max-width: 310px; }
+@media (max-width: 520px) {
+  html[data-theme] .modal-card.client-picker-modal { width: calc(100vw - 20px); }
+  html[data-theme] .client-picker-list { max-height: 48vh; }
+}
+
+/* ============================================================
+   v93: Laudo no mesmo visual do recibo (Aurora) + quebra no relatorio
+   ============================================================ */
+.paper.laudo-paper {
+  --l-accent: var(--doc-accent, #0B5FAE);
+  --l-band: var(--doc-band, linear-gradient(118deg, #0B5FAE 0%, #1E7FE0 100%));
+  --l-on-accent: var(--doc-on-accent, #ffffff);
+  --l-soft: var(--doc-soft, #EAF3FD);
+  --l-line: var(--doc-line, #CFE4FB);
+  --l-tint: var(--doc-tint, #F2F6FC);
+  --l-border: var(--doc-border, #D8E6F8);
+  --l-row: var(--doc-row, #E3ECF8);
+  --l-row-alt: var(--doc-row-alt, #F7FAFE);
+  --l-note: var(--doc-note, #EEF5FE);
+  --l-note-border: var(--doc-note-border, #C9DDF8);
+  --l-deep: var(--doc-deep, #0B3F78);
+  color: #0B1219;
+}
+.paper.laudo-paper .doc-company-name { color: var(--l-accent); }
+.paper.laudo-paper .doc-tagline { color: var(--l-accent); }
+.paper.laudo-paper .doc-icon { stroke: var(--l-accent); }
+.paper.laudo-paper .doc-date-badge { background: var(--l-soft); color: var(--l-accent); }
+.paper.laudo-paper .doc-date-badge .doc-icon { stroke: var(--l-accent); }
+
+.paper.laudo-paper .doc-title.laudo-band {
+  height: auto;
+  margin-top: 4pt;
+  padding: 7pt 11pt;
+  border-radius: 8pt;
+  background: var(--l-band);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12pt;
+  font-size: 9pt;
+  line-height: 1.2;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  letter-spacing: 0;
+}
+.paper.laudo-paper .laudo-band-left { display: flex; flex-direction: column; gap: 1pt; min-width: 0; }
+.paper.laudo-paper .laudo-band-title {
+  font-size: 14.5pt; font-weight: 800; line-height: 15pt;
+  letter-spacing: .08em; text-transform: uppercase; color: #fff;
+  white-space: nowrap;
+}
+.paper.laudo-paper .laudo-band-number { font-size: 8.6pt; font-weight: 600; line-height: 10.5pt; color: #fff; opacity: .94; }
+.paper.laudo-paper .laudo-band-number span { font-weight: 750; }
+.paper.laudo-paper .laudo-band-date {
+  flex: none;
+  padding: 4pt 9pt;
+  border-radius: 999pt;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .3);
+  font-size: 9pt; font-weight: 700; line-height: 11pt; white-space: nowrap; color: #fff;
+}
+
+.paper.laudo-paper .doc-client.laudo-client-card {
+  margin-top: 9pt;
+  padding: 7.5pt 9.5pt;
+  border-radius: 7pt;
+  background: var(--l-tint);
+  border: 1px solid var(--l-border);
+}
+.paper.laudo-paper .laudo-card-label {
+  display: block;
+  font-size: 7.3pt; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+  color: var(--l-accent); line-height: 9pt;
+}
+.paper.laudo-paper .laudo-client-card .client-name {
+  margin-top: 2.2pt;
+  font-size: 10.2pt; font-weight: 700; line-height: 12.8pt; color: #0B1219;
+  overflow-wrap: anywhere;
+}
+.paper.laudo-paper .laudo-client-card .client-name span { font-weight: 700; }
+.paper.laudo-paper .client-grid { display: flex; gap: 10pt; margin-top: 4.6pt; align-items: flex-start; }
+.paper.laudo-paper .client-left { width: 252pt; flex: none; min-width: 0; }
+.paper.laudo-paper .client-right { flex: 1; width: auto; min-width: 0; }
+.paper.laudo-paper .client-org { width: auto; font-size: 8.3pt; line-height: 11pt; font-weight: 600; color: #1B252E; }
+.paper.laudo-paper .client-line {
+  max-width: 100%;
+  font-size: 8.2pt; line-height: 11.6pt; color: #41505E;
+}
+.paper.laudo-paper .client-line.with-gap { margin-top: 0.6pt; }
+.paper.laudo-paper .client-contact {
+  height: 12pt;
+  gap: 4pt;
+  font-size: 8.2pt; line-height: 11.6pt; color: #41505E;
+}
+.paper.laudo-paper .client-contact .doc-icon { width: 9pt; height: 9pt; margin-top: .6pt; }
+
+.paper.laudo-paper .doc-section {
+  margin-top: 8pt;
+  border: 1px solid var(--l-border);
+  border-radius: 7pt;
+  overflow: hidden;
+  background: #fff;
+  break-inside: avoid;
+}
+.paper.laudo-paper .doc-section.services,
+.paper.laudo-paper .doc-section.payment,
+.paper.laudo-paper .doc-section.additional,
+.paper.laudo-paper .doc-section.photos-section { margin-top: 8pt; }
+.paper.laudo-paper .doc-section .section-head {
+  height: auto;
+  margin: 0;
+  padding: 5.2pt 9pt;
+  background: var(--l-band);
+  color: #fff;
+  font-size: 8.1pt;
+  font-weight: 800;
+  letter-spacing: .075em;
+  line-height: 10pt;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.paper.laudo-paper .doc-section .section-body {
+  padding: 7pt 9.5pt 8pt;
+  background: #fff;
+}
+.paper.laudo-paper .service-list { display: flex; flex-direction: column; gap: 2.6pt; }
+.paper.laudo-paper .service-list .service-title + .service-title { margin-top: 0; }
+.paper.laudo-paper .service-title {
+  font-size: 9pt; font-weight: 700; line-height: 11.6pt; color: #1B252E;
+  white-space: pre-line; overflow-wrap: anywhere; word-break: break-word;
+}
+.paper.laudo-paper .service-title.with-space { margin-top: 5pt; }
+.paper.laudo-paper .service-desc,
+.paper.laudo-paper .additional-value {
+  font-size: 9pt; line-height: 12.8pt; color: #1B252E;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.paper.laudo-paper .payment-value {
+  font-size: 9.4pt; font-weight: 650; line-height: 12pt; color: #0B1219;
+  white-space: pre-line; overflow-wrap: anywhere; word-break: break-word;
+}
+.paper.laudo-paper .label-mini { color: var(--l-accent); font-size: 7.6pt; letter-spacing: .06em; text-transform: uppercase; }
+.paper.laudo-paper .service-guarantee {
+  margin-top: 6.5pt;
+  padding: 5.5pt 8pt;
+  border-radius: 6pt;
+  background: var(--l-note);
+  border: 1px solid var(--l-note-border);
+  font-size: 8.1pt; font-weight: 700; line-height: 11pt; color: var(--l-deep);
+  overflow-wrap: anywhere; word-break: break-word;
+}
+
+.paper.laudo-paper .photos-section .photo-grid {
+  display: flex;
+  justify-content: center;
+  gap: 8pt;
+  padding: 8pt 9pt 9pt;
+  background: #fff;
+}
+.paper.laudo-paper .photo-item { width: 146pt; }
+.paper.laudo-paper .photo-frame { width: 146pt; height: 146pt; }
+.paper.laudo-paper .photo-item figcaption { padding-top: 5.5pt; }
+.paper.laudo-paper .photo-label { margin-top: 3pt; font-size: 8.8pt; font-weight: 700; color: #1B252E; }
+.paper.laudo-paper .photo-date { color: #556575; }
+
+.paper.laudo-paper .doc-signature.laudo-signature {
+  margin-top: 14pt;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16pt;
+  text-align: left;
+}
+.paper.laudo-paper .laudo-signature .sign-date {
+  flex: 1; min-width: 0;
+  font-size: 9pt; font-weight: 600; line-height: 12pt; color: #22303C;
+  padding-bottom: 2pt;
+}
+.paper.laudo-paper .laudo-signature .sign-block { flex: 0 0 220pt; text-align: center; }
+.paper.laudo-paper .laudo-signature .sign-image-wrap { height: 27pt; margin: 0 0 1pt; justify-content: center; }
+.paper.laudo-paper .laudo-signature .sign-image-wrap img { max-width: 195pt; max-height: 25pt; }
+.paper.laudo-paper .laudo-signature .sign-line { width: 100%; margin: 23pt 0 0; border-top: 1pt solid #22303C; }
+.paper.laudo-paper .laudo-signature.has-signature .sign-line { margin-top: 1pt; }
+.paper.laudo-paper .laudo-signature .sign-company { margin-top: 2.2pt; font-size: 8.7pt; font-weight: 750; letter-spacing: .02em; line-height: 10pt; color: var(--l-accent); }
+.paper.laudo-paper .laudo-signature .sign-name { font-size: 8.7pt; line-height: 10pt; color: #1B252E; }
+.paper.laudo-paper .laudo-signature .sign-role { font-size: 8.3pt; line-height: 10pt; color: #4D5B68; }
+.paper.laudo-paper .laudo-signature .sign-cnpj { margin-top: .5pt; font-size: 7.7pt; line-height: 9.5pt; color: #556575; }
+.paper.laudo-paper .doc-footer { color: var(--l-accent); font-size: 8.2pt; font-weight: 650; }
+
+.paper.laudo-paper.tight .doc-title.laudo-band { margin-top: 3pt; padding: 6pt 10pt; }
+.paper.laudo-paper.tight .laudo-band-title { font-size: 13.4pt; line-height: 14pt; }
+.paper.laudo-paper.tight .doc-client.laudo-client-card { margin-top: 7pt; padding: 6.5pt 8.5pt; }
+.paper.laudo-paper.tight .client-grid { margin-top: 3.5pt; gap: 8pt; }
+.paper.laudo-paper.tight .client-org { line-height: 10pt; }
+.paper.laudo-paper.tight .client-line,
+.paper.laudo-paper.tight .client-contact { line-height: 10.8pt; font-size: 8pt; }
+.paper.laudo-paper.tight .client-contact { height: 11pt; }
+.paper.laudo-paper.tight .doc-section,
+.paper.laudo-paper.tight .doc-section.services,
+.paper.laudo-paper.tight .doc-section.payment,
+.paper.laudo-paper.tight .doc-section.additional,
+.paper.laudo-paper.tight .doc-section.photos-section { margin-top: 6pt; }
+.paper.laudo-paper.tight .doc-section .section-head { padding: 4.4pt 8.5pt; font-size: 7.8pt; line-height: 9.4pt; }
+.paper.laudo-paper.tight .doc-section .section-body { padding: 5.8pt 8.5pt 6.5pt; }
+.paper.laudo-paper.tight .service-title { font-size: 8.6pt; line-height: 10.8pt; }
+.paper.laudo-paper.tight .service-desc,
+.paper.laudo-paper.tight .additional-value { font-size: 8.5pt; line-height: 11.6pt; }
+.paper.laudo-paper.tight .payment-value { font-size: 8.9pt; line-height: 11pt; }
+.paper.laudo-paper.tight .service-guarantee { margin-top: 4.6pt; padding: 4.4pt 7pt; font-size: 7.7pt; line-height: 10pt; }
+.paper.laudo-paper.tight .photos-section .photo-grid { padding: 6pt 8pt 7pt; gap: 6pt; }
+.paper.laudo-paper.tight .photo-item,
+.paper.laudo-paper.tight .photo-frame { width: 142pt; }
+.paper.laudo-paper.tight .photo-frame { height: 142pt; }
+.paper.laudo-paper.tight .photo-item figcaption { padding-top: 4.5pt; }
+.paper.laudo-paper.tight .laudo-signature.doc-signature { margin-top: 10pt; gap: 12pt; }
+.paper.laudo-paper.tight .laudo-signature .sign-line { margin-top: 17pt; }
+.paper.laudo-paper.tight .laudo-signature.has-signature .sign-line { margin-top: 1pt; }
+.paper.laudo-paper.tight .laudo-signature .sign-image-wrap { height: 23pt; }
+.paper.laudo-paper.tight .laudo-signature .sign-image-wrap img { max-height: 22pt; }
+
+.paper.laudo-paper.tighter .doc-title.laudo-band { margin-top: 2pt; padding: 5pt 9.5pt; }
+.paper.laudo-paper.tighter .laudo-band-title { font-size: 12.4pt; line-height: 13pt; }
+.paper.laudo-paper.tighter .laudo-band-number { font-size: 8pt; line-height: 9.6pt; }
+.paper.laudo-paper.tighter .laudo-band-date { padding: 3pt 7pt; font-size: 8.4pt; line-height: 10pt; }
+.paper.laudo-paper.tighter .doc-client.laudo-client-card { margin-top: 5.5pt; padding: 5.5pt 8pt; }
+.paper.laudo-paper.tighter .laudo-client-card .client-name { font-size: 9.4pt; line-height: 11.6pt; margin-top: 1.6pt; }
+.paper.laudo-paper.tighter .client-org { line-height: 9.4pt; font-size: 7.9pt; }
+.paper.laudo-paper.tighter .client-line,
+.paper.laudo-paper.tighter .client-contact { line-height: 10pt; font-size: 7.8pt; }
+.paper.laudo-paper.tighter .client-contact { height: 10.2pt; }
+.paper.laudo-paper.tighter .doc-section,
+.paper.laudo-paper.tighter .doc-section.services,
+.paper.laudo-paper.tighter .doc-section.payment,
+.paper.laudo-paper.tighter .doc-section.additional,
+.paper.laudo-paper.tighter .doc-section.photos-section { margin-top: 4.6pt; }
+.paper.laudo-paper.tighter .doc-section .section-head { padding: 3.8pt 8pt; font-size: 7.4pt; line-height: 8.8pt; }
+.paper.laudo-paper.tighter .doc-section .section-body { padding: 4.8pt 8pt 5.4pt; }
+.paper.laudo-paper.tighter .service-list { gap: 1.4pt; }
+.paper.laudo-paper.tighter .service-title { font-size: 8.2pt; line-height: 10pt; }
+.paper.laudo-paper.tighter .service-desc,
+.paper.laudo-paper.tighter .additional-value { font-size: 8pt; line-height: 10.6pt; }
+.paper.laudo-paper.tighter .payment-value { font-size: 8.4pt; line-height: 10pt; }
+.paper.laudo-paper.tighter .service-guarantee { margin-top: 3.6pt; padding: 3.6pt 6pt; font-size: 7.3pt; line-height: 9.2pt; }
+.paper.laudo-paper.tighter .photos-section .photo-grid { padding: 4.5pt 7pt 5.5pt; gap: 5pt; }
+.paper.laudo-paper.tighter .photo-item,
+.paper.laudo-paper.tighter .photo-frame { width: 132pt; }
+.paper.laudo-paper.tighter .photo-frame { height: 132pt; }
+.paper.laudo-paper.tighter .photo-empty { font-size: 6.5pt; }
+.paper.laudo-paper.tighter .photo-label { margin-top: 2.4pt; font-size: 8.2pt; }
+.paper.laudo-paper.tighter .photo-date { font-size: 7.2pt; }
+.paper.laudo-paper.tighter .laudo-signature.doc-signature { margin-top: 7pt; gap: 10pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-line { margin-top: 13pt; }
+.paper.laudo-paper.tighter .laudo-signature.has-signature .sign-line { margin-top: 1pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-image-wrap { height: 19pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-image-wrap img { max-height: 18pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-company { font-size: 8.2pt; line-height: 9.4pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-name { font-size: 8.2pt; line-height: 9.4pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-role { font-size: 7.8pt; line-height: 9.2pt; }
+.paper.laudo-paper.tighter .laudo-signature .sign-cnpj { font-size: 7.2pt; line-height: 8.8pt; }
+
+/* v94: indicador compacto de IA na leitura da conta (so o iconezinho) */
+html[data-theme] .bill-status-row {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+}
+html[data-theme] .bill-status-row .bill-status {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+html[data-theme] .bill-ai-box {
+  flex: none;
+  width: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+html[data-theme] .bill-ai-icon-btn {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease, transform .16s cubic-bezier(.2, .9, .3, 1.4);
+}
+html[data-theme] .bill-ai-icon-btn .icon { width: 16px; height: 16px; }
+html[data-theme] .bill-ai-icon-btn:hover { border-color: var(--line-strong); color: var(--ink-2); }
+html[data-theme] .bill-ai-icon-btn:active { transform: scale(.93); }
+html[data-theme] .bill-ai-icon-btn:focus-visible {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 0 3.5px var(--accent-soft);
+}
+html[data-theme] .bill-ai-icon-btn.is-on {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
+}
+html[data-theme] .bill-ai-config {
+  width: 100%;
+  margin-top: 0;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface-2);
+}

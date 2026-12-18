@@ -184,6 +184,8 @@
     clientPhone: "",
     services: [{ title: "Caça vazamentos e serviço hidráulico", qty: "1", amount: "" }],
     serviceTitle: "Caça vazamentos e serviço hidráulico",
+    hasWarranty: false,
+    warrantyTime: "",
     report: "",
     serviceDescription: "",
     paymentModes: ["Cartão de crédito ou pix."],
@@ -208,6 +210,8 @@
       amount: item && item.amount ? maskMoneyInput(item.amount) : ""
     }));
     target.serviceTitle = target.services.map((item) => item.title.trim()).filter(Boolean).join(" · ");
+    target.hasWarranty = !!target.hasWarranty;
+    target.warrantyTime = String(target.warrantyTime || "").trim();
     const report = typeof target.report === "string" ? target.report : "";
     target.report = report;
     // Compatibilidade: recibos e telas antigas ainda leem serviceDescription.
@@ -232,6 +236,8 @@
       .filter(Boolean)
       .join("\n\n");
     const base = { ...emptyState(), ...source };
+    base.hasWarranty = source.hasWarranty === true || source.hasWarranty === "true" || source.hasWarranty === 1;
+    base.warrantyTime = String(source.warrantyTime || "").trim();
     const hasOwnReport = typeof source.report === "string";
     base.report = hasOwnReport ? source.report : (legacyReport || String(source.serviceDescription || ""));
     base.services = legacyServices.map((item) => ({
@@ -278,6 +284,7 @@
     payerCep: "",
     payerPhone: "",
     payerAddress: "",
+    payerNumber: "",
     amount: "",
     paymentMode: "Pix.",
     paymentCustom: "",
@@ -324,7 +331,6 @@
   };
 
   const RECEIPT_BIND = {
-    reciboNumber: "number",
     reciboDate: "date",
     reciboCity: "city",
     reciboPayerName: "payerName",
@@ -332,6 +338,7 @@
     reciboPayerCep: "payerCep",
     reciboPayerPhone: "payerPhone",
     reciboPayerAddress: "payerAddress",
+    reciboPayerNumber: "payerNumber",
     reciboPayment: "paymentMode",
     reciboPaymentCustom: "paymentCustom"
   };
@@ -418,6 +425,7 @@
   let billAiServerReady = false;
   let billAiServerChecked = false;
   let billObjectUrl = "";
+  let clientPickerSelectId = "";
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
   /* ---------------- helpers ---------------- */
@@ -450,6 +458,23 @@
     const parts = String(iso).split("-");
     if (parts.length !== 3) return iso;
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
+  const WEEKDAYS_BR = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+  function formatWeekdayBR(iso) {
+    const match = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return "";
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const date = new Date(year, month - 1, day);
+    if (
+      Number.isNaN(date.getTime())
+      || date.getFullYear() !== year
+      || date.getMonth() !== month - 1
+      || date.getDate() !== day
+    ) return "";
+    return WEEKDAYS_BR[date.getDay()] || "";
   }
 
   function formatDateShort(iso) {
@@ -1529,7 +1554,8 @@
     if (!String(receipt.payerName || "").trim()) {
       receipt.payerName = tradeName || companyName;
     }
-    const address = normalizeCityText([info.street, info.number, info.neighborhood, info.city]
+    receipt.payerNumber = info.number || String(receipt.payerNumber || "").trim();
+    const address = normalizeCityText([info.street, info.neighborhood, info.city]
       .filter(Boolean)
       .join(", ")) + (info.cep ? `, CEP ${info.cep}` : "");
     receipt.payerAddress = address;
@@ -1837,13 +1863,15 @@
     syncLaudoDerivedState(state);
     $$("[data-bind]", els.form).forEach((el) => {
       const key = el.dataset.bind;
-      el.value = state[key] ?? "";
+      if (el.type === "checkbox") el.checked = !!state[key];
+      else el.value = state[key] ?? "";
     });
     $$('input[name="paymentModes"]', els.form).forEach((box) => {
       box.checked = (state.paymentModes || []).includes(box.value);
     });
     renderServicesForm();
     updatePaymentUI(false);
+    updateWarrantyUI(false);
     updateCounters();
     fillSavedClientSelect();
     renderLaudoClientSummary();
@@ -1861,6 +1889,7 @@
       ? clientes.find((c) => norm(c.name) === norm(state.clientName))
       : null;
     sel.value = match ? match.id : "";
+    syncClientPickerLabel("savedClientSelect");
   }
 
   function renderLaudoClientSummary() {
@@ -1885,12 +1914,28 @@
     }
   }
 
+  function updateWarrantyUI(focus = false) {
+    const on = !!state.hasWarranty;
+    const wrap = $("#warrantyTimeWrap");
+    if (wrap) wrap.hidden = !on;
+    const input = $("#warrantyTime");
+    if (input) {
+      input.disabled = !on;
+      input.required = on;
+      if (on && focus) {
+        requestAnimationFrame(() => {
+          try { input.focus({ preventScroll: false }); } catch { input.focus(); }
+        });
+      }
+    }
+  }
+
   function updateCounters() {
     const a = state.additionalInfo || "";
     if (els.infoCounter) els.infoCounter.textContent = `${a.length}/240`;
     if (els.descCounter) {
       const d = state.report || "";
-      els.descCounter.textContent = `${d.length}/280`;
+      els.descCounter.textContent = `${d.length}/1200`;
     }
   }
 
@@ -1987,7 +2032,9 @@
     applyCompany();
 
     setText("paperDateTop", fdate || "—");
-    setText("paperTitle", state.laudoNumber.trim() ? `Laudo técnico ${state.laudoNumber.trim()}` : "Laudo técnico");
+    setText("paperTitle", "Laudo técnico");
+    setText("paperNumber", state.laudoNumber.trim() || "—");
+    setText("paperBandDate", fdate || "—");
 
     // Client
     setText("paperClientName", state.clientName.trim() || "—");
@@ -2036,6 +2083,15 @@
       serviceListEl.innerHTML = titles.length
         ? titles.map((title) => `<div class="service-title">${esc(title)}</div>`).join("")
         : `<div class="service-title">—</div>`;
+    }
+    const guaranteeEl = $("#paperGuarantee");
+    if (guaranteeEl) {
+      const hasWarranty = !!state.hasWarranty;
+      const warrantyTime = String(state.warrantyTime || "").trim();
+      guaranteeEl.textContent = hasWarranty
+        ? (warrantyTime ? `Garantia de ${warrantyTime} para o serviço executado.` : "Garantia para o serviço executado.")
+        : "";
+      guaranteeEl.hidden = !hasWarranty;
     }
     const reportText = String(state.report || "").trim();
     setText("paperReport", reportText || "—");
@@ -2107,6 +2163,25 @@
     if (digits.length > 11) return "CNPJ";
     if (digits.length === 11) return "CPF";
     return "CPF/CNPJ";
+  }
+
+  function receiptAddressWithNumber() {
+    const base = normalizeCityText(receipt.payerAddress || "").trim();
+    const number = String(receipt.payerNumber || "").trim();
+    if (!base) return number;
+    if (!number) return base;
+    const parts = base.split(/\s*,\s*/).filter(Boolean);
+    const first = parts[0] || "";
+    const escaped = number.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const firstPattern = new RegExp(`(?:^|[\\s,])(?:n[ºo°.]?\\s*)?${escaped}\\s*$`, "i");
+    if (
+      firstPattern.test(first)
+      || parts.slice(1).some((part) => part.trim().toLowerCase() === number.toLowerCase())
+    ) {
+      return base;
+    }
+    parts.splice(1, 0, number);
+    return normalizeCityText(parts.join(", "));
   }
 
   function receiptQty(item) {
@@ -2279,7 +2354,7 @@
     setText("receiptPayerDocLine", docLine);
     show($("#receiptPayerDocLine"), !!docLine);
 
-    const address = normalizeCityText(receipt.payerAddress).trim();
+    const address = receiptAddressWithNumber().trim();
     setText("receiptServiceAddress", address || "—");
     const cep = String(receipt.payerCep || "").trim();
     const city = normalizeCityText(receipt.city).trim();
@@ -2357,6 +2432,7 @@
       ["Contato", [state.clientPhone, state.clientEmail].filter(Boolean).join(" · ")],
       ["Relatório", (state.report || "").trim()],
       ["Serviços", (state.serviceTitle || "").trim()],
+      ["Garantia", state.hasWarranty ? (String(state.warrantyTime || "").trim() || "Sim") : "Sem garantia"],
       ["Pagamento", paymentText()],
       ["Fotos", (() => { const n = photos.filter(Boolean).length; return n ? `${n} foto${n > 1 ? "s" : ""} anexada${n > 1 ? "s" : ""}` : "Nenhuma foto anexada"; })()],
       ["Observações", (state.additionalInfo || "").trim()]
@@ -3413,8 +3489,8 @@
       company: existing ? existing.company : "",
       cnpj: String(receipt.payerDoc || "").trim() || (existing ? existing.cnpj : ""),
       cep: String(receipt.payerCep || "").trim() || (existing ? existing.cep : ""),
-      address: String(receipt.payerAddress || "").trim() || (existing ? existing.address : ""),
-      number: existing ? existing.number : "",
+      address: normalizeCityText(receipt.payerAddress || "").trim() || (existing ? existing.address : ""),
+      number: String(receipt.payerNumber || "").trim() || (existing ? existing.number : ""),
       complement: existing ? existing.complement || "" : "",
       neighborhood: existing ? existing.neighborhood : "",
       city: existing ? existing.city : "",
@@ -3451,6 +3527,7 @@
       .join("");
     const match = clientes.find((c) => norm(c.name) === norm(receipt.payerName));
     sel.value = match ? match.id : "";
+    syncClientPickerLabel("reciboClientSelect");
   }
 
   function renderReceiptPayerSummary() {
@@ -3462,7 +3539,7 @@
     fields.hidden = collapsed;
     setText("receiptPayerSummaryName", String(receipt.payerName || "").trim() || "—");
     setText("receiptPayerSummaryDoc", [receipt.payerDoc, receipt.payerPhone].filter(Boolean).join(" · "));
-    setText("receiptPayerSummaryAddress", String(receipt.payerAddress || "").trim());
+    setText("receiptPayerSummaryAddress", receiptAddressWithNumber());
   }
 
   function updateReciboPaymentUI(focus = false) {    const wrap = $("#reciboPaymentCustomWrap");
@@ -4321,6 +4398,7 @@
     const match = clientes.find((c) => c.id === budget.clientId)
       || clientes.find((c) => norm(c.name) === norm(budget.clientName));
     sel.value = match ? match.id : "";
+    syncClientPickerLabel("budgetClientSelect");
   }
 
   function applyClientToBudget(client) {
@@ -5035,7 +5113,8 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = normalizeCityText([client.address, client.number, client.complement, client.neighborhood, client.city]
+    receipt.payerNumber = String(client.number || "").trim();
+    receipt.payerAddress = normalizeCityText([client.address, client.complement, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", "));
     currentReciboId = null;
@@ -5064,6 +5143,7 @@
     receipt.payerDoc = state.clientCnpj || (client && client.cnpj) || "";
     receipt.payerCep = state.clientCep || (client && client.cep) || "";
     receipt.payerPhone = state.clientPhone || (client && client.phone) || "";
+    receipt.payerNumber = String(state.clientNumber || (client && client.number) || "").trim();
     syncLaudoDerivedState(state);
     receipt.payerAddress = normalizeCityText([paperAddress(), state.clientNeighborhood, state.clientCity]
       .filter(Boolean)
@@ -5187,7 +5267,8 @@
     receipt.payerDoc = client.cnpj || "";
     receipt.payerCep = client.cep || "";
     receipt.payerPhone = client.phone || "";
-    receipt.payerAddress = normalizeCityText([client.address, client.number, client.complement, client.neighborhood, client.city]
+    receipt.payerNumber = String(client.number || "").trim();
+    receipt.payerAddress = normalizeCityText([client.address, client.complement, client.neighborhood, client.city]
       .filter(Boolean)
       .join(", "));
     payerCollapsed = true;
@@ -5312,6 +5393,143 @@
       const input = $("#clientEditName");
       if (input) setTimeout(() => input.focus({ preventScroll: true }), 80);
     });
+  }
+
+  /* ---------------- seletor pesquisável de cliente salvo ---------------- */
+
+  function syncClientPickerLabel(selectId) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const trigger = document.querySelector(`[data-client-picker="${selectId}"]`);
+    if (!trigger) return;
+    const selected = sel.options[sel.selectedIndex] || sel.options[0] || null;
+    const valueEl = trigger.querySelector(".client-picker-value");
+    const goEl = trigger.querySelector(".client-picker-go span");
+    const hasValue = !!sel.value;
+    if (valueEl) valueEl.textContent = selected ? selected.textContent : "";
+    if (goEl) goEl.textContent = hasValue ? "Trocar" : "Pesquisar";
+    trigger.classList.toggle("has-value", hasValue);
+  }
+
+  function renderClientPickerList() {
+    const list = $("#clientPickerList");
+    if (!list) return;
+    const search = $("#clientPickerSearch");
+    const rawQuery = search ? search.value : "";
+    const tokens = homeSearchTokens(rawQuery);
+    const sel = clientPickerSelectId ? document.getElementById(clientPickerSelectId) : null;
+    const selectedId = sel ? sel.value : "";
+    const filtered = clientes.filter((client) => {
+      if (!tokens.length) return true;
+      const hay = [
+        client.name, client.phone, client.city, client.email,
+        client.cnpj, client.address, client.neighborhood, client.number
+      ].filter(Boolean).join(" ");
+      return homeSearchItemMatches(hay, tokens);
+    });
+    const total = clientes.length;
+    const subtitle = $("#clientPickerSubtitle");
+    if (subtitle) {
+      if (!total) subtitle.textContent = "Os clientes salvos nos seus documentos aparecem aqui.";
+      else if (tokens.length) subtitle.textContent = `${filtered.length} de ${total} cliente${total === 1 ? "" : "s"} encontrado${filtered.length === 1 ? "" : "s"}.`;
+      else subtitle.textContent = `${total} cliente${total === 1 ? "" : "s"} cadastrado${total === 1 ? "" : "s"}. Pesquise pelo nome, telefone ou cidade.`;
+    }
+    if (!filtered.length) {
+      list.innerHTML = tokens.length
+        ? `<div class="client-picker-empty"><svg class="icon"><use href="#i-search"/></svg><strong>Nenhum cliente encontrado</strong><span>Tente buscar por outro nome, telefone ou cidade.</span></div>`
+        : `<div class="client-picker-empty"><svg class="icon"><use href="#i-users"/></svg><strong>Nenhum cliente salvo ainda</strong><span>Os clientes são guardados ao salvar laudos ou recibos. Você também pode cadastrar um na aba Clientes.</span></div>`;
+      return;
+    }
+    list.innerHTML = filtered.map((client) => {
+      const initials = String(client.name || "?")
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part.charAt(0).toUpperCase())
+        .join("") || "?";
+      const meta = [client.phone, client.city].filter(Boolean).join(" · ");
+      const doc = String(client.cnpj || "").trim();
+      const metaLine = meta || doc || "Sem telefone ou cidade";
+      const docLine = meta && doc ? `<span class="client-picker-doc">${esc(doc)}</span>` : "";
+      const selected = client.id === selectedId;
+      return `
+        <button type="button" class="client-picker-item${selected ? " is-selected" : ""}" data-pick-client="${esc(client.id)}" role="option" aria-selected="${selected ? "true" : "false"}">
+          <span class="client-avatar client-picker-avatar">${esc(initials)}</span>
+          <span class="client-picker-info">
+            <strong>${esc(client.name || "Sem nome")}</strong>
+            <span>${esc(metaLine)}</span>
+            ${docLine}
+          </span>
+          <span class="client-picker-check" aria-hidden="true"><svg class="icon"><use href="#i-check"/></svg></span>
+        </button>`;
+    }).join("");
+  }
+
+  function openClientPicker(selectId) {
+    const sel = document.getElementById(selectId);
+    const dialog = $("#clientPickerDialog");
+    if (!sel || !dialog) return;
+    clientPickerSelectId = selectId;
+    setText("clientPickerTitle", selectId === "reciboClientSelect" ? "Escolher pagador" : "Escolher cliente");
+    const search = $("#clientPickerSearch");
+    if (search) search.value = "";
+    renderClientPickerList();
+    openDialog(dialog);
+    requestAnimationFrame(() => {
+      if (!search) return;
+      try { search.focus({ preventScroll: true }); } catch { search.focus(); }
+    });
+  }
+
+  function closeClientPicker() {
+    const dialog = $("#clientPickerDialog");
+    if (dialog && dialog.open) dialog.close();
+    body.classList.toggle("modal-open", !!document.querySelector("dialog[open]"));
+  }
+
+  function pickClientFromPicker(clientId) {
+    const selectId = clientPickerSelectId;
+    const sel = selectId ? document.getElementById(selectId) : null;
+    const client = clientes.find((c) => c.id === clientId);
+    if (!sel || !client) return;
+    sel.value = client.id;
+    syncClientPickerLabel(selectId);
+    closeClientPicker();
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function wireClientPicker() {
+    $$("[data-client-picker]").forEach((btn) => {
+      btn.addEventListener("click", () => openClientPicker(btn.dataset.clientPicker));
+    });
+    const dialog = $("#clientPickerDialog");
+    const search = $("#clientPickerSearch");
+    const list = $("#clientPickerList");
+    const closeBtn = $("#clientPickerClose");
+    const doneBtn = $("#clientPickerDone");
+    if (closeBtn) closeBtn.addEventListener("click", closeClientPicker);
+    if (doneBtn) doneBtn.addEventListener("click", closeClientPicker);
+    if (search) search.addEventListener("input", renderClientPickerList);
+    if (list) {
+      list.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-pick-client]");
+        if (btn) pickClientFromPicker(btn.dataset.pickClient);
+      });
+    }
+    if (dialog) {
+      dialog.addEventListener("click", (e) => {
+        if (e.target === dialog) closeClientPicker();
+      });
+      dialog.addEventListener("cancel", (e) => {
+        e.preventDefault();
+        closeClientPicker();
+      });
+      dialog.addEventListener("close", () => {
+        clientPickerSelectId = "";
+        body.classList.toggle("modal-open", !!document.querySelector("dialog[open]"));
+      });
+    }
+    ["savedClientSelect", "reciboClientSelect", "budgetClientSelect", "agendaClientSelect"].forEach(syncClientPickerLabel);
   }
 
   function clientHasName(client, value) {
@@ -5903,6 +6121,7 @@
     const whats = agendaWhatsAppUrl(item);
     const meta = [item.service, phone].filter(Boolean).join(" · ");
     const status = agendaStatusInfo(item);
+    const weekday = formatWeekdayBR(item.date);
     if (compact) {
       return `
         <article class="agenda-row${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
@@ -5920,6 +6139,7 @@
         <div class="agenda-time-block">
           <strong>${esc(item.time || "—")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
+          ${weekday ? `<span class="agenda-weekday">${esc(weekday)}</span>` : ""}
         </div>
         <button type="button" class="agenda-card-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
           <span class="agenda-card-kicker">
@@ -5947,6 +6167,7 @@
     const service = String(item.service || "").trim();
     const address = String(item.address || "").trim();
     const dateText = formatDateBR(item.date || "");
+    const weekdayText = formatWeekdayBR(item.date || "");
     const attrs = agendaWazeUrl(item)
       ? `role="button" tabindex="0" data-home-agenda-route="${esc(item.id)}" title="Abrir rota no Waze ou Google Maps"`
       : `data-agenda-open="${esc(item.id)}"`;
@@ -5956,6 +6177,7 @@
           <span class="d2-slide-when">
             <span class="d2-slide-time">${esc(item.time || "—")}</span>
             <span class="d2-slide-date">${esc(dateText)}</span>
+            ${weekdayText ? `<span class="d2-slide-weekday">${esc(weekdayText)}</span>` : ""}
           </span>
           <span class="d2-slide-tag ${status.className}">${esc(status.label)}</span>
         </div>
@@ -6222,6 +6444,7 @@
       .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
       .join("");
     if (current && clientes.some((c) => c.id === current)) sel.value = current;
+    syncClientPickerLabel("agendaClientSelect");
   }
 
   function defaultAgendaDateTime() {
@@ -6361,6 +6584,7 @@
     if (idInput) idInput.value = item.id;
     const sel = $("#agendaClientSelect");
     if (sel) sel.value = item.clientId || "";
+    syncClientPickerLabel("agendaClientSelect");
     setText("agendaFormTitle", teamEditing && teamEditing.kind === "agenda" ? `Editar compromisso de ${item.__authorName || "dependente"}` : "Editar compromisso");
     const cancel = $("#agendaCancelEdit");
     if (cancel) cancel.hidden = false;
@@ -7695,14 +7919,22 @@
     const key = getBillAiKey();
     const cfgBtn = $("#billAiConfigBtn");
     const cfg = $("#billAiConfig");
-    if (billAiServerReady) {
-      if (status) status.textContent = "Leitura com IA ativa (para todos)";
-      if (cfgBtn) cfgBtn.hidden = true;
-      if (cfg) cfg.hidden = true;
-    } else {
-      if (status) status.textContent = key ? "Leitura com IA ativa (Gemini)" : "Leitura local (sem IA)";
-      if (cfgBtn) cfgBtn.hidden = false;
+    const aiActive = billAiServerReady || !!key;
+    if (status) {
+      status.textContent = billAiServerReady
+        ? "Leitura com IA ativa (para todos)"
+        : (key ? "Leitura com IA ativa (Gemini)" : "Leitura local (sem IA)");
     }
+    if (cfgBtn) {
+      cfgBtn.classList.toggle("is-on", aiActive);
+      const label = aiActive
+        ? "Leitura com IA ativada"
+        : "Leitura com IA desligada. Toque para configurar.";
+      cfgBtn.setAttribute("aria-label", label);
+      cfgBtn.title = label;
+      cfgBtn.setAttribute("aria-expanded", cfg && !cfg.hidden ? "true" : "false");
+    }
+    if (billAiServerReady && cfg) cfg.hidden = true;
     const input = $("#billAiKey");
     if (input && input.value !== key) input.value = key;
   }
@@ -7981,12 +8213,31 @@
   }
 
   function extractPropertyId(text) {
-    const flat = norm(text).replace(/[ \t]+/g, " ");
-    const pattern = /(?:matricula(?:\s+do\s+imovel)?|numero\s+da\s+ligacao|codigo\s+do\s+imovel|codigo\s+para\s+debito\s+automatico|economia|rgi|fornecimento|instalacao|hidrometro|registro)\s*(?:n[ºo°.]?\s*)?[:=\-]?[ \t]*(\d[\d.\-]{3,16}\d)/g;
-    let match;
-    while ((match = pattern.exec(flat))) {
-      const digits = match[1].replace(/\D/g, "");
-      if (digits.length >= 4 && digits.length <= 15) return digits;
+    // Junta quebras de linha para aceitar rótulo e número em linhas vizinhas
+    // (ex.: "N. DO FORNECIMENTO" em uma linha e "86040710157890" na seguinte).
+    const flat = norm(text).replace(/\s+/g, " ");
+    // Prioridade: N. do Fornecimento (Sabesp) primeiro; depois os demais
+    // identificadores usados por DAAE e outras concessionárias.
+    const labels = [
+      "fornecimento",
+      "matricula do imovel",
+      "matricula",
+      "numero da ligacao",
+      "rgi",
+      "codigo do imovel",
+      "codigo para debito automatico",
+      "instalacao",
+      "economia",
+      "hidrometro",
+      "registro"
+    ];
+    for (const label of labels) {
+      const pattern = new RegExp(`${label}\\s*(?:n[ºo°.]?\\s*)?[:=\\-]?\\s*(\\d[\\d.\\-]{3,16}\\d)`, "g");
+      let match;
+      while ((match = pattern.exec(flat))) {
+        const digits = match[1].replace(/\D/g, "");
+        if (digits.length >= 4 && digits.length <= 15) return digits;
+      }
     }
     return "";
   }
@@ -8120,7 +8371,12 @@
     const neighborhood = titleCaseName(cleanBillAiText(data.neighborhood || data.bairro));
     let city = normalizeCityText(cleanBillAiText(data.city || data.cidade));
     city = titleCaseName(city).replace(/\b([a-z]{2})$/, (m) => m.toUpperCase());
-    const propertyId = cleanBillAiText(data.propertyId || data.property_id || data.matricula || data.identificacao)
+    const rawProperty = cleanBillAiText(
+      data.propertyId || data.property_id || data.fornecimento || data.numero_fornecimento ||
+      data.numeroFornecimento || data.matricula || data.identificacao
+    );
+    const propertyId = rawProperty
+      .replace(/^(?:(?:n[ºo°.]?\s*)?(?:do\s+)?fornecimento|matr[ií]cula(?:\s+do\s+im[oó]vel)?|identifica[cç][aã]o(?:\s+do\s+im[oó]vel)?|rgi|c[oó]digo(?:\s+do\s+im[oó]vel)?)\s*[:\-]?\s*/i, "")
       .replace(/[^\dA-Za-zÀ-ÿº°.\-\/ ]/g, "").replace(/\s+/g, " ").trim().slice(0, 60);
     return { name, address, number, complement, neighborhood, city, propertyId };
   }
@@ -8190,11 +8446,11 @@
     const base64 = String(dataUrl || "").split(",")[1] || "";
     if (!base64) throw new Error("bill-ai-image");
     const prompt = [
-      "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara) e extraia apenas os dados visíveis.",
+      "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara ou Sabesp) e extraia apenas os dados visíveis.",
       "Responda SOMENTE com um JSON válido, sem explicações e sem markdown, com exatamente estas chaves:",
-      "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"matrícula, número da ligação, RGI, código do imóvel ou código para débito automático\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
+      "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"identificação do imóvel: em conta Sabesp, o N. do Fornecimento; nos demais casos, matrícula, número da ligação, RGI ou código do imóvel\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
       "Regras: use string vazia quando o dado não aparecer e nunca invente. Corrija apenas erros visíveis de leitura. Não extraia CPF, CNPJ, CEP nem telefone (não existem na conta de água).",
-      "Em propertyId, se houver vários códigos, prefira a matrícula do imóvel ou o código para débito automático, mantendo apenas números.",
+      "Em propertyId, se houver vários códigos, prefira nesta ordem: N. do Fornecimento (Sabesp, campo 'N. DO FORNECIMENTO', exemplo 86040710157890), matrícula do imóvel, número da ligação, RGI, código do imóvel ou código para débito automático. Nunca use Código do Cliente, Nº do Hidrômetro nem Nº do Débito Automático. Mantenha apenas números.",
       "No endereço, separe o logradouro do número e do complemento quando possível. Em city, use o formato Cidade-UF."
     ].join("\n");
     let lastError = null;
@@ -8344,7 +8600,8 @@
 
     if (billTarget === "recibo") {
       if (data.name) receipt.payerName = data.name;
-      const fullAddress = normalizeCityText([data.address, data.number, data.complement, data.neighborhood, data.city].filter(Boolean).join(", "));
+      receipt.payerNumber = data.number || String(receipt.payerNumber || "").trim();
+      const fullAddress = normalizeCityText([data.address, data.complement, data.neighborhood, data.city].filter(Boolean).join(", "));
       if (fullAddress) receipt.payerAddress = fullAddress;
       payerCollapsed = false;
       bindReceiptForm();
@@ -8464,6 +8721,17 @@
       const el = e.target;
       if (!el.matches("[data-bind]")) return;
       const key = el.dataset.bind;
+      if (el.type === "checkbox") {
+        state[key] = el.checked;
+        if (key === "hasWarranty") updateWarrantyUI(el.checked);
+        el.classList.remove("invalid");
+        draftDirty = true;
+        renderPaper();
+        renderReview();
+        renderDraftBanner();
+        scheduleSave();
+        return;
+      }
       if (key === "clientCep") {
         const formatted = formatCep(el.value);
         if (el.value !== formatted) el.value = formatted;
@@ -8500,7 +8768,7 @@
       }
       draftDirty = true;
       renderPaper();
-      if (key === "report") renderReview();
+      if (key === "report" || key === "warrantyTime") renderReview();
       renderDraftBanner();
       scheduleSave();
     });
@@ -9102,6 +9370,7 @@
   function wireUI() {
     wirePhotoAdjust();
     wireHomeSearch();
+    wireClientPicker();
     $("#newLaudoBtn").addEventListener("click", newLaudo);
     const homeDesktopNewBtn = $("#homeDesktopNewBtn");
     if (homeDesktopNewBtn) homeDesktopNewBtn.addEventListener("click", newLaudo);
@@ -9376,10 +9645,16 @@
     if (billAiConfigBtn) {
       billAiConfigBtn.addEventListener("click", () => {
         const cfg = $("#billAiConfig");
+        if (billAiServerReady) {
+          if (cfg) cfg.hidden = true;
+          refreshBillAiUI();
+          showToast("Leitura com IA ativada.");
+          return;
+        }
         if (!cfg) return;
         cfg.hidden = !cfg.hidden;
+        refreshBillAiUI();
         if (!cfg.hidden) {
-          refreshBillAiUI();
           const input = $("#billAiKey");
           if (input) input.focus();
         }
@@ -9391,9 +9666,9 @@
         const input = $("#billAiKey");
         const key = input ? input.value.trim() : "";
         safeStorageSet(BILL_AI_KEY_STORAGE, key);
-        refreshBillAiUI();
         const cfg = $("#billAiConfig");
         if (cfg) cfg.hidden = true;
+        refreshBillAiUI();
         showToast(key ? "Chave de IA salva neste aparelho." : "Chave removida. Leitura local ativada.");
       });
     }
@@ -11665,11 +11940,13 @@
     const maps = agendaMapsUrl(item);
     const whats = agendaWhatsAppUrl(item);
     const meta = [item.service, item.phone].filter(Boolean).join(" · ");
+    const weekday = formatWeekdayBR(item.date);
     return `
       <article class="agenda-card is-team${past ? " is-past" : ""}">
         <div class="agenda-time-block">
           <strong>${esc(item.time || "—")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
+          ${weekday ? `<span class="agenda-weekday">${esc(weekday)}</span>` : ""}
         </div>
         <div class="agenda-card-body team-agenda-body">
           <span class="agenda-card-kicker">

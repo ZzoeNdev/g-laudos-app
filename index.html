@@ -470,10 +470,14 @@
             </div>
             <div class="card-body">
               <div class="field saved-client-field">
-                <label for="reciboClientSelect">Cliente já salvo</label>
-                <select id="reciboClientSelect">
+                <label for="reciboClientPickerBtn">Cliente já salvo</label>
+                <select id="reciboClientSelect" hidden>
                   <option value="">Novo pagador</option>
                 </select>
+                <button type="button" class="client-picker-trigger" id="reciboClientPickerBtn" data-client-picker="reciboClientSelect" aria-haspopup="dialog">
+                  <span class="client-picker-value">Novo pagador</span>
+                  <span class="client-picker-go"><svg class="icon"><use href="#i-search"/></svg><span>Pesquisar</span></span>
+                </button>
               </div>
 
               <div class="receipt-payer-summary" id="receiptPayerSummary" hidden>
@@ -513,17 +517,19 @@
                       <label for="reciboPayerPhone">WhatsApp / telefone</label>
                       <input id="reciboPayerPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
                     </div>
-                    <div class="field span-2">
-                      <label for="reciboPayerAddress">Endereço do serviço</label>
-                      <input id="reciboPayerAddress" type="text" maxlength="150" placeholder="Rua, número, bairro, cidade e CEP" />
+                    <div class="receipt-address-fields span-2">
+                      <div class="field">
+                        <label for="reciboPayerAddress">Endereço do serviço</label>
+                        <input id="reciboPayerAddress" type="text" maxlength="150" placeholder="Rua, bairro, cidade e CEP" />
+                      </div>
+                      <div class="field">
+                        <label for="reciboPayerNumber">Número</label>
+                        <input id="reciboPayerNumber" type="text" maxlength="12" placeholder="Ex.: 123" autocomplete="off" />
+                      </div>
                     </div>
                   </div>
                 </div>
-                <div class="field">
-                  <label for="reciboNumber">Número</label>
-                  <input id="reciboNumber" type="text" maxlength="30" placeholder="Gerado automaticamente" autocomplete="off" />
-                </div>
-                <div class="field">
+                <div class="field span-2">
                   <label for="reciboDate">Data <span class="req">*</span></label>
                   <input id="reciboDate" type="date" />
                 </div>
@@ -752,10 +758,14 @@
             </div>
             <div class="card-body">
               <div class="field saved-client-field">
-                <label for="budgetClientSelect">Cliente já salvo</label>
-                <select id="budgetClientSelect">
+                <label for="budgetClientPickerBtn">Cliente já salvo</label>
+                <select id="budgetClientSelect" hidden>
                   <option value="">Novo cliente</option>
                 </select>
+                <button type="button" class="client-picker-trigger" id="budgetClientPickerBtn" data-client-picker="budgetClientSelect" aria-haspopup="dialog">
+                  <span class="client-picker-value">Novo cliente</span>
+                  <span class="client-picker-go"><svg class="icon"><use href="#i-search"/></svg><span>Pesquisar</span></span>
+                </button>
               </div>
 
               <div class="grid-2">
@@ -1018,10 +1028,14 @@
                   <button type="button" class="link-btn" id="laudoClientEdit">Editar dados do cliente</button>
                 </div>
                 <div class="field saved-client-field">
-                  <label for="savedClientSelect">Cliente já salvo</label>
-                  <select id="savedClientSelect">
+                  <label for="savedClientPickerBtn">Cliente já salvo</label>
+                  <select id="savedClientSelect" hidden>
                     <option value="">Novo cliente</option>
                   </select>
+                  <button type="button" class="client-picker-trigger" id="savedClientPickerBtn" data-client-picker="savedClientSelect" aria-haspopup="dialog">
+                    <span class="client-picker-value">Novo cliente</span>
+                    <span class="client-picker-go"><svg class="icon"><use href="#i-search"/></svg><span>Pesquisar</span></span>
+                  </button>
                 </div>
                 <div class="scan-bill-row">
                   <button type="button" class="btn btn-ghost btn-sm" data-scan-bill="laudo">
@@ -1105,9 +1119,27 @@
                   <option value="Outro serviço"></option>
                 </datalist>
                 <button type="button" class="btn btn-ghost btn-sm service-add-btn" id="serviceAddBtn"><svg class="icon"><use href="#i-plus"/></svg><span>Adicionar serviço</span></button>
-                <div class="fixed-note">
-                  <svg class="icon"><use href="#i-shield"/></svg>
-                  <span>Garantia de 90 dias para o serviço executado.</span>
+                <div class="warranty-box" id="laudoWarrantyBox">
+                  <label class="pay-chip pay-chip-multi warranty-chip" for="hasWarranty">
+                    <input id="hasWarranty" data-bind="hasWarranty" type="checkbox" />
+                    <span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span>
+                    <span class="warranty-chip-text">
+                      <strong>Garantia do serviço</strong>
+                      <small>Marque se quiser informar um prazo de garantia no laudo.</small>
+                    </span>
+                  </label>
+                  <div class="field warranty-time-field" id="warrantyTimeWrap" hidden>
+                    <label for="warrantyTime">Tempo de garantia</label>
+                    <input id="warrantyTime" data-bind="warrantyTime" type="text" maxlength="30" list="warrantyTimeOptions" placeholder="Ex.: 90 dias" autocomplete="off" />
+                    <p class="field-hint">Aparece no laudo como “Garantia de … para o serviço executado”.</p>
+                    <datalist id="warrantyTimeOptions">
+                      <option value="30 dias"></option>
+                      <option value="60 dias"></option>
+                      <option value="90 dias"></option>
+                      <option value="6 meses"></option>
+                      <option value="1 ano"></option>
+                    </datalist>
+                  </div>
                 </div>
               </div>
             </section>
@@ -1123,9 +1155,9 @@
               <div class="card-body">
                 <div class="label-row">
                   <label for="report">Relatório do serviço</label>
-                  <span class="counter" id="descCounter">0/280</span>
+                  <span class="counter" id="descCounter">0/1200</span>
                 </div>
-                <textarea id="report" data-bind="report" rows="5" maxlength="280" placeholder="Descreva o problema encontrado e o reparo executado..."></textarea>
+                <textarea id="report" data-bind="report" rows="5" maxlength="1200" placeholder="Descreva o problema encontrado e o reparo executado..."></textarea>
               </div>
             </section>
 
@@ -1249,11 +1281,6 @@
                 </div>
 
                 <div class="review-box" id="reviewBox"></div>
-
-                <div class="fixed-note">
-                  <svg class="icon"><use href="#i-shield"/></svg>
-                  <span>Garantia de 90 dias para o serviço executado.</span>
-                </div>
               </div>
             </section>
           </form>
@@ -1280,7 +1307,7 @@
 
           <div class="paper-stage" id="paperStage">
             <div class="paper-scaler" id="paperScaler">
-              <div class="paper" id="paper" aria-label="Laudo técnico">
+              <div class="paper laudo-paper" id="paper" aria-label="Laudo técnico">
                 <header class="doc-head">
                   <img class="doc-logo" src="assets/logo.jpg" alt="" />
                   <div class="doc-company">
@@ -1312,10 +1339,17 @@
                   <p class="doc-tagline">Economize água, preserve seu patrimônio!</p>
                 </header>
 
-                <div class="doc-title" id="paperTitle">Laudo técnico</div>
+                <div class="doc-title laudo-band">
+                  <div class="laudo-band-left">
+                    <div class="laudo-band-title" id="paperTitle">Laudo técnico</div>
+                    <div class="laudo-band-number">Nº <span id="paperNumber">—</span></div>
+                  </div>
+                  <div class="laudo-band-date" id="paperBandDate">—</div>
+                </div>
 
-                <section class="doc-client">
-                  <div class="client-name"><strong>Cliente:</strong> <span id="paperClientName">—</span></div>
+                <section class="doc-client laudo-client-card">
+                  <span class="laudo-card-label">Cliente</span>
+                  <div class="client-name"><span id="paperClientName">—</span></div>
                   <div class="client-grid">
                     <div class="client-left">
                       <div class="client-org" id="rowClientCompany"></div>
@@ -1323,7 +1357,7 @@
                       <div class="client-line" id="rowClientAddress"><span id="paperClientAddress"></span></div>
                       <div class="client-line" id="rowClientLocation"><span id="paperClientNeighborhood"></span><span class="loc-sep">, </span><span id="paperClientCity"></span></div>
                       <div class="client-line" id="rowClientCep">CEP <span id="paperClientCep"></span></div>
-                      <div class="client-line" id="rowPropertyId">Imóvel: <span id="paperPropertyId"></span></div>
+                      <div class="client-line" id="rowPropertyId">Matrícula/Fornecimento: <span id="paperPropertyId"></span></div>
                     </div>
                     <div class="client-right" id="clientRight">
                       <div class="client-contact" id="rowClientEmail">
@@ -1342,7 +1376,7 @@
                   <div class="section-head">Serviços</div>
                   <div class="section-body">
                     <div class="service-list" id="paperServiceList"><div class="service-title">—</div></div>
-                    <div class="service-guarantee">Garantia de 90 dias para o serviço executado.</div>
+                    <div class="service-guarantee" id="paperGuarantee" hidden></div>
                   </div>
                 </section>
 
@@ -1356,7 +1390,6 @@
                 <section class="doc-section payment">
                   <div class="section-head">Forma de pagamento</div>
                   <div class="section-body">
-                    <div class="label-mini">Meios de pagamento</div>
                     <div class="payment-value" id="paperPayment">—</div>
                   </div>
                 </section>
@@ -1368,15 +1401,18 @@
                   </div>
                 </section>
 
-                <div class="doc-signature">
+                <div class="doc-signature laudo-signature">
                   <div class="sign-date" id="paperSignDate"></div>
-                  <div class="sign-image-wrap" id="signImageWrap" hidden>
-                    <img id="paperSignature" alt="Assinatura do responsável" />
+                  <div class="sign-block">
+                    <div class="sign-image-wrap" id="signImageWrap" hidden>
+                      <img id="paperSignature" alt="Assinatura do responsável" />
+                    </div>
+                    <div class="sign-line"></div>
+                    <div class="sign-company">GOTA CAÇA VAZAMENTOS</div>
+                    <div class="sign-name">José Rocha</div>
+                    <div class="sign-role">Encanador técnico</div>
+                    <div class="sign-cnpj company-cnpj">CNPJ: 29.911.934/0001-67</div>
                   </div>
-                  <div class="sign-line"></div>
-                  <div class="sign-company">GOTA CAÇA VAZAMENTOS</div>
-                  <div class="sign-name">José Rocha</div>
-                  <div class="sign-role">Encanador técnico</div>
                 </div>
 
                 <section class="doc-section photos-section" id="paperPhotosSection">
@@ -1720,6 +1756,29 @@
     </div>
   </dialog>
 
+  <dialog class="modal" id="clientPickerDialog">
+    <div class="modal-card client-picker-modal">
+      <div class="modal-head">
+        <div class="modal-icon"><svg class="icon"><use href="#i-users"/></svg></div>
+        <div>
+          <h3 id="clientPickerTitle">Clientes cadastrados</h3>
+          <p id="clientPickerSubtitle">Pesquise pelo nome, telefone ou cidade.</p>
+        </div>
+        <button type="button" class="btn-icon" id="clientPickerClose" aria-label="Fechar"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="modal-body client-picker-body">
+        <label class="search-box client-picker-search" for="clientPickerSearch">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input id="clientPickerSearch" type="search" placeholder="Buscar cliente pelo nome, telefone ou cidade..." autocomplete="off" spellcheck="false" />
+        </label>
+        <div class="client-picker-list" id="clientPickerList" role="listbox" aria-label="Clientes cadastrados"></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="clientPickerDone">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="modal" id="companyDialog">
     <div class="modal-card company-modal">
       <div class="modal-head">
@@ -1920,20 +1979,21 @@
             </div>
           </div>
           <div class="bill-side">
-            <div class="bill-status" id="billStatus" role="status" aria-live="polite">Tire uma foto ou escolha uma imagem da galeria.</div>
+            <div class="bill-status-row">
+              <div class="bill-status" id="billStatus" role="status" aria-live="polite">Tire uma foto ou escolha uma imagem da galeria.</div>
+              <div class="bill-ai-box" id="billAiBox">
+                <button type="button" class="bill-ai-icon-btn" id="billAiConfigBtn" aria-label="Leitura com IA ativada" aria-expanded="false" title="Leitura com IA ativada">
+                  <svg class="icon"><use href="#i-spark"/></svg>
+                </button>
+              </div>
+            </div>
             <p class="field-hint">A leitura automática precisa de internet na primeira vez. Confira e corrija os campos antes de usar.</p>
-            <div class="bill-ai-box" id="billAiBox">
-              <div class="bill-ai-head">
-                <span class="bill-ai-badge"><svg class="ic ic-xs"><use href="#i-spark"/></svg> IA</span>
-                <span class="bill-ai-status" id="billAiStatus">Leitura local (sem IA)</span>
-                <button type="button" class="link-btn" id="billAiConfigBtn">Configurar</button>
-              </div>
-              <div class="bill-ai-config" id="billAiConfig" hidden>
-                <label for="billAiKey">Chave gratuita do Google Gemini</label>
-                <input id="billAiKey" type="password" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Cole aqui sua chave do Google AI Studio" />
-                <p class="field-hint">Crie grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave fica salva só neste aparelho; com ela, a foto é enviada ao Google para leitura.</p>
-                <button type="button" class="btn btn-primary btn-sm" id="billAiSave">Salvar chave</button>
-              </div>
+            <span class="bill-ai-status" id="billAiStatus" hidden>Leitura local (sem IA)</span>
+            <div class="bill-ai-config" id="billAiConfig" hidden>
+              <label for="billAiKey">Chave gratuita do Google Gemini</label>
+              <input id="billAiKey" type="password" maxlength="120" autocomplete="off" spellcheck="false" placeholder="Cole aqui sua chave do Google AI Studio" />
+              <p class="field-hint">Crie grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. A chave fica salva só neste aparelho; com ela, a foto é enviada ao Google para leitura.</p>
+              <button type="button" class="btn btn-primary btn-sm" id="billAiSave">Salvar chave</button>
             </div>
           </div>
         </div>
@@ -2115,10 +2175,14 @@
             <input id="agendaAddress" type="text" maxlength="160" placeholder="Rua, número, bairro, cidade" />
           </div>
           <div class="field span-2">
-            <label for="agendaClientSelect">Cliente já salvo</label>
-            <select id="agendaClientSelect">
+            <label for="agendaClientPickerBtn">Cliente já salvo</label>
+            <select id="agendaClientSelect" hidden>
               <option value="">Novo cliente</option>
             </select>
+            <button type="button" class="client-picker-trigger" id="agendaClientPickerBtn" data-client-picker="agendaClientSelect" aria-haspopup="dialog">
+              <span class="client-picker-value">Novo cliente</span>
+              <span class="client-picker-go"><svg class="icon"><use href="#i-search"/></svg><span>Pesquisar</span></span>
+            </button>
           </div>
           <div class="field span-2">
             <label for="agendaName">Nome do cliente</label>
