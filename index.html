@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>G Laudos | Gota Caça Vazamentos</title>
-  <meta name="description" content="Gere laudos técnicos da Gota Caça Vazamentos direto do celular. Salve laudos, clientes e sua assinatura." />
+  <title>G Laudos | Gestão de laudos e vistorias</title>
+  <meta name="description" content="Gere laudos técnicos, recibos e orçamentos direto do celular. Salve laudos, clientes e sua assinatura." />
   <meta name="theme-color" content="#F1F3F6" />
   <meta name="color-scheme" content="dark light" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -84,7 +84,10 @@
   <header class="app-header">
     <div class="header-inner">
       <a class="brand" href="#/home" data-nav="home" aria-label="G Laudos — início">
-        <span class="brand-logo-wrap"><img src="assets/logo.jpg" alt="Logo Gota Caça Vazamentos" /></span>
+        <span class="brand-logo-wrap">
+          <span class="brand-app-mark" id="headerBrandMark" aria-hidden="true"><svg class="ic"><use href="#i-drop"/></svg></span>
+          <img id="headerBrandImg" alt="Logo da empresa" hidden />
+        </span>
         <span class="brand-text">
           <strong>G Laudos</strong>
           <small id="brandCompany">Gota Caça Vazamentos</small>
@@ -1754,7 +1757,8 @@
           <label>Logo dos documentos</label>
           <div class="company-logo-row">
             <div class="company-logo-preview-wrap">
-              <img id="companyLogoPreview" src="assets/logo.jpg" alt="Prévia da logo" />
+              <img id="companyLogoPreview" alt="Prévia da logo" hidden />
+              <span class="company-logo-empty" id="companyLogoEmpty">Sem logo</span>
             </div>
             <div class="company-logo-actions">
               <div class="company-logo-buttons">
@@ -2286,7 +2290,7 @@
   <div class="auth-gate" id="authGate" hidden>
     <div class="auth-card" role="dialog" aria-modal="true" aria-labelledby="authTitle">
       <div class="auth-brand">
-        <span class="brand-logo-wrap"><img src="assets/logo.jpg" alt="" /></span>
+        <span class="brand-logo-wrap" aria-hidden="true"><span class="brand-app-mark"><svg class="ic"><use href="#i-drop"/></svg></span></span>
         <div>
           <span class="page-eyebrow">G Laudos</span>
           <h2 id="authTitle">Entre na sua conta</h2>
@@ -2301,6 +2305,11 @@
       </div>
 
       <form id="authForm" class="auth-form" novalidate>
+        <div class="field" id="authCnpjField" hidden>
+          <label for="authCnpj">CNPJ da empresa</label>
+          <input id="authCnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off" autocorrect="off" spellcheck="false" />
+          <p class="field-hint auth-cnpj-status" id="authCnpjStatus">Obrigatório para criar a conta e emitir laudos.</p>
+        </div>
         <div class="field" id="authNameField" hidden>
           <label for="authName">Seu nome</label>
           <input id="authName" type="text" maxlength="60" placeholder="Ex.: José Rocha" autocomplete="name" />
@@ -2332,6 +2341,11 @@
           <input id="joinName" type="text" maxlength="60" placeholder="Ex.: José Rocha" autocomplete="name" />
         </div>
         <p class="auth-join-title">Sou o dono / responsável</p>
+        <div class="field">
+          <label for="joinCnpj">CNPJ da empresa</label>
+          <input id="joinCnpj" type="text" inputmode="numeric" maxlength="18" placeholder="00.000.000/0000-00" autocomplete="off" autocorrect="off" spellcheck="false" />
+          <p class="field-hint auth-cnpj-status" id="joinCnpjStatus">Obrigatório para criar a conta da empresa.</p>
+        </div>
         <button type="button" class="btn btn-primary auth-submit" id="joinOwnerBtn">Criar minha conta</button>
         <div class="auth-divider"><span>ou tenho um convite</span></div>
         <div class="field">
@@ -2360,5 +2374,24 @@
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="tutorial-root" id="appTutorial" hidden>
+    <div class="tutorial-panel" data-tutorial-panel="top"></div>
+    <div class="tutorial-panel" data-tutorial-panel="right"></div>
+    <div class="tutorial-panel" data-tutorial-panel="bottom"></div>
+    <div class="tutorial-panel" data-tutorial-panel="left"></div>
+    <div class="tutorial-spot" id="tutorialSpot" aria-hidden="true"></div>
+    <div class="tutorial-card" id="tutorialCard" role="dialog" aria-modal="false" aria-labelledby="tutorialTitle">
+      <div class="tutorial-top">
+        <span class="tutorial-step" id="tutorialStep">Passo 1 de 6</span>
+        <button type="button" class="tutorial-skip" id="tutorialSkip">Pular</button>
+      </div>
+      <strong class="tutorial-title" id="tutorialTitle"></strong>
+      <p class="tutorial-text" id="tutorialText"></p>
+      <div class="tutorial-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="tutorialNext">Próximo</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

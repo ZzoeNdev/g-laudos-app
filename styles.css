@@ -5658,9 +5658,9 @@ html[data-theme] .d2-slide-card {
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--accent) 20%, var(--surface)), var(--surface) 62%) padding-box,
     linear-gradient(135deg,
-      color-mix(in srgb, var(--accent) 42%, var(--surface)) 0%,
-      color-mix(in srgb, var(--accent) 22%, var(--surface)) 48%,
-      color-mix(in srgb, var(--accent) 12%, var(--line)) 100%) border-box;
+      color-mix(in srgb, var(--accent) 82%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent) 45%, var(--surface)) 46%,
+      color-mix(in srgb, var(--accent) 12%, var(--surface)) 100%) border-box;
   position: relative; overflow: hidden;
   transition: transform .2s ease, box-shadow .2s ease;
 }
@@ -5669,9 +5669,9 @@ html[data-theme] .d2-slide-card:hover {
   background:
     linear-gradient(135deg, color-mix(in srgb, var(--accent) 22%, var(--surface)), var(--surface) 62%) padding-box,
     linear-gradient(135deg,
-      color-mix(in srgb, var(--accent) 55%, var(--surface)) 0%,
-      color-mix(in srgb, var(--accent) 30%, var(--surface)) 48%,
-      color-mix(in srgb, var(--accent) 18%, var(--line)) 100%) border-box;
+      color-mix(in srgb, var(--accent) 95%, var(--surface)) 0%,
+      color-mix(in srgb, var(--accent) 58%, var(--surface)) 46%,
+      color-mix(in srgb, var(--accent) 22%, var(--surface)) 100%) border-box;
 }
 html[data-theme] .d2-slide-card.is-past { opacity: .72; }
 html[data-theme] .d2-slide-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -9675,3 +9675,131 @@ html[data-theme] .bank-del:focus-visible { outline: 2px solid var(--danger); out
   html[data-theme] .client-bank-modal #clientBankDone { grid-column: 2; grid-row: 1; }
   html[data-theme] .client-bank-modal #clientBankNew { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* ============================================================
+   v86: tutorial de primeiro acesso + marca neutra + CNPJ no cadastro
+   ============================================================ */
+
+html[data-theme] .brand-app-mark {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1E6FE0, #5CA2FF);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), 0 8px 16px -10px rgba(30, 111, 224, .7);
+}
+html[data-theme] .brand-app-mark .ic { width: 21px; height: 21px; stroke-width: 2; }
+html[data-theme] .auth-brand .brand-app-mark { width: 100%; height: 100%; border-radius: 14px; }
+html[data-theme] .auth-brand .brand-app-mark .ic { width: 32px; height: 32px; stroke-width: 1.9; }
+
+.company-logo-preview-wrap .company-logo-empty {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+.field-hint.auth-cnpj-status { margin: 5px 0 0; }
+.field-hint.auth-cnpj-status.is-ok { color: var(--ok); }
+.field-hint.auth-cnpj-status.is-error { color: var(--danger); }
+
+html[data-theme] .tutorial-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+}
+html[data-theme] .tutorial-root[hidden] { display: none !important; }
+html[data-theme] .tutorial-panel {
+  position: fixed;
+  pointer-events: auto;
+  background: rgba(4, 10, 24, .64);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+html[data-theme] .tutorial-spot {
+  position: fixed;
+  pointer-events: none;
+  z-index: 2;
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, .95),
+    0 0 0 6px color-mix(in srgb, var(--accent) 52%, transparent),
+    0 22px 60px -12px rgba(0, 0, 0, .45);
+}
+html[data-theme] .tutorial-card {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: min(324px, calc(100vw - 24px));
+  padding: 15px 16px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 28px 70px -18px rgba(0, 0, 0, .62), 0 2px 8px rgba(0, 0, 0, .18);
+  color: var(--ink);
+  pointer-events: auto;
+  opacity: 0;
+  will-change: transform;
+  transition: opacity .18s ease;
+}
+html[data-theme] .tutorial-card.is-positioned { opacity: 1; }
+html[data-theme] .tutorial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+html[data-theme] .tutorial-step {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+html[data-theme] .tutorial-skip {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  padding: 3px 4px;
+  cursor: pointer;
+  border-radius: 8px;
+}
+html[data-theme] .tutorial-skip:hover { color: var(--ink); background: var(--surface-2); }
+html[data-theme] .tutorial-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 780;
+  letter-spacing: -.02em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+html[data-theme] .tutorial-text {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+html[data-theme] .tutorial-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 13px;
+}
+html[data-theme] .tutorial-card .btn {
+  min-height: 34px;
+  padding: 0 15px;
+  font-size: 11.5px;
+  border-radius: 12px;
+}
+
+html[data-theme] .tutorial-root.is-modal .tutorial-panel { display: none !important; }
+
+html[data-theme] .auth-gate { align-items: safe center; justify-items: center; }

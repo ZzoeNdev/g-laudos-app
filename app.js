@@ -25,6 +25,7 @@
   const THEME_KEY = "glaudos.theme.v1";
   const ACCENT_KEY = "glaudos.accent.v1";
   const HIDE_BALANCE_KEY = "glaudos.hideBalance.v1";
+  const TUTORIAL_KEY = "glaudos.tutorial.v1";
   const BILL_AI_KEY_STORAGE = "glaudos.ai.geminiKey.v1";
   const BILL_AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
   const ACCENTS = ["aurora", "violet", "coral", "lime"];
@@ -57,7 +58,8 @@
     return `${name}-${uf}`;
   }
 
-  const DEFAULT_COMPANY = {
+  // Dados antigos da conta Gota (mantidos só para a conta existente).
+  const LEGACY_GOTA_COMPANY = {
     name: "GOTA CAÇA VAZAMENTOS",
     legal: "G SERVICOS E CACA VAZAMENTOS LTDA",
     cnpj: "29.911.934/0001-67",
@@ -70,6 +72,22 @@
     tagline: "Economize água, preserve seu patrimônio!",
     signerName: "José Rocha",
     signerRole: "Encanador técnico",
+    logo: ""
+  };
+  // Contas novas começam sem marca e sem dados de empresa.
+  const DEFAULT_COMPANY = {
+    name: "",
+    legal: "",
+    cnpj: "",
+    cep: "",
+    address: "",
+    neighborhood: "",
+    city: "",
+    email: "",
+    phone: "",
+    tagline: "",
+    signerName: "",
+    signerRole: "",
     logo: ""
   };
   const DEFAULT_LOGO_SRC = "assets/logo.jpg";
@@ -1050,11 +1068,53 @@
 
   /* ---------------- company profile ---------------- */
 
+  function companyDigits(value) {
+    return String(value || "").replace(/[^0-9]/g, "");
+  }
+
+  function looksLikeLegacyGotaCompany(c) {
+    if (!c || typeof c !== "object") return false;
+    const name = norm(c.name || "");
+    const legal = norm(c.legal || "");
+    const cnpj = companyDigits(c.cnpj);
+    return cnpj === "29911934000167"
+      || name === "gota caca vazamentos"
+      || legal === "g servicos e caca vazamentos ltda";
+  }
+
+  function hydrateCompany(saved) {
+    if (!saved || typeof saved !== "object") return { ...DEFAULT_COMPANY };
+    const base = looksLikeLegacyGotaCompany(saved) ? LEGACY_GOTA_COMPANY : DEFAULT_COMPANY;
+    const merged = { ...base, ...saved };
+    merged.name = normalizeCompanyName(merged.name);
+    return merged;
+  }
+
+  function companyFromCloud(raw, profile) {
+    const base = { ...DEFAULT_COMPANY };
+    if (raw && typeof raw === "object") {
+      Object.keys(base).forEach((key) => {
+        if (typeof raw[key] === "string") base[key] = raw[key].trim();
+      });
+    }
+    base.cnpj = formatCpfCnpj(base.cnpj || "");
+    base.cep = formatCep(base.cep || "");
+    if (!base.signerName && profile && profile.name) base.signerName = String(profile.name).trim();
+    return base;
+  }
+
+  function companyLogoSrc(c = company) {
+    const custom = String((c && c.logo) || "").trim();
+    if (custom) return custom;
+    return looksLikeLegacyGotaCompany(c) ? DEFAULT_LOGO_SRC : "";
+  }
+
   function loadCompany() {
     try {
-      const saved = JSON.parse(safeStorageGet(COMPANY_KEY) || "null");
-      if (saved && typeof saved === "object") company = { ...DEFAULT_COMPANY, ...saved };
-      else company = { ...DEFAULT_COMPANY };
+      const raw = safeStorageGet(COMPANY_KEY);
+      const saved = raw ? JSON.parse(raw) : null;
+      if (saved && typeof saved === "object") company = hydrateCompany(saved);
+      else company = { ...LEGACY_GOTA_COMPANY };
       company.name = normalizeCompanyName(company.name);
     } catch { company = { ...DEFAULT_COMPANY }; }
   }
@@ -1066,10 +1126,10 @@
 
   function applyCompany() {
     const c = company;
-    const companyTitle = c.name || DEFAULT_COMPANY.name;
+    const companyTitle = String(c.name || "").trim() || "Sua empresa";
     setText("brandCompany", companyTitle);
     $$(".doc-company-name").forEach((el) => { el.textContent = companyTitle; });
-    const legal = c.legal || c.name || DEFAULT_COMPANY.legal;
+    const legal = String(c.legal || "").trim();
     const cnpj = c.cnpj ? `CNPJ: ${c.cnpj}` : "";
     const addr1 = c.address || "";
     const addr2 = [c.neighborhood, c.city].filter(Boolean).join(", ");
@@ -1077,7 +1137,8 @@
 
     $$(".company-org").forEach((el) => {
       const safe = esc(legal);
-      el.innerHTML = safe.replace(/\s+(VAZAMENTOS|LTDA)\b/i, "<br>$1");
+      el.innerHTML = safe ? safe.replace(/\s+(VAZAMENTOS|LTDA)\b/i, "<br>$1") : "";
+      el.hidden = !safe;
     });
     $$(".company-cnpj").forEach((el) => { el.textContent = cnpj; el.hidden = !cnpj; });
     $$(".company-address-1").forEach((el) => { el.textContent = addr1; el.hidden = !addr1; });
@@ -1086,14 +1147,31 @@
     $$(".company-email").forEach((el) => { el.textContent = c.email || ""; el.hidden = !c.email; });
     $$(".company-phone").forEach((el) => { el.textContent = c.phone || ""; el.hidden = !c.phone; });
     $$(".doc-tagline").forEach((el) => { el.textContent = c.tagline || ""; el.hidden = !c.tagline; });
-    $$(".sign-company").forEach((el) => { el.textContent = c.name || DEFAULT_COMPANY.name; });
+    $$(".sign-company").forEach((el) => { el.textContent = companyTitle; });
     $$(".sign-name").forEach((el) => { el.textContent = c.signerName || ""; });
     $$(".sign-role").forEach((el) => { el.textContent = c.signerRole || ""; el.hidden = !c.signerRole; });
-    const logoSrc = String(c.logo || "").trim() || DEFAULT_LOGO_SRC;
+    const logoSrc = companyLogoSrc(c);
     $$(".doc-logo").forEach((el) => {
-      if (el.getAttribute("src") !== logoSrc) el.setAttribute("src", logoSrc);
-      el.hidden = false;
+      if (logoSrc) {
+        if (el.getAttribute("src") !== logoSrc) el.setAttribute("src", logoSrc);
+        el.hidden = false;
+      } else {
+        el.removeAttribute("src");
+        el.hidden = true;
+      }
     });
+    const headerImg = $("#headerBrandImg");
+    if (headerImg) {
+      if (logoSrc) {
+        if (headerImg.getAttribute("src") !== logoSrc) headerImg.setAttribute("src", logoSrc);
+        headerImg.hidden = false;
+      } else {
+        headerImg.removeAttribute("src");
+        headerImg.hidden = true;
+      }
+    }
+    const headerMark = $("#headerBrandMark");
+    if (headerMark) headerMark.hidden = !!logoSrc;
   }
 
   const COMPANY_FIELDS = {
@@ -1113,9 +1191,23 @@
 
   function renderCompanyLogoPreview() {
     const img = $("#companyLogoPreview");
-    if (img) img.src = companyLogoDraft || DEFAULT_LOGO_SRC;
+    const logoSrc = companyLogoDraft || companyLogoSrc(company);
+    if (img) {
+      if (logoSrc) {
+        img.src = logoSrc;
+        img.hidden = false;
+      } else {
+        img.removeAttribute("src");
+        img.hidden = true;
+      }
+    }
+    const empty = $("#companyLogoEmpty");
+    if (empty) empty.hidden = !!logoSrc;
     const reset = $("#companyLogoReset");
-    if (reset) reset.hidden = !companyLogoDraft;
+    if (reset) {
+      reset.hidden = !companyLogoDraft;
+      reset.textContent = looksLikeLegacyGotaCompany(company) ? "Usar logo padrão" : "Remover logo";
+    }
   }
 
   async function processCompanyLogo(file) {
@@ -1169,6 +1261,7 @@
     renderCompanyLogoPreview();
     body.classList.add("modal-open");
     openDialog(els.companyDialog);
+    if (typeof tutorialOnCompanyOpen === "function") tutorialOnCompanyOpen();
   }
 
   function saveCompanyDialog() {
@@ -10415,8 +10508,12 @@
     }
   }
 
-  function cloudResetForOwner(profile) {
+  function cloudResetForOwner(profile, options = {}) {
     const workspaceId = profile.id;
+    if (options && options.newAccount) {
+      cloudClearLocalAccount(workspaceId);
+      return true;
+    }
     const meta = cloudMeta();
     const isOwner = profile.role === "owner";
     if (!meta.__owner) {
@@ -10436,8 +10533,7 @@
   async function cloudApplySettings(value) {
     if (!value || typeof value !== "object") return;
     if (value.company && typeof value.company === "object") {
-      company = { ...DEFAULT_COMPANY, ...value.company };
-      company.name = normalizeCompanyName(company.name);
+      company = hydrateCompany(value.company);
       try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
       applyCompany();
     }
@@ -11133,16 +11229,25 @@
     renderTeamMemberDialog();
   }
 
-  async function cloudSignedIn(profile) {
+  async function cloudSignedIn(profile, options = {}) {
     const api = cloudApi();
     if (!api || !profile) return;
+    const isNewAccount = !!(options && options.newAccount);
     cloudApplying = true;
     let imported = false;
     let changed = false;
     let teamPromise = Promise.resolve(false);
     try {
-      const workspaceChanged = cloudResetForOwner(profile);
+      const workspaceChanged = cloudResetForOwner(profile, options);
+      cloudApplying = true;
       if (workspaceChanged) changed = true;
+      if (isNewAccount) {
+        company = companyFromCloud(options.company, profile);
+        signatureData = "";
+        try { safeStorageSet(COMPANY_KEY, JSON.stringify(company)); } catch { /* ignore */ }
+        applyCompany();
+        changed = true;
+      }
 
       if (navigator.onLine) {
         // A equipe é buscada em paralelo com os dados do próprio usuário.
@@ -11176,7 +11281,7 @@
             await cloudImportLocalData(api);
             imported = true;
           }
-        } else {
+        } else if (!isNewAccount) {
           const meta = cloudMeta();
           const pending = new Set(Array.isArray(meta.__pending) ? meta.__pending : []);
           for (const key of CLOUD_COLLECTIONS) {
@@ -11210,6 +11315,17 @@
           await flushPushBatch();
           cloudUploadLocalPhotos();
         }
+        if (isNewAccount) {
+          try {
+            if (typeof api.pushCollections === "function") {
+              await api.pushCollections([{ key: "settings", payload: cloudSnapshot("settings") }]);
+            } else if (typeof api.pushCollection === "function") {
+              await api.pushCollection("settings", cloudSnapshot("settings"));
+            }
+          } catch (err) {
+            console.warn("cloud new account settings", err);
+          }
+        }
       }
     } catch (err) {
       console.warn("cloud sync", err);
@@ -11220,6 +11336,14 @@
     if (navigator.onLine) await teamPromise;
     else if (loadTeamCache(profile.id)) renderTeamViews();
     if (changed) refreshUiAfterCloud();
+    if (isNewAccount) markTutorialPending(profile);
+    if (tutorialStateFor(profile) === "pending") {
+      setTimeout(() => {
+        if (!tutorialActive && tutorialStateFor(profile) === "pending" && !body.classList.contains("auth-locked")) {
+          startOnboardingTutorial({ profile });
+        }
+      }, 650);
+    }
     if (imported) {
       showToast("Dados deste aparelho enviados para a nuvem.");
     }
@@ -11856,9 +11980,7 @@
   function teamSettingsFor(authorId) {
     const entry = (teamData.settings || []).find((item) => item && item.__authorId === authorId);
     if (!entry || !entry.company) return { ...DEFAULT_COMPANY };
-    const merged = { ...DEFAULT_COMPANY, ...entry.company };
-    merged.name = normalizeCompanyName(merged.name);
-    return merged;
+    return hydrateCompany(entry.company);
   }
 
   function teamMemberItems(authorId) {
@@ -12231,8 +12353,419 @@
     location.reload();
   }
 
+  /* ---------------- tutorial de primeiro acesso ---------------- */
+  let tutorialActive = false;
+  let tutorialSteps = [];
+  let tutorialStepIndex = 0;
+  let tutorialRaf = 0;
+  let tutorialLastRectKey = "";
+  let tutorialLastCardKey = "";
+  let tutorialWired = false;
+  let tutorialProfileRef = null;
+  let tutorialCompanyTimer = 0;
+
+  function readTutorialState() {
+    try {
+      const raw = JSON.parse(safeStorageGet(TUTORIAL_KEY) || "{}");
+      return raw && typeof raw === "object" ? raw : {};
+    } catch { return {}; }
+  }
+
+  function writeTutorialState(map) {
+    try { safeStorageSet(TUTORIAL_KEY, JSON.stringify(map || {})); } catch { /* ignore */ }
+  }
+
+  function tutorialWorkspaceKey(profile) {
+    const p = profile || (cloudApi() && cloudApi().profile) || null;
+    return p ? String(p.owner_id || p.id || "") : "";
+  }
+
+  function tutorialStateFor(profile) {
+    const key = tutorialWorkspaceKey(profile);
+    if (!key) return "";
+    const map = readTutorialState();
+    return typeof map[key] === "string" ? map[key] : "";
+  }
+
+  function setTutorialState(state, profile) {
+    const key = tutorialWorkspaceKey(profile || tutorialProfileRef) || "local";
+    const map = readTutorialState();
+    map[key] = state;
+    writeTutorialState(map);
+  }
+
+  function markTutorialPending(profile) {
+    setTutorialState("pending", profile);
+  }
+
+  function tutorialStepsList() {
+    return [
+      {
+        id: "empresa",
+        target: () => $("#companySettingsBtn"),
+        title: "Configure os dados da sua empresa",
+        text: "Toque na engrenagem para abrir os ajustes. É aqui que ficam o nome, a logo e os dados que aparecem nos laudos, recibos e orçamentos.",
+        actionLabel: "Abrir ajustes",
+        action: () => {
+          const btn = $("#companySettingsBtn");
+          if (btn) btn.click();
+        }
+      },
+      {
+        id: "logo",
+        target: () => document.querySelector("#companyDialog .company-logo-field"),
+        title: "Adicione a logo da sua empresa",
+        text: "Escolha uma imagem em JPG ou PNG para aparecer no cabeçalho dos documentos. Se preferir, adicione depois.",
+        actionLabel: "Próximo"
+      },
+      {
+        id: "dados",
+        target: () => {
+          const el = $("#companyName");
+          return el ? el.closest(".field") : null;
+        },
+        title: "Confira os dados da empresa",
+        text: "Os dados do CNPJ já vieram preenchidos. Complete o que faltar: endereço, contato, responsável e cargo — tudo isso entra nos documentos.",
+        actionLabel: "Próximo"
+      },
+      {
+        id: "salvar",
+        target: () => $("#companySave"),
+        title: "Salve os dados",
+        text: "Toque em Salvar dados para aplicar as informações nos laudos, recibos e orçamentos.",
+        actionLabel: "Salvar e continuar",
+        action: () => {
+          const btn = $("#companySave");
+          if (btn) btn.click();
+        }
+      },
+      {
+        id: "assinatura",
+        target: () => document.querySelector("#view-home .signature-panel"),
+        title: "Adicione sua assinatura",
+        text: "Toque em Desenhar assinatura para ela aparecer nos laudos e recibos. Você também pode enviar uma imagem ou fazer isso depois.",
+        actionLabel: "Próximo"
+      },
+      {
+        id: "laudo",
+        target: () => document.querySelector('#view-home [data-quick-create="laudo"]'),
+        title: "Tudo pronto para começar!",
+        text: "Sua empresa está configurada. Toque em Laudos para criar seu primeiro laudo técnico.",
+        actionLabel: "Criar meu primeiro laudo",
+        action: () => {
+          const btn = document.querySelector('#view-home [data-quick-create="laudo"]');
+          if (btn) btn.click();
+        },
+        final: true
+      }
+    ];
+  }
+
+  function currentTutorialStep() {
+    return tutorialSteps[tutorialStepIndex] || null;
+  }
+
+  function currentTutorialTarget() {
+    const step = currentTutorialStep();
+    if (!step) return null;
+    try { return step.target() || null; } catch { return null; }
+  }
+
+  function mountTutorialRoot(container) {
+    const root = $("#appTutorial");
+    if (!root) return;
+    const parent = container || body;
+    if (root.parentNode !== parent) parent.appendChild(root);
+  }
+
+  function positionTutorial() {
+    if (!tutorialActive) return;
+    const root = $("#appTutorial");
+    const step = currentTutorialStep();
+    const target = currentTutorialTarget();
+    if (!root || !step || !target || !target.isConnected) return;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width && !rect.height) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const pad = (step.id === "empresa" || step.id === "laudo") ? 8 : 7;
+    const x = Math.max(4, Math.min(rect.left - pad, vw - 8));
+    const y = Math.max(4, Math.min(rect.top - pad, vh - 8));
+    const w = Math.max(8, Math.min(rect.width + pad * 2, vw - x - 4));
+    const h = Math.max(8, Math.min(rect.height + pad * 2, vh - y - 4));
+    const rectKey = `${Math.round(x)}|${Math.round(y)}|${Math.round(w)}|${Math.round(h)}|${vw}|${vh}|${step.id}`;
+    if (rectKey !== tutorialLastRectKey) {
+      tutorialLastRectKey = rectKey;
+      const top = root.querySelector('[data-tutorial-panel="top"]');
+      const right = root.querySelector('[data-tutorial-panel="right"]');
+      const bottom = root.querySelector('[data-tutorial-panel="bottom"]');
+      const left = root.querySelector('[data-tutorial-panel="left"]');
+      if (top) {
+        top.style.left = "0px";
+        top.style.top = "0px";
+        top.style.width = `${vw}px`;
+        top.style.height = `${Math.max(0, y)}px`;
+      }
+      if (bottom) {
+        bottom.style.left = "0px";
+        bottom.style.top = `${y + h}px`;
+        bottom.style.width = `${vw}px`;
+        bottom.style.height = `${Math.max(0, vh - y - h)}px`;
+      }
+      if (left) {
+        left.style.left = "0px";
+        left.style.top = `${y}px`;
+        left.style.width = `${Math.max(0, x)}px`;
+        left.style.height = `${h}px`;
+      }
+      if (right) {
+        right.style.left = `${x + w}px`;
+        right.style.top = `${y}px`;
+        right.style.width = `${Math.max(0, vw - x - w)}px`;
+        right.style.height = `${h}px`;
+      }
+      const spot = $("#tutorialSpot");
+      if (spot) {
+        let radius = 18;
+        try {
+          const tr = parseFloat(getComputedStyle(target).borderTopLeftRadius || "");
+          if (Number.isFinite(tr)) radius = Math.min(26, Math.max(12, tr + pad));
+        } catch { /* ignore */ }
+        spot.style.left = `${x}px`;
+        spot.style.top = `${y}px`;
+        spot.style.width = `${w}px`;
+        spot.style.height = `${h}px`;
+        spot.style.borderRadius = `${radius}px`;
+      }
+    }
+    const card = $("#tutorialCard");
+    if (!card) return;
+    const cw = card.offsetWidth || Math.min(320, vw - 24);
+    const ch = card.offsetHeight || 150;
+    const gap = 14;
+    const margin = 12;
+    let cardTop;
+    if (y + h + gap + ch <= vh - margin) cardTop = y + h + gap;
+    else if (y - gap - ch >= margin) cardTop = y - gap - ch;
+    else {
+      cardTop = Math.max(margin, Math.min(vh - margin - ch, y + h + gap));
+      if (cardTop < y + h && cardTop + ch > y) cardTop = Math.max(margin, y - gap - ch);
+      if (cardTop < margin) cardTop = Math.max(margin, Math.min(vh - margin - ch, (vh - ch) / 2));
+    }
+    let cardLeft;
+    if (vw <= 520) cardLeft = Math.max(margin, (vw - cw) / 2);
+    else cardLeft = Math.max(margin, Math.min(x + w / 2 - cw / 2, vw - margin - cw));
+    const cardKey = `${Math.round(cardLeft)}|${Math.round(cardTop)}|${Math.round(cw)}|${Math.round(ch)}`;
+    if (cardKey !== tutorialLastCardKey) {
+      tutorialLastCardKey = cardKey;
+      card.style.transform = `translate3d(${Math.round(cardLeft)}px, ${Math.round(cardTop)}px, 0)`;
+    }
+    if (!card.classList.contains("is-positioned")) card.classList.add("is-positioned");
+  }
+
+  function startTutorialLoop() {
+    cancelAnimationFrame(tutorialRaf);
+    const loop = () => {
+      if (!tutorialActive) return;
+      positionTutorial();
+      tutorialRaf = requestAnimationFrame(loop);
+    };
+    tutorialRaf = requestAnimationFrame(loop);
+  }
+
+  function renderTutorialStep(index) {
+    if (!tutorialActive) return;
+    const root = $("#appTutorial");
+    if (!root) return;
+    if (index >= tutorialSteps.length) {
+      finishOnboardingTutorial("done");
+      return;
+    }
+    tutorialStepIndex = index;
+    const step = tutorialSteps[index];
+    const target = step.target();
+    if (!target) {
+      if (step.final || index + 1 >= tutorialSteps.length) {
+        finishOnboardingTutorial("done");
+        return;
+      }
+      renderTutorialStep(index + 1);
+      return;
+    }
+    const dialog = target.closest ? target.closest("dialog") : null;
+    if (dialog && !dialog.open) {
+      if (dialog.id === "companyDialog") {
+        openCompanyDialog();
+        return;
+      }
+      finishOnboardingTutorial("done");
+      return;
+    }
+    if (root) root.classList.toggle("is-modal", !!dialog);
+    mountTutorialRoot(dialog || body);
+    const card = $("#tutorialCard");
+    if (card) card.classList.remove("is-positioned");
+    setText("tutorialStep", `Passo ${index + 1} de ${tutorialSteps.length}`);
+    setText("tutorialTitle", step.title || "");
+    setText("tutorialText", step.text || "");
+    const next = $("#tutorialNext");
+    if (next) next.textContent = step.actionLabel || "Próximo";
+    root.dataset.step = step.id;
+    root.hidden = false;
+    tutorialLastRectKey = "";
+    tutorialLastCardKey = "";
+    requestAnimationFrame(() => {
+      if (!tutorialActive) return;
+      const t = currentTutorialTarget();
+      if (!t) return;
+      const r = t.getBoundingClientRect();
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const margin = 70;
+      if (r.left < 8 || r.right > vw - 8 || r.top < margin || r.bottom > vh - margin) {
+        try { t.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }); } catch { try { t.scrollIntoView(); } catch { /* ignore */ } }
+      }
+      positionTutorial();
+    });
+  }
+
+  function finishOnboardingTutorial(state = "done") {
+    if (!tutorialActive) return;
+    tutorialActive = false;
+    clearTimeout(tutorialCompanyTimer);
+    cancelAnimationFrame(tutorialRaf);
+    tutorialRaf = 0;
+    const root = $("#appTutorial");
+    if (root) {
+      root.hidden = true;
+      root.removeAttribute("data-step");
+      root.classList.remove("is-modal");
+      if (root.parentNode && root.parentNode !== body) body.appendChild(root);
+    }
+    const card = $("#tutorialCard");
+    if (card) card.classList.remove("is-positioned");
+    body.classList.remove("tutorial-active");
+    setTutorialState(state, tutorialProfileRef);
+    tutorialLastRectKey = "";
+    tutorialLastCardKey = "";
+  }
+
+  function tutorialOnCompanyOpen() {
+    if (!tutorialActive) return;
+    const step = currentTutorialStep();
+    if (!step || step.id !== "empresa") return;
+    clearTimeout(tutorialCompanyTimer);
+    tutorialCompanyTimer = setTimeout(() => {
+      if (!tutorialActive) return;
+      const cur = currentTutorialStep();
+      const dlg = $("#companyDialog");
+      if (!cur || cur.id !== "empresa" || !dlg || !dlg.open) return;
+      tutorialStepIndex += 1;
+      renderTutorialStep(tutorialStepIndex);
+    }, 360);
+  }
+
+  function tutorialOnCompanyClose() {
+    if (!tutorialActive) return;
+    clearTimeout(tutorialCompanyTimer);
+    const cur = currentTutorialStep();
+    if (!cur || !["empresa", "logo", "dados", "salvar"].includes(cur.id)) return;
+    setTimeout(() => {
+      if (!tutorialActive) return;
+      const nowStep = currentTutorialStep();
+      if (!nowStep || !["empresa", "logo", "dados", "salvar"].includes(nowStep.id)) return;
+      const targetIdx = tutorialSteps.findIndex((s) => s.id === "assinatura");
+      if (targetIdx >= 0) {
+        tutorialStepIndex = targetIdx;
+        renderTutorialStep(targetIdx);
+      }
+    }, 260);
+  }
+
+  function wireTutorial() {
+    if (tutorialWired) return;
+    tutorialWired = true;
+    const next = $("#tutorialNext");
+    if (next) {
+      next.addEventListener("click", () => {
+        if (!tutorialActive) return;
+        const step = currentTutorialStep();
+        if (!step) { finishOnboardingTutorial("done"); return; }
+        if (step.final) {
+          const action = step.action;
+          finishOnboardingTutorial("done");
+          if (typeof action === "function") setTimeout(action, 50);
+          return;
+        }
+        if (step.id === "empresa" || step.id === "salvar") {
+          if (typeof step.action === "function") step.action();
+          return;
+        }
+        tutorialStepIndex += 1;
+        renderTutorialStep(tutorialStepIndex);
+      });
+    }
+    const skip = $("#tutorialSkip");
+    if (skip) skip.addEventListener("click", () => finishOnboardingTutorial("done"));
+    const companyDialog = $("#companyDialog");
+    if (companyDialog) companyDialog.addEventListener("close", () => tutorialOnCompanyClose());
+    document.addEventListener("click", (e) => {
+      if (!tutorialActive) return;
+      const step = currentTutorialStep();
+      if (!step) return;
+      const target = currentTutorialTarget();
+      if (step.id === "assinatura" && e.target && e.target.closest && e.target.closest("#signatureEditBtn, #signatureUploadBtn")) {
+        const idx = tutorialStepIndex;
+        setTimeout(() => {
+          if (!tutorialActive || tutorialStepIndex !== idx) return;
+          tutorialStepIndex += 1;
+          renderTutorialStep(tutorialStepIndex);
+        }, 80);
+        return;
+      }
+      if (step.final && target && (e.target === target || (target.contains && target.contains(e.target)))) {
+        finishOnboardingTutorial("done");
+      }
+    }, true);
+  }
+
+  function startOnboardingTutorial({ force = false, profile = null } = {}) {
+    if (tutorialActive) return;
+    const activeProfile = profile || (cloudApi() && cloudApi().profile) || null;
+    if (!force && activeProfile && activeProfile.role && activeProfile.role !== "owner") return;
+    const state = tutorialStateFor(profile);
+    if (!force && state !== "pending") return;
+    if (body.classList.contains("auth-locked")) return;
+    const root = $("#appTutorial");
+    if (!root) return;
+    tutorialProfileRef = profile || (cloudApi() && cloudApi().profile) || null;
+    if (!body.classList.contains("view-home")) {
+      const openModal = document.querySelector("dialog[open]");
+      if (openModal) {
+        try { openModal.close(); } catch { /* ignore */ }
+      }
+      navigate("home");
+    }
+    tutorialSteps = tutorialStepsList();
+    tutorialStepIndex = 0;
+    tutorialActive = true;
+    tutorialLastRectKey = "";
+    tutorialLastCardKey = "";
+    mountTutorialRoot(body);
+    root.hidden = false;
+    body.classList.add("tutorial-active");
+    renderTutorialStep(0);
+    startTutorialLoop();
+  }
+
+  window.GLaudosTutorial = {
+    start: () => startOnboardingTutorial({ force: true }),
+    skip: () => finishOnboardingTutorial("done"),
+    get active() { return tutorialActive; }
+  };
+
   window.GLAUDOS_CLOUD_HOOKS = {
-    signedIn: (profile) => cloudSignedIn(profile),
+    signedIn: (profile, options) => cloudSignedIn(profile, options || {}),
     snapshot: (key) => cloudSnapshot(key),
     clearLocal: () => cloudClearLocalData(),
     signedOut: () => {
@@ -12258,6 +12791,7 @@
     applyAppearance();
     loadArchive();
     loadCompany();
+    applyCompany();
     await cloudStart();
 
     let saved = null;
@@ -12298,6 +12832,7 @@
     wireForm();
     wirePhotoCards();
     wireUI();
+    wireTutorial();
     bindReceiptForm();
     bindBudgetForm();
     applyHideBalance();
@@ -12334,6 +12869,15 @@
       fitPreview();
       applyFit();
     });
+
+    const pendingTutorial = tutorialStateFor();
+    if (pendingTutorial === "pending" && !body.classList.contains("auth-locked")) {
+      setTimeout(() => {
+        if (!tutorialActive && tutorialStateFor() === "pending" && !body.classList.contains("auth-locked")) {
+          startOnboardingTutorial();
+        }
+      }, 720);
+    }
   }
 
   // Service worker (needs https/localhost). Registered outside init so it

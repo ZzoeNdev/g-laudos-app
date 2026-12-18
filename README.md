@@ -164,9 +164,11 @@ window.GLAUDOS_CLOUD = {
 ### Primeiro acesso
 
 1. Abra o app e toque em **Criar conta** (o dono).
-2. Informe nome, e-mail e senha. O app cria a conta da empresa.
-3. Se houver dados no aparelho, eles são enviados para a nuvem e aparece o aviso **“Dados deste aparelho enviados para a nuvem.”**
-4. Toque no botão redondo com a sua inicial (topo) para abrir **Conta e equipe**.
+2. Informe o **CNPJ da empresa** (obrigatório, válido e único por conta). O app consulta a BrasilAPI e já preenche razão social, nome, endereço, CEP, cidade, telefone e e-mail quando disponíveis.
+3. Informe seu nome, e-mail e senha. O app cria a conta da empresa com os dados do CNPJ; logo, assinatura, responsável/cargo e frase do cabeçalho ficam para completar.
+4. Ao abrir a tela inicial pela primeira vez, um **tutorial guiado** escurece e desfoca o fundo, destaca a engrenagem de ajustes e mostra o passo a passo: logo, dados da empresa, salvar, assinatura e primeiro laudo. Dá para pular; depois de concluído não aparece de novo.
+5. Contas novas começam sem a marca Gota Caça Vazamentos. A conta antiga da Gota mantém os dados, a logo e o histórico salvos como estavam.
+6. Toque no botão redondo com a sua inicial (topo) para abrir **Conta e equipe**.
 
 ### Criar acesso para alguém da equipe
 
@@ -178,7 +180,7 @@ window.GLAUDOS_CLOUD = {
 
 O dono pode **desativar** um acesso a qualquer momento; a pessoa é bloqueada no próximo acesso à nuvem. Também pode mudar a hierarquia pelo campo **Depende de**.
 
-> Ao atualizar de uma versão anterior do app, rode novamente `supabase/schema.sql` no **SQL Editor** do Supabase. Ele migra os dados existentes (que passam a pertencer ao dono) e aplica as novas regras de isolamento por pessoa sem apagar nada. Se o app avisar para atualizar o banco, é porque esse passo ainda falta.
+> Ao atualizar de uma versão anterior do app, rode novamente `supabase/schema.sql` no **SQL Editor** do Supabase. Ele migra os dados existentes (que passam a pertencer ao dono), adiciona o CNPJ obrigatório/único das contas donas e aplica as novas regras de isolamento por pessoa sem apagar nada. Se o app avisar para atualizar o banco, é porque esse passo ainda falta.
 
 ### Sair da conta
 
@@ -269,7 +271,7 @@ laudo-gservicos/
 
 ### Dados fixos da empresa
 
-Os valores padrão ficam em `DEFAULT_COMPANY`, no começo de `app.js`. O usuário pode ajustar tudo pelo botão **Dados da empresa**, no fim do painel, e o app guarda a alteração no próprio aparelho (chave `glaudos.company.v1`).
+Contas novas começam com `DEFAULT_COMPANY` em branco (sem marca nem dados da Gota) e preenchem os campos pelo CNPJ e pelo tutorial de primeiro acesso. Os dados antigos da conta Gota ficam em `LEGACY_GOTA_COMPANY` e são preservados automaticamente para workspaces que já usam essa marca. O usuário pode ajustar tudo pelo botão **Dados da empresa** (engrenagem no topo da home) e o app guarda a alteração no próprio aparelho (chave `glaudos.company.v1`).
 
 ### Opções de pagamento
 

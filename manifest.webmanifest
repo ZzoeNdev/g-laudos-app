@@ -1,7 +1,7 @@
 {
-  "name": "G Laudos — Gota Caça Vazamentos",
+  "name": "G Laudos — Gestão de laudos e vistorias",
   "short_name": "G Laudos",
-  "description": "Gere laudos e recibos da Gota Caça Vazamentos direto do celular, com agenda, lembretes, Waze e leitura de conta de água por foto.",
+  "description": "Gere laudos, recibos e orçamentos direto do celular, com agenda, lembretes, Waze e leitura de conta de água por foto.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "./index.html",
