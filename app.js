@@ -4900,6 +4900,8 @@
     if (els.wizardNext) els.wizardNext.hidden = currentStep === LAST_STEP;
     if (els.wizardSave) els.wizardSave.hidden = currentStep !== LAST_STEP;
     if (els.wizardDownload) els.wizardDownload.hidden = currentStep !== LAST_STEP;
+    const wizardActions = els.wizardBack ? els.wizardBack.closest(".wizard-actions") : null;
+    if (wizardActions) wizardActions.classList.toggle("is-last", currentStep === LAST_STEP);
     if (els.wizardStatus) els.wizardStatus.textContent = `Etapa ${currentStep + 1} de ${STEP_LABELS.length} · ${STEP_LABELS[currentStep]}`;
     if (currentStep === LAST_STEP) renderReview();
     saveDraft();
