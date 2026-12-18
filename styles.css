@@ -9230,3 +9230,24 @@ html[data-theme] .d2-voice-row { margin-top: 12px; }
   html[data-theme] .d2-hero.d2-hero-v2 { padding: 12px 16px 38px; }
   html[data-theme] .d2-quick-card { margin-top: -26px; }
 }
+
+/* ============================================================
+   v64: home — mais respiro entre os elementos do hero
+   ============================================================ */
+
+html[data-theme] .d2-hero.d2-hero-v2 {
+  padding-top: 16px;
+  padding-bottom: 44px;
+}
+html[data-theme] .d2-hero-v2 .d2-hero-label-row { margin-top: 24px; }
+html[data-theme] .d2-hero-v2 .d2-hero-amount { margin-top: 13px; }
+html[data-theme] .d2-hero-v2 .d2-hero-sub { margin-top: 9px; }
+html[data-theme] .d2-hero-v2 .d2-hero-chips { margin-top: 24px; }
+
+/* v65: mais margem no topo do cartão Visão geral (sobreposição mais suave) */
+html[data-theme] .d2-quick-card {
+  margin-top: -14px;
+}
+@media (max-width: 400px) {
+  html[data-theme] .d2-quick-card { margin-top: -12px; }
+}
