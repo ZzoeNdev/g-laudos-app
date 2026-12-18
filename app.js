@@ -58,6 +58,7 @@
     return `${name}-${uf}`;
   }
 
+  const DEFAULT_DOC_COLOR = "#334155";
   // Dados antigos da conta Gota (mantidos só para a conta existente).
   const LEGACY_GOTA_COMPANY = {
     name: "GOTA CAÇA VAZAMENTOS",
@@ -72,7 +73,8 @@
     tagline: "Economize água, preserve seu patrimônio!",
     signerName: "José Rocha",
     signerRole: "Encanador técnico",
-    logo: ""
+    logo: "",
+    docColor: ""
   };
   // Contas novas começam sem marca e sem dados de empresa.
   const DEFAULT_COMPANY = {
@@ -88,7 +90,8 @@
     tagline: "",
     signerName: "",
     signerRole: "",
-    logo: ""
+    logo: "",
+    docColor: DEFAULT_DOC_COLOR
   };
   const DEFAULT_LOGO_SRC = "assets/logo.jpg";
   const PAYMENT_OPTIONS = [
@@ -337,6 +340,7 @@
   let signatureData = "";
   let company = { ...DEFAULT_COMPANY };
   let companyLogoDraft = "";
+  let docColorDraft = "";
   let teamEditing = null;
   let teamItemContext = null;
   let suppressPreparedInvalidate = false;
@@ -1099,6 +1103,7 @@
     }
     base.cnpj = formatCpfCnpj(base.cnpj || "");
     base.cep = formatCep(base.cep || "");
+    base.docColor = normalizeDocColor(base.docColor) || DEFAULT_DOC_COLOR;
     if (!base.signerName && profile && profile.name) base.signerName = String(profile.name).trim();
     return base;
   }
@@ -1107,6 +1112,110 @@
     const custom = String((c && c.logo) || "").trim();
     if (custom) return custom;
     return looksLikeLegacyGotaCompany(c) ? DEFAULT_LOGO_SRC : "";
+  }
+
+  function normalizeDocColor(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    const match = raw.match(/^#?([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/);
+    if (!match) return "";
+    let hex = match[1];
+    if (hex.length === 3) hex = hex.split("").map((ch) => ch + ch).join("");
+    return `#${hex.toLowerCase()}`;
+  }
+
+  function docHexToRgb(hex) {
+    const clean = normalizeDocColor(hex).slice(1) || "334155";
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16)
+    };
+  }
+
+  function docRgbToHex(r, g, b) {
+    const part = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+    return `#${part(r)}${part(g)}${part(b)}`;
+  }
+
+  function mixDocColor(a, b, weight) {
+    const ca = docHexToRgb(a);
+    const cb = docHexToRgb(b);
+    const w = Math.max(0, Math.min(1, weight));
+    return docRgbToHex(
+      ca.r + (cb.r - ca.r) * w,
+      ca.g + (cb.g - ca.g) * w,
+      ca.b + (cb.b - ca.b) * w
+    );
+  }
+
+  function docLuminance(hex) {
+    const { r, g, b } = docHexToRgb(hex);
+    const lin = (v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+
+  function buildDocPalette(color) {
+    let ink = normalizeDocColor(color) || DEFAULT_DOC_COLOR;
+    let guard = 0;
+    while (docLuminance(ink) > 0.18 && guard < 16) {
+      ink = mixDocColor(ink, "#000000", 0.14);
+      guard += 1;
+    }
+    return {
+      "--doc-accent": ink,
+      "--doc-accent-icon": ink,
+      "--doc-band": `linear-gradient(118deg, ${ink} 0%, ${mixDocColor(ink, "#ffffff", 0.2)} 100%)`,
+      "--doc-on-accent": "#ffffff",
+      "--doc-soft": mixDocColor(ink, "#ffffff", 0.88),
+      "--doc-line": mixDocColor(ink, "#ffffff", 0.68),
+      "--doc-tint": mixDocColor(ink, "#ffffff", 0.92),
+      "--doc-border": mixDocColor(ink, "#ffffff", 0.8),
+      "--doc-row": mixDocColor(ink, "#ffffff", 0.88),
+      "--doc-row-alt": mixDocColor(ink, "#ffffff", 0.96),
+      "--doc-note": mixDocColor(ink, "#ffffff", 0.92),
+      "--doc-note-border": mixDocColor(ink, "#ffffff", 0.74),
+      "--doc-deep": mixDocColor(ink, "#000000", 0.22)
+    };
+  }
+
+  const DOC_COLOR_VARS = [
+    "--doc-accent", "--doc-accent-icon", "--doc-band", "--doc-on-accent",
+    "--doc-soft", "--doc-line", "--doc-tint", "--doc-border", "--doc-row",
+    "--doc-row-alt", "--doc-note", "--doc-note-border", "--doc-deep"
+  ];
+
+  function effectiveDocColor(c = company) {
+    const raw = normalizeDocColor(c && c.docColor);
+    if (raw) return raw;
+    if (looksLikeLegacyGotaCompany(c)) return "";
+    return DEFAULT_DOC_COLOR;
+  }
+
+  function applyDocColor() {
+    const color = effectiveDocColor(company);
+    const papers = $$(".paper");
+    DOC_COLOR_VARS.forEach((name) => body.style.removeProperty(name));
+    if (!color) {
+      body.classList.remove("doc-custom-color");
+      papers.forEach((el) => DOC_COLOR_VARS.forEach((name) => el.style.removeProperty(name)));
+      return;
+    }
+    const vars = buildDocPalette(color);
+    body.classList.add("doc-custom-color");
+    papers.forEach((el) => {
+      Object.entries(vars).forEach(([name, value]) => el.style.setProperty(name, value));
+    });
+  }
+
+  function companyDisplayName() {
+    if (looksLikeLegacyGotaCompany(company)) return "Gota Caça Vazamentos";
+    const name = String(company.name || "").trim();
+    const legal = String(company.legal || "").trim();
+    return name || legal || "G Laudos";
   }
 
   function loadCompany() {
@@ -1172,6 +1281,7 @@
     }
     const headerMark = $("#headerBrandMark");
     if (headerMark) headerMark.hidden = !!logoSrc;
+    applyDocColor();
   }
 
   const COMPANY_FIELDS = {
@@ -1251,6 +1361,26 @@
     }
   }
 
+  function renderDocColorUI() {
+    const isLegacy = looksLikeLegacyGotaCompany(company);
+    const originalBtn = $("#docColorOriginal");
+    if (originalBtn) originalBtn.hidden = !isLegacy;
+    const draft = normalizeDocColor(docColorDraft);
+    const input = $("#docColorInput");
+    if (input) input.value = draft || (isLegacy ? "#0B5FAE" : DEFAULT_DOC_COLOR);
+    let activeBtn = null;
+    $$("#docColorSwatches [data-doc-color]").forEach((btn) => {
+      const isOriginal = btn.dataset.docColor === "";
+      const value = normalizeDocColor(btn.dataset.docColor);
+      const active = isOriginal ? (isLegacy && !draft) : (!!draft && value === draft);
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+      if (active) activeBtn = btn;
+    });
+    const customWrap = $("#docColorCustomWrap");
+    if (customWrap) customWrap.classList.toggle("is-active", !activeBtn && !!draft);
+  }
+
   function openCompanyDialog() {
     applyAppearance();
     Object.entries(COMPANY_FIELDS).forEach(([id, key]) => {
@@ -1258,7 +1388,9 @@
       if (input) input.value = company[key] || "";
     });
     companyLogoDraft = String(company.logo || "");
+    docColorDraft = effectiveDocColor(company);
     renderCompanyLogoPreview();
+    renderDocColorUI();
     body.classList.add("modal-open");
     openDialog(els.companyDialog);
     if (typeof tutorialOnCompanyOpen === "function") tutorialOnCompanyOpen();
@@ -1273,6 +1405,7 @@
     next.cnpj = formatCpfCnpj(next.cnpj);
     next.cep = formatCep(next.cep);
     next.logo = companyLogoDraft || "";
+    next.docColor = normalizeDocColor(docColorDraft);
     company = next;
     persistCompany();
     applyCompany();
@@ -5574,7 +5707,7 @@
     const service = String(item.service || "").trim();
     const text = [
       `Olá, ${String(item.name || "").trim() || "tudo bem"}!`,
-      `Aqui é da Gota Caça Vazamentos.`,
+      `Aqui é da ${companyDisplayName()}.`,
       `Confirmando seu atendimento ${when}${service ? ` — ${service}` : ""}.`,
       `Qualquer dúvida, é só responder esta mensagem.`
     ].join(" ");
@@ -8607,7 +8740,7 @@
       pdf.setProperties({
         title,
         subject,
-        author: "Gota Caça Vazamentos",
+        author: companyDisplayName(),
         creator: "G Laudos",
         keywords
       });
@@ -8702,7 +8835,7 @@
   }
 
   function laudoShareMessage() {
-    return `Laudo${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — Gota Caça Vazamentos`;
+    return `Laudo${state.laudoNumber.trim() ? ` ${state.laudoNumber.trim()}` : ""} de ${state.clientName || "cliente"} — ${companyDisplayName()}`;
   }
 
   function sharePhoneFor(name, directPhone) {
@@ -8891,7 +9024,7 @@
         fit: applyReceiptFit
       });
 
-      const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — Gota Caça Vazamentos`;
+      const message = `Recibo${receipt.number ? ` ${receipt.number}` : ""} de ${receipt.payerName || "pagador"} — ${companyDisplayName()}`;
       openDocShareDialog({
         kind: "recibo",
         pdf,
@@ -8940,7 +9073,7 @@
         fit: applyBudgetFit
       });
 
-      const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — Gota Caça Vazamentos`;
+      const message = `Orçamento${budget.number ? ` ${budget.number}` : ""} de ${budget.clientName || "cliente"} — ${companyDisplayName()}`;
       openDocShareDialog({
         kind: "orcamento",
         pdf,
@@ -9595,6 +9728,23 @@
       companyLogoReset.addEventListener("click", () => {
         companyLogoDraft = "";
         renderCompanyLogoPreview();
+      });
+    }
+    const docColorSwatches = $("#docColorSwatches");
+    if (docColorSwatches) {
+      docColorSwatches.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-doc-color]");
+        if (!btn) return;
+        e.preventDefault();
+        docColorDraft = normalizeDocColor(btn.dataset.docColor);
+        renderDocColorUI();
+      });
+    }
+    const docColorInput = $("#docColorInput");
+    if (docColorInput) {
+      docColorInput.addEventListener("input", () => {
+        docColorDraft = normalizeDocColor(docColorInput.value);
+        renderDocColorUI();
       });
     }
 
@@ -12425,7 +12575,7 @@
           return el ? el.closest(".field") : null;
         },
         title: "Confira os dados da empresa",
-        text: "Os dados do CNPJ já vieram preenchidos. Complete o que faltar: endereço, contato, responsável e cargo — tudo isso entra nos documentos.",
+        text: "Os dados do CNPJ já vieram preenchidos. Escolha também a cor dos detalhes e complete o que faltar: endereço, contato, responsável e cargo — tudo isso entra nos documentos.",
         actionLabel: "Próximo"
       },
       {

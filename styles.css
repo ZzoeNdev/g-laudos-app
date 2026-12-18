@@ -9803,3 +9803,197 @@ html[data-theme] .tutorial-card .btn {
 html[data-theme] .tutorial-root.is-modal .tutorial-panel { display: none !important; }
 
 html[data-theme] .auth-gate { align-items: safe center; justify-items: center; }
+
+/* ============================================================
+   v87: cor dos detalhes do laudo/recibo/orcamento
+   ============================================================ */
+
+html[data-theme] .doc-color-field { margin-bottom: 14px; }
+html[data-theme] .doc-color-field > label {
+  display: block;
+  margin-bottom: 7px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink-2);
+}
+html[data-theme] .doc-color-row { margin-bottom: 7px; }
+html[data-theme] .doc-color-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+html[data-theme] .doc-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+html[data-theme] .doc-swatch[hidden] { display: none !important; }
+html[data-theme] .doc-swatch i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sw, #334155);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28);
+}
+html[data-theme] .doc-swatch-original { --sw: #0B5FAE; }
+html[data-theme] .doc-swatch-original i { background: linear-gradient(135deg, #0B5FAE, #1E7FE0 55%, #03678a); }
+html[data-theme] .doc-swatch:hover { border-color: var(--line-strong); color: var(--ink); }
+html[data-theme] .doc-swatch.is-active {
+  border-color: var(--sw, var(--ink));
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--sw, var(--accent)) 22%, transparent);
+}
+html[data-theme] .doc-color-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color .16s ease, background .16s ease, color .16s ease, box-shadow .16s ease;
+}
+html[data-theme] .doc-color-custom input[type="color"] {
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  box-shadow: none;
+}
+html[data-theme] .doc-color-custom input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+html[data-theme] .doc-color-custom input[type="color"]::-webkit-color-swatch { border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; }
+html[data-theme] .doc-color-custom input[type="color"]::-moz-color-swatch { border: 1px solid rgba(255, 255, 255, .35); border-radius: 50%; }
+html[data-theme] .doc-color-custom:hover { border-color: var(--line-strong); color: var(--ink); }
+html[data-theme] .doc-color-custom.is-active {
+  border-style: solid;
+  border-color: var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+html[data-theme] .doc-color-field .field-hint { margin: 0; }
+
+/* Cabeçalho comum dos 3 documentos */
+html body.doc-custom-color #view-novo #paper .doc-company-name,
+html body.doc-custom-color #view-novo #paper .doc-tagline,
+html body.doc-custom-color .receipt-paper .doc-company-name,
+html body.doc-custom-color .receipt-paper .doc-tagline,
+html body.doc-custom-color .budget-paper .doc-company-name,
+html body.doc-custom-color .budget-paper .doc-tagline,
+html body.doc-custom-color .paper.export-mode .doc-company-name,
+html body.doc-custom-color .paper.export-mode .doc-tagline { color: var(--doc-accent); }
+
+html body.doc-custom-color #view-novo #paper .doc-icon,
+html body.doc-custom-color .receipt-paper .doc-icon,
+html body.doc-custom-color .budget-paper .doc-icon,
+html body.doc-custom-color .paper.export-mode .doc-icon { stroke: var(--doc-accent); }
+
+html body.doc-custom-color #view-novo #paper .doc-date-badge,
+html body.doc-custom-color .receipt-paper .doc-date-badge,
+html body.doc-custom-color .budget-paper .doc-date-badge,
+html body.doc-custom-color .paper.export-mode .doc-date-badge { background: var(--doc-soft); color: var(--doc-accent); }
+
+html body.doc-custom-color #view-novo #paper .doc-date-badge .doc-icon,
+html body.doc-custom-color .receipt-paper .doc-date-badge .doc-icon,
+html body.doc-custom-color .budget-paper .doc-date-badge .doc-icon,
+html body.doc-custom-color .paper.export-mode .doc-date-badge .doc-icon { stroke: var(--doc-accent); }
+
+/* Laudo */
+html body.doc-custom-color #view-novo #paper .doc-title,
+html body.doc-custom-color .paper.export-mode .doc-title { background: var(--doc-band); color: var(--doc-on-accent); }
+
+html body.doc-custom-color #view-novo #paper .doc-company-name,
+html body.doc-custom-color #view-novo #paper .client-name,
+html body.doc-custom-color #view-novo #paper .section-head,
+html body.doc-custom-color #view-novo #paper .label-mini,
+html body.doc-custom-color #view-novo #paper .service-title,
+html body.doc-custom-color #view-novo #paper .service-list .service-title,
+html body.doc-custom-color #view-novo #paper .service-guarantee,
+html body.doc-custom-color #view-novo #paper .sign-date,
+html body.doc-custom-color #view-novo #paper .sign-company,
+html body.doc-custom-color #view-novo #paper .sign-name,
+html body.doc-custom-color #view-novo #paper .sign-role,
+html body.doc-custom-color #view-novo #paper .doc-tagline,
+html body.doc-custom-color #view-novo #paper .doc-footer,
+html body.doc-custom-color .paper.export-mode .client-name,
+html body.doc-custom-color .paper.export-mode .section-head,
+html body.doc-custom-color .paper.export-mode .label-mini,
+html body.doc-custom-color .paper.export-mode .service-title,
+html body.doc-custom-color .paper.export-mode .service-guarantee,
+html body.doc-custom-color .paper.export-mode .sign-date,
+html body.doc-custom-color .paper.export-mode .sign-company,
+html body.doc-custom-color .paper.export-mode .sign-name,
+html body.doc-custom-color .paper.export-mode .sign-role,
+html body.doc-custom-color .paper.export-mode .doc-footer { color: var(--doc-accent); }
+
+html body.doc-custom-color #view-novo #paper .section-head,
+html body.doc-custom-color .paper.export-mode .section-head { background: var(--doc-soft); }
+
+html body.doc-custom-color #view-novo #paper .paper-rule,
+html body.doc-custom-color #view-novo #paper hr,
+html body.doc-custom-color .paper.export-mode .paper-rule,
+html body.doc-custom-color .paper.export-mode hr { border-color: var(--doc-line); }
+
+/* Recibo */
+html body.doc-custom-color .receipt-paper .doc-company-name,
+html body.doc-custom-color .receipt-paper .doc-tagline,
+html body.doc-custom-color .receipt-paper #receiptAmountWords,
+html body.doc-custom-color .receipt-paper .receipt-party-label,
+html body.doc-custom-color .receipt-paper .receipt-warranty-title,
+html body.doc-custom-color .receipt-paper .receipt-signature .sign-company,
+html body.doc-custom-color .receipt-paper .receipt-signature .sign-name,
+html body.doc-custom-color .receipt-paper .receipt-signature .sign-role,
+html body.doc-custom-color .receipt-paper .receipt-sign-date { color: var(--doc-accent); }
+
+html body.doc-custom-color .receipt-paper .receipt-band,
+html body.doc-custom-color .receipt-paper .receipt-table-head,
+html body.doc-custom-color .receipt-paper .receipt-total-band { background: var(--doc-band); color: var(--doc-on-accent); }
+
+html body.doc-custom-color .receipt-paper .receipt-party { background: var(--doc-tint); border-color: var(--doc-border); }
+html body.doc-custom-color .receipt-paper .receipt-table { border-color: var(--doc-border); }
+html body.doc-custom-color .receipt-paper .receipt-item-row { border-top-color: var(--doc-row); }
+html body.doc-custom-color .receipt-paper .receipt-item-row:nth-child(even) { background: var(--doc-row-alt); }
+html body.doc-custom-color .receipt-paper .receipt-warranty { background: var(--doc-note); border-color: var(--doc-note-border); }
+html body.doc-custom-color .receipt-paper .receipt-warranty strong { color: var(--doc-deep); }
+
+/* Orçamento */
+html body.doc-custom-color .budget-paper .doc-company-name,
+html body.doc-custom-color .budget-paper .doc-tagline,
+html body.doc-custom-color .budget-paper .client-name,
+html body.doc-custom-color .budget-paper .section-head,
+html body.doc-custom-color .budget-paper .budget-table-head,
+html body.doc-custom-color .budget-paper .sign-date,
+html body.doc-custom-color .budget-paper .sign-company,
+html body.doc-custom-color .budget-paper .sign-name,
+html body.doc-custom-color .budget-paper .sign-role,
+html body.doc-custom-color .budget-paper .doc-footer { color: var(--doc-accent); }
+html body.doc-custom-color .budget-paper .section-head { background: var(--doc-soft); }
+html body.doc-custom-color .budget-paper .receipt-band { background: var(--doc-band); color: var(--doc-on-accent); }
+html body.doc-custom-color .budget-paper .budget-total-band { background: var(--doc-band); color: var(--doc-on-accent); }
