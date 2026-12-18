@@ -6881,10 +6881,8 @@
     billBusy = busy;
     const apply = $("#billApply");
     if (apply) apply.disabled = busy;
-    const camera = $("#billCameraBtn");
-    if (camera) camera.disabled = busy;
-    const pick = $("#billPickBtn");
-    if (pick) pick.disabled = busy;
+    const wrap = $("#billPreviewWrap");
+    if (wrap) wrap.setAttribute("aria-disabled", busy ? "true" : "false");
   }
 
   function getBillAiKey() {
@@ -8479,24 +8477,6 @@
     if (billCancel) billCancel.addEventListener("click", closeBillDialog);
     const billDialogClose = $("#billDialogClose");
     if (billDialogClose) billDialogClose.addEventListener("click", closeBillDialog);
-    const billCameraBtn = $("#billCameraBtn");
-    if (billCameraBtn) {
-      billCameraBtn.addEventListener("click", () => {
-        if (els.billCameraInput) {
-          els.billCameraInput.value = "";
-          els.billCameraInput.click();
-        }
-      });
-    }
-    const billPickBtn = $("#billPickBtn");
-    if (billPickBtn) {
-      billPickBtn.addEventListener("click", () => {
-        if (els.billFileInput) {
-          els.billFileInput.value = "";
-          els.billFileInput.click();
-        }
-      });
-    }
     const billPreviewWrap = $("#billPreviewWrap");
     if (billPreviewWrap) {
       billPreviewWrap.addEventListener("click", () => {

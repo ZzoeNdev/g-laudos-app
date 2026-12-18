@@ -8706,3 +8706,6 @@ html[data-theme] .bill-preview-wrap:active { transform: scale(.99); }
 html[data-theme] .bill-preview-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 html[data-theme] .bill-preview-empty strong { color: var(--ink); }
 html[data-theme] .bill-preview-empty span { color: var(--muted); }
+
+/* v54: foto da conta — só a div abre as opções */
+html[data-theme] .bill-preview-wrap[aria-disabled="true"] { pointer-events: none; opacity: .65; }
