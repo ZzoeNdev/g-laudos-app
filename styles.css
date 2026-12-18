@@ -6837,7 +6837,7 @@ html[data-theme] .fin-hero-tools .d2-iconbtn { width: 34px; height: 34px; }
 html[data-theme] .fin-hero-eye.d2-hide-balance { position: static; width: 34px; height: 34px; }
 html[data-theme] .fin-hero-eye .ic { width: 16px; height: 16px; }
 html[data-theme] .fin-hero-amount {
-  margin: 24px 0 0;
+  margin: 40px 0 0;
   display: flex; align-items: baseline; justify-content: flex-start; gap: 6px;
   font-size: clamp(44px, 12vw, 62px);
   font-weight: 760;
@@ -8729,4 +8729,35 @@ html[data-theme] .service-qty-field input {
 html[data-theme] .service-values-hint { margin: -5px 0 0; }
 @media (max-width: 380px) {
   html[data-theme] .service-values-grid { grid-template-columns: 72px minmax(0, 1fr); }
+}
+
+/* ============================================================
+   v56: recibo sem overflow horizontal no mobile
+   ============================================================ */
+html[data-theme] .receipt-item input { min-width: 0; width: 100%; }
+html[data-theme] .receipt-items-field { min-width: 0; max-width: 100%; }
+html[data-theme] .receipt-items,
+html[data-theme] .receipt-item { min-width: 0; }
+@media (max-width: 620px) {
+  html[data-theme] .receipt-item {
+    grid-template-columns: minmax(30px, .55fr) minmax(52px, 1fr) minmax(0, 1.25fr) minmax(48px, .9fr) 26px;
+    gap: 4px;
+    padding: 7px;
+  }
+  html[data-theme] .receipt-item input {
+    min-width: 0;
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 11.5px;
+  }
+  html[data-theme] .receipt-item .receipt-item-warranty {
+    font-size: 9.5px;
+    padding: 8px 3px;
+  }
+  html[data-theme] .receipt-item .receipt-item-unit {
+    padding: 8px 4px;
+    font-size: 11.5px;
+  }
+  html[data-theme] .receipt-item-remove { width: 26px; height: 26px; }
+  html[data-theme] .receipt-item-total { font-size: 11px; }
 }
