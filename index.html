@@ -301,10 +301,14 @@
           <button type="button" class="fin-filter" data-finance-type-filter="income" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-arrow-down-left"/></svg>Só entradas</button>
           <button type="button" class="fin-filter" data-finance-type-filter="expense" aria-pressed="false"><svg class="ic ic-xs"><use href="#i-arrow-up-right"/></svg>Só gastos</button>
         </div>
-        <div class="finance-filter-group" id="financePeriodFilters" role="group" aria-label="Filtrar por período">
+        <div class="finance-filter-group finance-period-group" id="financePeriodFilters" role="group" aria-label="Filtrar por período">
           <button type="button" class="fin-filter" data-finance-period-filter="today" aria-pressed="false">Dia</button>
           <button type="button" class="fin-filter is-active" data-finance-period-filter="month" aria-pressed="true">Mês</button>
           <button type="button" class="fin-filter" data-finance-period-filter="year" aria-pressed="false">Ano</button>
+          <span class="fin-period-divider" aria-hidden="true"></span>
+          <input type="date" id="financePeriodDate" class="fin-period-input" aria-label="Escolher dia" hidden />
+          <input type="month" id="financePeriodMonth" class="fin-period-input" aria-label="Escolher mês" hidden />
+          <select id="financePeriodYear" class="fin-period-input" aria-label="Escolher ano" hidden></select>
         </div>
       </div>
 
