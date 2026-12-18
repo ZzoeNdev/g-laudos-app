@@ -9458,7 +9458,7 @@
         if (kind === "laudo") newLaudo();
         else if (kind === "recibo") startNewRecibo();
         else if (kind === "orcamento") startNewOrcamento();
-        else if (kind === "cliente") openNewClientDialog();
+        else if (kind === "cliente") navigate("clientes");
         return;
       }
       const homeCollection = e.target.closest("[data-home-collection]");
