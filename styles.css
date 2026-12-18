@@ -9208,3 +9208,25 @@ html[data-theme] .d2-quick-label {
   html[data-theme] .d2-quick strong { font-size: 18px; }
   html[data-theme] .d2-quick-label { font-size: 7.2px; letter-spacing: .03em; }
 }
+
+/* ============================================================
+   v62: home — cartão "Visão geral" sobreposto ao hero azul
+   ============================================================ */
+
+html[data-theme] .d2-hero.d2-hero-v2 { padding-bottom: 40px; }
+html[data-theme] .d2-quick-card {
+  position: relative;
+  z-index: 2;
+  margin-top: -28px;
+  box-shadow: 0 24px 44px -24px rgba(15, 30, 48, .5);
+}
+html[data-theme] .d2-voice-row { margin-top: 12px; }
+
+@media (max-width: 620px) {
+  html[data-theme] .d2-hero.d2-hero-v2 { padding: 14px 20px 40px; }
+  html[data-theme] .d2-quick-card { margin-top: -28px; }
+}
+@media (max-width: 400px) {
+  html[data-theme] .d2-hero.d2-hero-v2 { padding: 12px 16px 38px; }
+  html[data-theme] .d2-quick-card { margin-top: -26px; }
+}
