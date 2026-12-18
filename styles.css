@@ -8768,7 +8768,7 @@ html[data-theme] .receipt-item { min-width: 0; }
 
 html[data-theme] .agenda-card {
   display: grid;
-  grid-template-columns: 68px minmax(0, 1fr);
+  grid-template-columns: 80px minmax(0, 1fr);
   grid-template-areas:
     "time body"
     "actions actions";
@@ -8887,11 +8887,11 @@ html[data-theme] .agenda-card-actions .agenda-action.whats {
 html[data-theme] .agenda-card-actions .agenda-action.whats:hover { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
 
 @media (max-width: 400px) {
-  html[data-theme] .agenda-card { grid-template-columns: 62px minmax(0, 1fr); }
+  html[data-theme] .agenda-card { grid-template-columns: 70px minmax(0, 1fr); }
   html[data-theme] .agenda-time-block { width: 58px; margin: 10px 0 8px 10px; padding: 8px 2px; }
   html[data-theme] .agenda-time-block strong { font-size: 17px; }
   html[data-theme] .agenda-time-block span { font-size: 7.8px; }
-  html[data-theme] .agenda-card-body { padding: 11px 11px 10px 8px; }
+  html[data-theme] .agenda-card-body { padding: 11px 11px 10px 10px; }
   html[data-theme] .agenda-card-actions { padding: 8px 10px 9px 11px; gap: 5px; }
   html[data-theme] .agenda-card-actions .agenda-action { height: 31px; padding: 0 8px; font-size: 10.5px; }
   html[data-theme] .agenda-card-actions .agenda-action:not(.primary) span { display: none; }
