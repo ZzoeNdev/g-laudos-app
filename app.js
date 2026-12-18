@@ -29,6 +29,10 @@
   const BILL_AI_KEY_STORAGE = "glaudos.ai.geminiKey.v1";
   const BILL_AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
   const ACCENTS = ["aurora", "violet", "coral", "lime"];
+  const ACCENT_BAR_COLORS = {
+    light: { aurora: "#1E6FE0", violet: "#6C5CE7", coral: "#EE5F3B", lime: "#4E8A12" },
+    dark: { aurora: "#2F8BFF", violet: "#B195FF", coral: "#FF9A76", lime: "#C8F54A" }
+  };
   const AGENDA_REMINDER_OFFSETS = [60, 50, 40, 30, 20, 10, 0];
 
   const OLD_COMPANY_NAME_RE = /^g\s+servi[cç]os?\s+e\s+ca[cç]a\s+vazamentos$/i;
@@ -608,7 +612,8 @@
     root.dataset.theme = theme;
     root.dataset.accent = accent;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", theme === "light" ? "#F1F3F6" : "#07090D");
+    const barColors = ACCENT_BAR_COLORS[theme] || ACCENT_BAR_COLORS.light;
+    if (meta) meta.setAttribute("content", barColors[accent] || (theme === "dark" ? "#07090D" : "#1E6FE0"));
     $$("[data-set-theme]").forEach((btn) => {
       const active = btn.dataset.setTheme === theme;
       btn.classList.toggle("is-active", active);
@@ -9098,6 +9103,8 @@
     wirePhotoAdjust();
     wireHomeSearch();
     $("#newLaudoBtn").addEventListener("click", newLaudo);
+    const homeDesktopNewBtn = $("#homeDesktopNewBtn");
+    if (homeDesktopNewBtn) homeDesktopNewBtn.addEventListener("click", newLaudo);
 
     const homeAvatarBtn = $("#homeAvatarBtn");
     if (homeAvatarBtn) {

@@ -5844,10 +5844,9 @@ html[data-theme] .team-home-member-go .icon { width: 16px; height: 16px; }
 /* ---------- 7. Dock inferior / mobile bar ---------- */
 html[data-theme] .bottom-nav { display: none; }
 html[data-theme] .mobile-bar { display: none !important; }
-@media (max-width: 900px) {
-  html[data-theme] .main-nav { display: none; }
-  html[data-theme] .header-actions #newLaudoBtn { display: none; }
-  html[data-theme] .bottom-nav {
+html[data-theme] .main-nav { display: none; }
+html[data-theme] .header-actions #newLaudoBtn { display: none; }
+html[data-theme] .bottom-nav {
     position: fixed;
     left: 50%; right: auto;
     bottom: calc(10px + env(safe-area-inset-bottom));
@@ -5920,10 +5919,6 @@ html[data-theme] .mobile-bar { display: none !important; }
   html[data-theme] .bottom-new-label { display: none; }
   html[data-theme] .app-main { padding-bottom: 124px; }
   html[data-theme] .toast { bottom: 96px; }
-}
-@media (min-width: 901px) {
-  html[data-theme] .bottom-nav { display: none !important; }
-}
 
 /* ---------- 8. Cabeçalhos de página, busca e listas ---------- */
 html[data-theme] .page-head {
@@ -9997,3 +9992,286 @@ html body.doc-custom-color .budget-paper .doc-footer { color: var(--doc-accent);
 html body.doc-custom-color .budget-paper .section-head { background: var(--doc-soft); }
 html body.doc-custom-color .budget-paper .receipt-band { background: var(--doc-band); color: var(--doc-on-accent); }
 html body.doc-custom-color .budget-paper .budget-total-band { background: var(--doc-band); color: var(--doc-on-accent); }
+
+/* ============================================================
+   v88: PC — mesma ideia do celular (shell centrado + dock)
+   ============================================================ */
+
+html[data-theme] .app-header { display: none !important; }
+html[data-theme] body.view-novo .bottom-nav,
+html[data-theme] body.view-recibo .bottom-nav,
+html[data-theme] body.view-orcamento .bottom-nav { display: none !important; }
+
+@media (min-width: 901px) {
+  html[data-theme] .app-main {
+    width: min(1040px, 100%);
+    padding: 24px 28px 132px;
+  }
+  html[data-theme] body.view-novo .app-main,
+  html[data-theme] body.view-recibo .app-main,
+  html[data-theme] body.view-orcamento .app-main {
+    width: min(1320px, 100%);
+    padding: 20px 28px 32px;
+  }
+  html[data-theme] .d2-home {
+    width: min(820px, 100%);
+    padding: 8px 0 24px;
+  }
+  html[data-theme] .page-head { margin-top: 4px; }
+  html[data-theme] .page-head h1 { font-size: 32px; }
+  html[data-theme] .wizard-shell { margin-top: 8px; }
+  html[data-theme] .preview-panel { top: 22px; max-height: calc(100vh - 44px); }
+  html[data-theme] .toast { bottom: 96px; }
+}
+
+@media (min-width: 901px) {
+  html[data-theme] .d2-home .d2-slide-peek { display: none; }
+}
+
+/* ============================================================
+   v89: PC — home em largura total (hero + cartões) e ajustes
+   ============================================================ */
+
+html[data-theme] .d2-desktop-cta { display: none; }
+html[data-theme] .team-me {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+html[data-theme] .team-me .team-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  font-size: 14px;
+}
+html[data-theme] .team-me .team-id {
+  flex: 1;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+}
+html[data-theme] .team-me .team-id strong { font-size: 13.5px; font-weight: 750; color: var(--ink); }
+html[data-theme] .team-me .team-id span { max-width: 100%; font-size: 11.5px; color: var(--muted); }
+
+@media (min-width: 901px) {
+  html[data-theme] body.view-home { overflow-x: clip; }
+
+  html[data-theme] .app-main {
+    width: min(1240px, 100%);
+    padding: 32px 40px 136px;
+  }
+  html[data-theme] body.view-novo .app-main,
+  html[data-theme] body.view-recibo .app-main,
+  html[data-theme] body.view-orcamento .app-main {
+    width: min(1320px, 100%);
+    padding: 22px 28px 32px;
+  }
+  html[data-theme] body.view-home .app-main {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+
+  html[data-theme] .d2-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+    column-gap: 28px;
+    row-gap: 24px;
+    align-items: start;
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 0 40px 152px;
+  }
+  html[data-theme] .d2-home > .d2-hero,
+  html[data-theme] .d2-home > .d2-quick-card,
+  html[data-theme] .d2-home > .draft-banner { grid-column: 1 / -1; }
+  html[data-theme] .d2-home > .d2-slider-block { grid-column: 1; margin-top: 0; }
+  html[data-theme] .d2-home > .signature-panel { grid-column: 2; margin-top: 0; }
+  html[data-theme] .d2-home > .team-home-card { grid-column: 2; margin-top: 0; }
+
+  html[data-theme] .d2-home .d2-hero.d2-hero-v2 {
+    width: 100vw;
+    max-width: none;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    border-radius: 0 0 56px 56px;
+    padding: 28px max(40px, calc(50vw - 580px)) 154px;
+    text-align: left;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(255, 255, 255, .16) 1.6px, transparent 0) 0 0 / 28px 28px,
+      linear-gradient(140deg,
+        color-mix(in srgb, var(--accent) 76%, #07184A) 0%,
+        var(--accent) 46%,
+        color-mix(in srgb, var(--accent) 55%, #6C63FF) 104%);
+    box-shadow: 0 34px 74px -38px color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+  html[data-theme] .d2-home .d2-hero.d2-hero-v2::before {
+    width: 520px;
+    height: 520px;
+    right: -130px;
+    top: -230px;
+  }
+  html[data-theme] .d2-home .d2-hero.d2-hero-v2::after {
+    width: 380px;
+    height: 380px;
+    left: -150px;
+    bottom: -200px;
+  }
+
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas:
+      "gear brand actions"
+      "search search search";
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 22px;
+    height: auto;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top::before {
+    content: "G Laudos";
+    grid-area: brand;
+    justify-self: center;
+    align-self: center;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    line-height: 1;
+    color: #fff;
+    text-shadow: 0 8px 22px rgba(3, 12, 42, .28);
+    white-space: nowrap;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-hero-icon {
+    grid-area: gear;
+    justify-self: start;
+    width: 42px;
+    height: 42px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-search {
+    grid-area: search;
+    justify-self: start;
+    width: 100%;
+    max-width: 620px;
+    height: 48px;
+    margin-top: 0;
+    padding: 0 16px;
+    gap: 10px;
+    border-radius: 16px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-search .d2-search-ico { width: 18px; height: 18px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-search .d2-search-input {
+    height: 22px;
+    min-height: 22px;
+    font-size: 13px;
+    line-height: 22px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-search .d2-search-clear { width: 26px; height: 26px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-top > .d2-hero-actions {
+    grid-area: actions;
+    justify-self: end;
+    gap: 10px;
+  }
+  html[data-theme] .d2-home .d2-hero-actions .d2-avatar,
+  html[data-theme] .d2-home .d2-hero-eye { width: 42px; height: 42px; }
+  html[data-theme] .d2-home .d2-hero-actions .d2-desktop-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px 0 15px;
+    border: 1px solid rgba(255, 255, 255, .28);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    -webkit-tap-highlight-color: transparent;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+  }
+  html[data-theme] .d2-home .d2-hero-actions .d2-desktop-cta .ic { width: 16px; height: 16px; stroke-width: 2.2; }
+  html[data-theme] .d2-home .d2-hero-actions .d2-desktop-cta:hover {
+    background: rgba(255, 255, 255, .25);
+    border-color: rgba(255, 255, 255, .44);
+    transform: translateY(-1px);
+  }
+  html[data-theme] .d2-home .d2-hero-actions .d2-desktop-cta:active { transform: scale(.97); }
+
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-label-row { margin-top: 58px; gap: 10px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-eyebrow { font-size: 11.5px; letter-spacing: .14em; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-month {
+    height: 34px;
+    padding: 0 14px;
+    gap: 8px;
+    font-size: 11.5px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-amount {
+    margin-top: 22px;
+    font-size: clamp(64px, 7.2vw, 104px);
+    line-height: .95;
+    letter-spacing: -.05em;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-amount small { margin-right: 4px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-sub { margin-top: 16px; font-size: 15px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-chips {
+    margin-top: 34px;
+    gap: 14px;
+    max-width: 700px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-chip {
+    padding: 16px 18px 15px;
+    border-radius: 22px;
+    gap: 5px;
+  }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-chip .chip-top { font-size: 9.4px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-chip .copy strong { font-size: 20px; }
+  html[data-theme] .d2-home .d2-hero-v2 .d2-hero-chip .copy small { font-size: 10px; }
+
+  html[data-theme] .d2-home .d2-quick-card {
+    margin-top: -92px;
+    padding: 24px 28px 26px;
+    border-radius: 32px;
+    box-shadow: 0 34px 74px -38px rgba(15, 30, 48, .48), 0 2px 8px rgba(15, 30, 48, .05);
+  }
+  html[data-theme] .d2-home .d2-quick-head { margin-bottom: 16px; padding: 0 2px; }
+  html[data-theme] .d2-home .d2-quick-head span:first-child { font-size: 11px; letter-spacing: .12em; }
+  html[data-theme] .d2-home .d2-quick-head span:last-child { font-size: 11px; }
+  html[data-theme] .d2-home .d2-quick-grid { gap: 14px; }
+  html[data-theme] .d2-home .d2-quick {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 20px 22px 18px;
+    border-radius: 22px;
+    gap: 5px;
+    text-align: left;
+  }
+  html[data-theme] .d2-home .d2-quick-ico {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 12px;
+    border-radius: 15px;
+  }
+  html[data-theme] .d2-home .d2-quick-ico .ic { width: 22px; height: 22px; }
+  html[data-theme] .d2-home .d2-quick strong { margin-top: 0; font-size: 32px; letter-spacing: -.04em; }
+  html[data-theme] .d2-home .d2-quick-label { font-size: 10px; letter-spacing: .08em; }
+
+  html[data-theme] .d2-home .d2-slider-head h2 { font-size: 19px; }
+  html[data-theme] .d2-home .signature-panel { padding: 20px; }
+}
+
+@media (min-width: 901px) and (max-width: 1179px) {
+  html[data-theme] .d2-home {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  html[data-theme] .d2-home > .d2-slider-block,
+  html[data-theme] .d2-home > .signature-panel,
+  html[data-theme] .d2-home > .team-home-card { grid-column: 1; }
+}
