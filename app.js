@@ -377,6 +377,8 @@
   let pendingLaudoAttachment = false;
   let billTarget = null;
   let billBusy = false;
+  let billAiServerReady = false;
+  let billAiServerChecked = false;
   let billObjectUrl = "";
   const cepAutofill = { address: "", neighborhood: "", city: "" };
 
@@ -2681,7 +2683,8 @@
   function closePhotoSourceDialog() {
     const dialog = $("#photoSourceDialog");
     if (dialog && dialog.open) dialog.close();
-    body.classList.remove("modal-open");
+    if (els.billDialog && els.billDialog.open) body.classList.add("modal-open");
+    else body.classList.remove("modal-open");
     pendingPhotoIndex = -1;
   }
 
@@ -2694,12 +2697,24 @@
       return;
     }
     pendingPhotoIndex = index;
-    setText("photoSourceTitle", `Adicionar foto ${DEFAULT_LABELS[index] || index + 1}`);
-    setText("photoSourceText", "Escolha se quer tirar a foto agora ou pegar da galeria.");
+    if (index === "bill") {
+      setText("photoSourceTitle", "Foto da conta de água");
+      setText("photoSourceText", "Escolha se quer tirar a foto agora ou pegar da galeria.");
+    } else {
+      setText("photoSourceTitle", `Adicionar foto ${DEFAULT_LABELS[index] || index + 1}`);
+      setText("photoSourceText", "Escolha se quer tirar a foto agora ou pegar da galeria.");
+    }
     openDialog(dialog);
   }
 
   function pickPhotoSource(index, source) {
+    if (index === "bill") {
+      const target = source === "camera" ? els.billCameraInput : els.billFileInput;
+      if (!target) return;
+      target.value = "";
+      target.click();
+      return;
+    }
     const card = els.photoCards[index];
     if (!card) return;
     const target = source === "camera" ? $("[data-photo-camera]", card) : $("[data-photo-input]", card);
@@ -6876,10 +6891,51 @@
     return String(safeStorageGet(BILL_AI_KEY_STORAGE) || "").trim();
   }
 
+  function billAiServerUrl() {
+    return new URL("api/read-bill", location.href).href;
+  }
+
+  async function checkBillAiServer() {
+    billAiServerChecked = true;
+    billAiServerReady = false;
+    if (!navigator.onLine) {
+      refreshBillAiUI();
+      return false;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    try {
+      const res = await fetch(billAiServerUrl(), {
+        method: "GET",
+        cache: "no-store",
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const payload = await res.json().catch(() => null);
+        billAiServerReady = !!(payload && payload.configured);
+      }
+    } catch {
+      clearTimeout(timer);
+      billAiServerReady = false;
+    }
+    refreshBillAiUI();
+    return billAiServerReady;
+  }
+
   function refreshBillAiUI() {
     const status = $("#billAiStatus");
     const key = getBillAiKey();
-    if (status) status.textContent = key ? "Leitura com IA ativa (Gemini)" : "Leitura local (sem IA)";
+    const cfgBtn = $("#billAiConfigBtn");
+    const cfg = $("#billAiConfig");
+    if (billAiServerReady) {
+      if (status) status.textContent = "Leitura com IA ativa (para todos)";
+      if (cfgBtn) cfgBtn.hidden = true;
+      if (cfg) cfg.hidden = true;
+    } else {
+      if (status) status.textContent = key ? "Leitura com IA ativa (Gemini)" : "Leitura local (sem IA)";
+      if (cfgBtn) cfgBtn.hidden = false;
+    }
     const input = $("#billAiKey");
     if (input && input.value !== key) input.value = key;
   }
@@ -6892,6 +6948,7 @@
     const cfg = $("#billAiConfig");
     if (cfg) cfg.hidden = true;
     refreshBillAiUI();
+    if (!billAiServerChecked) checkBillAiServer();
     const img = $("#billPreview");
     if (img) {
       img.hidden = true;
@@ -7322,7 +7379,44 @@
     const status = err && err.status;
     if (status === 400 || status === 401 || status === 403) return "A chave da IA parece inválida. Confira em Configurar.";
     if (status === 429) return "Limite gratuito da IA atingido agora. Usei o leitor local.";
+    if (status === 503) return "A IA ainda não está configurada no servidor. Usei o leitor local.";
+    if (status === 504) return "A IA demorou para responder. Usei o leitor local.";
     return "A IA não conseguiu analisar a foto agora. Usei o leitor local.";
+  }
+
+  async function runBillAiServer(dataUrl) {
+    const base64 = String(dataUrl || "").split(",")[1] || "";
+    if (!base64) throw new Error("bill-ai-image");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 50000);
+    try {
+      const res = await fetch(billAiServerUrl(), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({ image: base64, mimeType: "image/jpeg" })
+      });
+      clearTimeout(timer);
+      if (!res.ok) {
+        const error = new Error(`server-${res.status}`);
+        error.status = res.status;
+        throw error;
+      }
+      const payload = await res.json();
+      if (payload && payload.data && typeof payload.data === "object") {
+        return normalizeBillAiData(payload.data);
+      }
+      if (payload && payload.text) {
+        const parsed = parseBillAiJson(payload.text);
+        if (parsed) return parsed;
+      }
+      const error = new Error("bill-ai-format");
+      error.status = 502;
+      throw error;
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
   }
 
   async function runBillAi(dataUrl, apiKey) {
@@ -7407,17 +7501,38 @@
       const aiKey = getBillAiKey();
       let filled = false;
       let aiError = "";
-      if (aiKey && navigator.onLine) {
-        setBillStatus("Analisando a conta com IA…");
-        try {
-          const aiData = await runBillAi(prepared.aiDataUrl, aiKey);
-          if (aiData && Object.values(aiData).some(Boolean)) {
-            fillBillFields(aiData);
-            filled = true;
-            setBillStatus("Conta lida com IA. Confira e corrija os campos antes de usar.", "ok");
+      if (navigator.onLine) {
+        if (!billAiServerChecked) await checkBillAiServer();
+        if (billAiServerReady) {
+          setBillStatus("Analisando a conta com IA…");
+          try {
+            const aiData = await runBillAiServer(prepared.aiDataUrl);
+            if (aiData && Object.values(aiData).some(Boolean)) {
+              fillBillFields(aiData);
+              filled = true;
+              setBillStatus("Conta lida com IA. Confira e corrija os campos antes de usar.", "ok");
+            }
+          } catch (err) {
+            if (err && err.status === 503) {
+              billAiServerReady = false;
+              refreshBillAiUI();
+            } else {
+              aiError = billAiErrorMessage(err);
+            }
           }
-        } catch (err) {
-          aiError = billAiErrorMessage(err);
+        }
+        if (!filled && !aiError && aiKey) {
+          setBillStatus("Analisando a conta com IA…");
+          try {
+            const aiData = await runBillAi(prepared.aiDataUrl, aiKey);
+            if (aiData && Object.values(aiData).some(Boolean)) {
+              fillBillFields(aiData);
+              filled = true;
+              setBillStatus("Conta lida com IA. Confira e corrija os campos antes de usar.", "ok");
+            }
+          } catch (err) {
+            aiError = billAiErrorMessage(err);
+          }
         }
       }
       if (!filled) {
@@ -8183,7 +8298,8 @@
         closePhotoSourceDialog();
       });
       photoSourceDialog.addEventListener("close", () => {
-        body.classList.remove("modal-open");
+        if (els.billDialog && els.billDialog.open) body.classList.add("modal-open");
+        else body.classList.remove("modal-open");
         pendingPhotoIndex = -1;
       });
     }
@@ -8379,6 +8495,18 @@
           els.billFileInput.value = "";
           els.billFileInput.click();
         }
+      });
+    }
+    const billPreviewWrap = $("#billPreviewWrap");
+    if (billPreviewWrap) {
+      billPreviewWrap.addEventListener("click", () => {
+        if (billBusy) return;
+        openPhotoSourceDialog("bill");
+      });
+      billPreviewWrap.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        if (!billBusy) openPhotoSourceDialog("bill");
       });
     }
     const billAiConfigBtn = $("#billAiConfigBtn");

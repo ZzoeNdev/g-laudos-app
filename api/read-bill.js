@@ -1,0 +1,145 @@
+/* G Laudos — leitura de conta de água com IA (proxy Gemini)
+   GET  /api/read-bill  -> { configured: true|false }
+   POST /api/read-bill  -> { image: "<base64 jpeg>" } -> { data: { name, propertyId, ... } }
+   Chave: variável de ambiente GEMINI_API_KEY (ou GOOGLE_API_KEY) na Vercel. */
+
+const BILL_AI_MODELS = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+
+const BILL_AI_PROMPT = [
+  "Analise a foto de uma conta de água (por exemplo, DAAE Araraquara) e extraia apenas os dados visíveis.",
+  "Responda SOMENTE com um JSON válido, sem explicações e sem markdown, com exatamente estas chaves:",
+  "{\"name\":\"nome do cliente/titular/consumidor\",\"propertyId\":\"matrícula, número da ligação, RGI, código do imóvel ou código para débito automático\",\"address\":\"logradouro (rua/avenida), sem número, bairro ou cidade\",\"number\":\"número do imóvel\",\"complement\":\"complemento (apto, bloco, casa, fundos), se houver\",\"neighborhood\":\"bairro\",\"city\":\"cidade-UF, ex.: Araraquara-SP\"}",
+  "Regras: use string vazia quando o dado não aparecer e nunca invente. Corrija apenas erros visíveis de leitura. Não extraia CPF, CNPJ, CEP nem telefone (não existem na conta de água).",
+  "Em propertyId, se houver vários códigos, prefira a matrícula do imóvel ou o código para débito automático, mantendo apenas números.",
+  "No endereço, separe o logradouro do número e do complemento quando possível. Em city, use o formato Cidade-UF."
+].join("\n");
+
+function sendJson(res, status, payload) {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(payload));
+}
+
+function parseModelJson(text) {
+  const source = String(text || "").trim();
+  if (!source) return null;
+  const unfenced = source.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
+  const attempts = [unfenced];
+  const first = unfenced.indexOf("{");
+  const last = unfenced.lastIndexOf("}");
+  if (first >= 0 && last > first) attempts.push(unfenced.slice(first, last + 1));
+  for (const attempt of attempts) {
+    try {
+      const parsed = JSON.parse(attempt);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    } catch { /* try next */ }
+  }
+  return null;
+}
+
+module.exports = async function handler(req, res) {
+  try {
+    const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
+
+    if (req.method === "GET") {
+      sendJson(res, 200, { configured: Boolean(apiKey) });
+      return;
+    }
+    if (req.method === "OPTIONS") {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
+    if (req.method !== "POST") {
+      sendJson(res, 405, { error: "method-not-allowed" });
+      return;
+    }
+    if (!apiKey) {
+      sendJson(res, 503, { error: "ai-not-configured" });
+      return;
+    }
+
+    let body = req.body;
+    if (typeof body === "string") {
+      try { body = JSON.parse(body); } catch { body = {}; }
+    }
+    if (Buffer.isBuffer(body)) {
+      try { body = JSON.parse(body.toString("utf8")); } catch { body = {}; }
+    }
+    if (!body || typeof body !== "object") body = {};
+
+    const image = String(body.image || "");
+    const base64 = image.includes(",") ? image.split(",")[1] : image;
+    const mimeRaw = String(body.mimeType || "image/jpeg").trim().toLowerCase();
+    const mimeType = mimeRaw === "image/png" ? "image/png" : "image/jpeg";
+    if (!base64 || base64.length < 100 || base64.length > 9 * 1024 * 1024) {
+      sendJson(res, 400, { error: "image-required" });
+      return;
+    }
+
+    let lastStatus = 502;
+    for (const model of BILL_AI_MODELS) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+      let upstream;
+      try {
+        upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{
+              role: "user",
+              parts: [
+                { text: BILL_AI_PROMPT },
+                { inlineData: { mimeType, data: base64 } }
+              ]
+            }],
+            generationConfig: { temperature: 0, responseMimeType: "application/json" }
+          })
+        });
+      } catch {
+        clearTimeout(timer);
+        sendJson(res, 504, { error: "ai-timeout-or-network" });
+        return;
+      }
+      clearTimeout(timer);
+
+      if (upstream.status === 404) {
+        lastStatus = 404;
+        continue;
+      }
+      if (!upstream.ok) {
+        if (upstream.status === 429) {
+          sendJson(res, 429, { error: "ai-rate-limit" });
+          return;
+        }
+        sendJson(res, 502, { error: "ai-upstream", upstreamStatus: upstream.status });
+        return;
+      }
+
+      let payload = null;
+      try { payload = await upstream.json(); } catch { payload = null; }
+      const parts = payload && payload.candidates && payload.candidates[0]
+        && payload.candidates[0].content && payload.candidates[0].content.parts;
+      const text = Array.isArray(parts)
+        ? parts.map((part) => (part && part.text ? part.text : "")).join("").trim()
+        : "";
+      const parsed = parseModelJson(text);
+      if (parsed) {
+        sendJson(res, 200, { data: parsed, model });
+        return;
+      }
+      lastStatus = 502;
+      break;
+    }
+
+    sendJson(res, 502, { error: "ai-failed" });
+  } catch {
+    sendJson(res, 500, { error: "server-error" });
+  }
+};
