@@ -2,3 +2,11 @@
 node_modules/
 index.html.bak-mojibake
 *.log
+.env
+.env.*
+cloud-config.js
+cloud.js
+supabase/
+vendor/supabase.min.js
+*.pem
+*.key

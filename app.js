@@ -9766,8 +9766,8 @@
         e.preventDefault();
         const kind = quickCreate.dataset.quickCreate;
         if (kind === "laudo") newLaudo();
-        else if (kind === "recibo") startNewRecibo();
-        else if (kind === "orcamento") startNewOrcamento();
+        else if (kind === "recibo") navigate("recibos");
+        else if (kind === "orcamento") navigate("orcamentos");
         else if (kind === "cliente") navigate("clientes");
         return;
       }
