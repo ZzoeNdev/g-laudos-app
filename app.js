@@ -545,6 +545,11 @@
     return WEEKDAYS_BR[date.getDay()] || "";
   }
 
+  function formatWeekdayShortBR(iso) {
+    const weekday = formatWeekdayBR(iso);
+    return weekday ? weekday.slice(0, 3) : "";
+  }
+
   function formatDateShort(iso) {
     if (!iso) return "—";
     const parts = String(iso).split("-");
@@ -7004,10 +7009,11 @@
     const meta = [item.service, phone].filter(Boolean).join(" · ");
     const status = agendaStatusInfo(item);
     const weekday = formatWeekdayBR(item.date);
+    const weekdayShort = formatWeekdayShortBR(item.date);
     if (compact) {
       return `
         <article class="agenda-row${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
-          <span class="agenda-row-time">${esc(item.time || "—")}</span>
+          <span class="agenda-row-time">${esc(item.time || "-")}</span>
           <button type="button" class="agenda-row-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
             <strong>${esc(item.name || "Cliente")}</strong>
             <span>${esc([agendaWhenText(item), item.service].filter(Boolean).join(" · "))}</span>
@@ -7019,9 +7025,9 @@
     return `
       <article class="agenda-card${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
         <div class="agenda-time-block">
-          <strong>${esc(item.time || "—")}</strong>
+          <strong>${esc(item.time || "-")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
-          ${weekday ? `<span class="agenda-weekday">${esc(weekday)}</span>` : ""}
+          ${weekdayShort ? `<span class="agenda-weekday" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
         </div>
         <button type="button" class="agenda-card-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
           <span class="agenda-card-kicker">
@@ -12998,12 +13004,13 @@
     const whats = agendaWhatsAppUrl(item);
     const meta = [item.service, item.phone].filter(Boolean).join(" · ");
     const weekday = formatWeekdayBR(item.date);
+    const weekdayShort = formatWeekdayShortBR(item.date);
     return `
       <article class="agenda-card is-team${past ? " is-past" : ""}">
         <div class="agenda-time-block">
-          <strong>${esc(item.time || "—")}</strong>
+          <strong>${esc(item.time || "-")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
-          ${weekday ? `<span class="agenda-weekday">${esc(weekday)}</span>` : ""}
+          ${weekdayShort ? `<span class="agenda-weekday" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
         </div>
         <div class="agenda-card-body team-agenda-body">
           <span class="agenda-card-kicker">

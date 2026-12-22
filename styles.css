@@ -11388,42 +11388,43 @@ html[data-theme] .budget-payment-field .custom-payment { margin-top: 9px; }
 .budget-paper.budget-model.tighter .budget-signature:not(.has-signature) .sign-line { margin-top: 13pt; }
 
 /* ============================================================
-   v101: Dia da semana em destaque no bloco de data da agenda
+   v102: Sigla do dia em destaque; data e hora normais na agenda
    ============================================================ */
+html[data-theme] .agenda-time-block { gap: 3px; }
 html[data-theme] .agenda-time-block .agenda-weekday {
   order: 1;
   margin-top: 0;
-  max-width: 100%;
-  font-size: 9.2px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: -.02em;
-  line-height: 1.06;
+  letter-spacing: -.03em;
+  line-height: 1;
   color: var(--accent);
   text-transform: lowercase;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 html[data-theme] .agenda-time-block > span:not(.agenda-weekday) {
   order: 2;
   font-size: 8.4px;
-  font-weight: 700;
-  letter-spacing: -.01em;
+  font-weight: 650;
+  letter-spacing: 0;
   line-height: 1.15;
   color: var(--ink-2);
+  white-space: nowrap;
 }
 html[data-theme] .agenda-time-block > strong {
   order: 3;
-  margin-top: 1px;
-  font-size: 8.8px;
-  font-weight: 600;
-  letter-spacing: .01em;
-  line-height: 1.05;
-  color: var(--muted);
+  margin-top: 0;
+  font-size: 8.4px;
+  font-weight: 650;
+  letter-spacing: 0;
+  line-height: 1.15;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
 @media (max-width: 400px) {
-  html[data-theme] .agenda-time-block .agenda-weekday { font-size: 8.8px; line-height: 1.04; }
-  html[data-theme] .agenda-time-block > span:not(.agenda-weekday) { font-size: 7.8px; }
-  html[data-theme] .agenda-time-block > strong { font-size: 8.2px; }
+  html[data-theme] .agenda-time-block .agenda-weekday { font-size: 16px; line-height: 1; }
+  html[data-theme] .agenda-time-block > span:not(.agenda-weekday),
+  html[data-theme] .agenda-time-block > strong { font-size: 7.8px; }
 }
 
 /* ============================================================
