@@ -11999,6 +11999,7 @@
       safeStorageSet(CLOUD_META_KEY, JSON.stringify({ __owner: workspaceId }));
       teamData = emptyTeamData();
       teamLastFetch = 0;
+      teamRepairJobs = new Map();
       if (typeof applyCompany === "function") applyCompany();
       if (typeof bindTermoForm === "function" && body.classList.contains("view-termo")) bindTermoForm();
     } finally {
@@ -12290,17 +12291,22 @@
       ...stripTeamMeta(rec),
       __team: true,
       __authorId: authorId,
-      __authorName: existing.__authorName || "Dependente"
+      __authorName: existing.__authorName || "Dependente",
+      __rowUpdatedAt: existing.__rowUpdatedAt || ""
     };
     const nextList = list.map((item, i) => (i === index ? updatedItem : item));
     teamData[kind] = nextList;
     try {
-      const ok = await api.pushCollections([{ key: kind, payload: nextList.map(stripTeamMeta), authorId }]);
+      const ok = await api.pushCollections([{ key: kind, payload: teamAuthorPayload(kind, authorId), authorId }]);
       if (!ok) {
         teamData[kind] = previous;
         teamEditErrorToast(api);
         return false;
       }
+      const now = new Date().toISOString();
+      nextList.forEach((item) => {
+        if (item && item.__authorId === authorId) item.__rowUpdatedAt = now;
+      });
       if (kind === "laudos" && photoBundle) {
         try {
           await api.pushPhotos(rec.id, { photos: photoBundle, photoLabels: photoLabelsArg || [] }, authorId);
@@ -12351,12 +12357,16 @@
     if (nextList.length === previous.length) return false;
     teamData[kind] = nextList;
     try {
-      const ok = await api.pushCollections([{ key: kind, payload: nextList.map(stripTeamMeta), authorId }]);
+      const ok = await api.pushCollections([{ key: kind, payload: teamAuthorPayload(kind, authorId), authorId }]);
       if (!ok) {
         teamData[kind] = previous;
         teamEditErrorToast(api, "Não foi possível excluir agora. Tente novamente.");
         return false;
       }
+      const now = new Date().toISOString();
+      nextList.forEach((item) => {
+        if (item && item.__authorId === authorId) item.__rowUpdatedAt = now;
+      });
       if (kind === "laudos") {
         try {
           await api.pushPhotos(id, { photos: [null, null, null], photoLabels: ["", "", ""] }, authorId);
@@ -12606,9 +12616,76 @@
   let teamLastFetch = 0;
   let teamRefreshing = null;
   let teamDetailToken = 0;
+  let teamRepairJobs = new Map();
 
   function emptyTeamData() {
     return { laudos: [], recibos: [], orcamentos: [], clientes: [], agenda: [], financeiro: [], settings: [] };
+  }
+
+  function teamStampValue(item) {
+    const t = Date.parse(String((item && item.__rowUpdatedAt) || ""));
+    return Number.isFinite(t) ? t : Infinity;
+  }
+
+  function teamItemOwner(copies) {
+    if (!copies || !copies.length) return "";
+    if (copies.length === 1) return copies[0].__authorId || "";
+    const sorted = copies.slice().sort((a, b) => {
+      const diff = teamStampValue(a) - teamStampValue(b);
+      if (Number.isFinite(diff) && diff !== 0) return diff;
+      return String(a.__authorId || "").localeCompare(String(b.__authorId || ""));
+    });
+    return sorted[0].__authorId || "";
+  }
+
+  function teamMarkRepair(kind, authorId) {
+    if (!kind || !authorId) return;
+    if (!teamRepairJobs.has(kind)) teamRepairJobs.set(kind, new Set());
+    teamRepairJobs.get(kind).add(authorId);
+  }
+
+  // Cada linha de dependent guarda somente os itens daquele author.
+  // Se o mesmo id aparecer em mais de um author (dados antigos duplicados),
+  // o item fica com a linha mais antiga.
+  function teamAuthorPayload(kind, authorId) {
+    const all = Array.isArray(teamData[kind]) ? teamData[kind] : [];
+    const byId = new Map();
+    all.forEach((item) => {
+      if (!item || !item.id) return;
+      if (!byId.has(item.id)) byId.set(item.id, []);
+      byId.get(item.id).push(item);
+    });
+    return all
+      .filter((item) => item && item.id && item.__authorId === authorId
+        && teamItemOwner(byId.get(item.id) || [item]) === authorId)
+      .map(stripTeamMeta);
+  }
+
+  async function flushTeamRepairs(api) {
+    if (!api || typeof api.pushCollections !== "function" || !teamRepairJobs.size) return;
+    const jobs = Array.from(teamRepairJobs.entries());
+    teamRepairJobs = new Map();
+    const entries = [];
+    jobs.forEach(([kind, authors]) => {
+      authors.forEach((authorId) => {
+        entries.push({ key: kind, payload: teamAuthorPayload(kind, authorId), authorId });
+      });
+    });
+    if (!entries.length) return;
+    try {
+      const ok = await api.pushCollections(entries);
+      if (!ok) return;
+      const now = new Date().toISOString();
+      entries.forEach(({ key, authorId }) => {
+        (teamData[key] || []).forEach((item) => {
+          if (item && item.__authorId === authorId) item.__rowUpdatedAt = now;
+        });
+      });
+      teamLastFetch = Date.now();
+      saveTeamCache();
+    } catch (err) {
+      console.warn("team repair", err);
+    }
   }
 
   function teamHasAny() {
@@ -12656,6 +12733,7 @@
 
   function cloudApplyTeamRows(rows) {
     const data = emptyTeamData();
+    teamRepairJobs = new Map();
     (rows || []).forEach((row) => {
       const key = row && row.key;
       const authorId = row.authorId || "";
@@ -12688,8 +12766,31 @@
         item.__team = true;
         item.__authorId = authorId;
         item.__authorName = authorName;
+        item.__rowUpdatedAt = row.updatedAt || "";
         data[key].push(item);
       });
+    });
+    // Remove copias que ficaram em outra linha por causa do bug antigo de
+    // sincronizacao da equipe (o payload levava itens de todos os autores).
+    CLOUD_COLLECTIONS.forEach((key) => {
+      const list = data[key];
+      if (!Array.isArray(list) || list.length < 2) return;
+      const byId = new Map();
+      list.forEach((item) => {
+        if (!byId.has(item.id)) byId.set(item.id, []);
+        byId.get(item.id).push(item);
+      });
+      let changed = false;
+      const kept = list.filter((item) => {
+        const copies = byId.get(item.id) || [item];
+        if (copies.length <= 1) return true;
+        const owner = teamItemOwner(copies);
+        if (owner === item.__authorId) return true;
+        teamMarkRepair(key, item.__authorId);
+        changed = true;
+        return false;
+      });
+      if (changed) data[key] = kept;
     });
     return data;
   }
@@ -12707,6 +12808,7 @@
         teamData = cloudApplyTeamRows(rows);
         teamLastFetch = Date.now();
         saveTeamCache();
+        await flushTeamRepairs(api);
         return true;
       } catch (err) {
         console.warn("cloud team data", err);
