@@ -1,5 +1,5 @@
 /* ============================================================
-   G Laudos — Gota Caça Vazamentos
+   G Laudos â€” Gota CaÃ§a Vazamentos
    ============================================================ */
 
 @font-face {
@@ -3295,7 +3295,7 @@ select:focus {
 }
 
 /* ============================================================
-   Agenda, lembretes e leitura de conta de água
+   Agenda, lembretes e leitura de conta de Ã¡gua
    ============================================================ */
 
 .agenda-tools {
@@ -3596,7 +3596,7 @@ select:focus {
 .agenda-row-go:hover { background: #dcf1fa; }
 .agenda-row-go .icon { width: 16px; height: 16px; }
 
-/* Leitura da conta de água */
+/* Leitura da conta de Ã¡gua */
 .scan-bill-row {
   display: flex;
   align-items: center;
@@ -3943,7 +3943,7 @@ select:focus {
 }
 
 /* ============================================================
-   Orçamentos
+   OrÃ§amentos
    ============================================================ */
 
 .tone-violet { background: #f1ecff; color: #6a4bc4; border: 1px solid #e3d9fb; }
@@ -4053,7 +4053,7 @@ select:focus {
 }
 .budget-total-live strong { font-size: 19px; font-weight: 750; color: #03678a; letter-spacing: -0.02em; }
 
-/* Orçamento paper */
+/* OrÃ§amento paper */
 .budget-paper { font-size: 9pt; }
 .budget-paper .budget-band { margin-top: 3pt; }
 .budget-client { margin-top: 8.6pt; }
@@ -4836,7 +4836,7 @@ body.auth-locked { overflow: hidden; }
 .paper.tighter .service-list { gap: 0.5pt; }
 .doc-section[hidden] { display: none !important; }
 
-/* Fotos no formulário */
+/* Fotos no formulÃ¡rio */
 .photo-actions {
   display: flex;
   gap: 5px;
@@ -4913,7 +4913,7 @@ body.auth-locked { overflow: hidden; }
   .company-logo-preview-wrap { width: 100%; height: 76px; }
 }
 
-/* Ações do item da equipe */
+/* AÃ§Ãµes do item da equipe */
 .team-item-actions { flex-wrap: wrap; gap: 8px; }
 .team-item-actions .team-item-delete { margin-right: auto; }
 @media (max-width: 480px) {
@@ -4963,16 +4963,16 @@ body.auth-locked { overflow: hidden; }
 .photo-adjust-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 .photo-adjust-buttons .btn { flex: 1 1 auto; justify-content: center; }
 
-/* Fotos: miniatura clicável para ajustar */
+/* Fotos: miniatura clicÃ¡vel para ajustar */
 .photo-thumb { padding: 0; }
 .photo-thumb.has-image + .photo-input { pointer-events: none; }
 .photo-card .photo-actions { margin-top: 9px; }
 
-/* Pagamento com múltipla escolha */
+/* Pagamento com mÃºltipla escolha */
 .pay-chip-multi .pay-check { border-radius: 5px; }
 .pay-chip-multi:has(input:checked) .pay-check { border-radius: 5px; }
 
-/* Serviços do laudo */
+/* ServiÃ§os do laudo */
 .services-form { display: flex; flex-direction: column; gap: 12px; }
 .service-block {
   display: flex;
@@ -4998,7 +4998,7 @@ body.auth-locked { overflow: hidden; }
 }
 .service-add-btn { margin-top: 12px; }
 
-/* Barra de edição de item da equipe */
+/* Barra de ediÃ§Ã£o de item da equipe */
 .team-edit-bar {
   display: flex;
   align-items: center;
@@ -5015,7 +5015,7 @@ body.auth-locked { overflow: hidden; }
 .team-edit-bar-text { font-size: 12.5px; font-weight: 650; line-height: 1.35; }
 .team-edit-bar .btn { flex: none; }
 
-/* Equipe: itens clicáveis */
+/* Equipe: itens clicÃ¡veis */
 .team-static { cursor: pointer; }
 .agenda-card.is-team .agenda-card-body { cursor: default; }
 .agenda-card.is-team .team-agenda-body { min-width: 0; }
@@ -5034,8 +5034,8 @@ body.auth-locked { overflow: hidden; }
 
 /* ============================================================
    DESIGN 02 / AURORA THEME
-   Tema escuro por padrão, claro opcional, acento Aurora
-   (#2DE2C4 → #2F8BFF). Substitui a antiga base clara sem
+   Tema escuro por padrÃ£o, claro opcional, acento Aurora
+   (#2DE2C4 â†’ #2F8BFF). Substitui a antiga base clara sem
    remover os IDs, fluxos ou regras do papel A4.
    ============================================================ */
 
@@ -5922,7 +5922,7 @@ html[data-theme] .bottom-nav {
   html[data-theme] .app-main { padding-bottom: 124px; }
   html[data-theme] .toast { bottom: 96px; }
 
-/* ---------- 8. Cabeçalhos de página, busca e listas ---------- */
+/* ---------- 8. CabeÃ§alhos de pÃ¡gina, busca e listas ---------- */
 html[data-theme] .page-head {
   margin-top: 24px;
   display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 14px 16px;
@@ -6267,7 +6267,7 @@ html[data-theme] .wizard-actions #wizardDownload { margin-left: auto; }
 html[data-theme] .wizard-actions #wizardBack + .wizard-skip + #wizardNext { margin-left: auto; }
 html[data-theme] .wizard-actions.is-last .wizard-skip { visibility: hidden; }
 
-/* Serviços (valor oculto no laudo) */
+/* ServiÃ§os (valor oculto no laudo) */
 html[data-theme] .services-form { display: flex; flex-direction: column; gap: 10px; }
 html[data-theme] .service-block {
   display: flex; flex-direction: column; gap: 11px;
@@ -6353,7 +6353,7 @@ html[data-theme] .pay-chip input:focus-visible + .pay-check { outline: 2px solid
 html[data-theme] .custom-payment[hidden] { display: none !important; }
 html[data-theme] .custom-payment { animation: d2Reveal .28s cubic-bezier(.2, .85, .25, 1) both; }
 
-/* Fotos no formulário */
+/* Fotos no formulÃ¡rio */
 html[data-theme] .photo-grid-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 html[data-theme] .photo-card { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 html[data-theme] .photo-thumb-wrap { position: relative; }
@@ -6417,7 +6417,7 @@ html[data-theme] .caption-input {
 html[data-theme] .divider { height: 1px; background: var(--line); margin: 2px 0; }
 html[data-theme] .step-panel textarea { resize: vertical; min-height: 84px; }
 
-/* Pré-visualização */
+/* PrÃ©-visualizaÃ§Ã£o */
 html[data-theme] .preview-panel {
   position: sticky; top: 14px;
   min-width: 0;
@@ -6464,7 +6464,7 @@ html[data-theme] .preview-panel .paper * { color-scheme: light; }
 }
 
 
-/* ---------- 10. Diálogos ---------- */
+/* ---------- 10. DiÃ¡logos ---------- */
 html[data-theme] dialog.modal {
   width: fit-content; max-width: calc(100% - 16px); max-height: calc(100% - 16px);
   margin: auto; padding: 0; border: 0;
@@ -6718,7 +6718,7 @@ html[data-theme] .doc-choice:has(.tone-teal) { --doc-tint: var(--accent); }
 html[data-theme] .doc-choice:has(.tone-violet) { --doc-tint: var(--violet); }
 html[data-theme] .doc-choice:has(.tone-amber) { --doc-tint: var(--amber); }
 
-/* Leitura da conta de água */
+/* Leitura da conta de Ã¡gua */
 html[data-theme] .bill-scan-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 html[data-theme] .bill-preview-wrap {
   position: relative;
@@ -6747,7 +6747,7 @@ html[data-theme] .bill-source-row { display: flex; flex-wrap: wrap; gap: 8px; }
 html[data-theme] .bill-side .field-hint { margin: 0; }
 html[data-theme] .bill-fields { margin-top: 2px; }
 
-/* Cliente (diálogo) */
+/* Cliente (diÃ¡logo) */
 html[data-theme] .company-logo-field { display: flex; flex-direction: column; gap: 7px; }
 html[data-theme] .company-logo-field > label {
   font-size: 10px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--ink-2);
@@ -6766,7 +6766,7 @@ html[data-theme] .company-logo-actions { flex: 1; min-width: 190px; display: fle
 html[data-theme] .company-logo-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 html[data-theme] .company-logo-actions .field-hint { margin: 0; }
 
-/* Aparência */
+/* AparÃªncia */
 html[data-theme] .appearance-panel {
   display: flex; flex-direction: column; gap: 12px;
   padding: 14px;
@@ -7197,7 +7197,7 @@ html[data-theme] .finance-extract-btn:active { transform: scale(.9); }
 html[data-theme] .finance-extract-btn .icon { width: 13px; height: 13px; }
 html[data-theme] .finance-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
-/* Diálogo do lançamento */
+/* DiÃ¡logo do lanÃ§amento */
 html[data-theme] .finance-type-toggle {
   display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
   padding: 4px;
@@ -7388,7 +7388,7 @@ html[data-theme] .agenda-row-go {
 }
 html[data-theme] .agenda-row-go .icon { width: 14px; height: 14px; }
 
-/* Formulário da agenda */
+/* FormulÃ¡rio da agenda */
 html[data-theme] .agenda-form-card { margin-top: 22px; padding: 18px; border-radius: 24px; }
 html[data-theme] .agenda-form-card .card-head { padding: 0; margin: 0; align-items: center; gap: 12px; }
 html[data-theme] .agenda-form-card .card-head h2 { font-size: 16.5px; font-weight: 750; letter-spacing: -.02em; }
@@ -7464,7 +7464,7 @@ html[data-theme] .agenda-archive-sep { color: var(--muted); }
 html[data-theme] .agenda-archive-go { flex: none; color: var(--muted); display: grid; place-items: center; }
 html[data-theme] .agenda-archive-go .icon { width: 16px; height: 16px; }
 
-/* ---------- 13. Recibo e orçamento (formulários) ---------- */
+/* ---------- 13. Recibo e orÃ§amento (formulÃ¡rios) ---------- */
 html[data-theme] .recibo-card, html[data-theme] .budget-form-card { padding: 18px; border-radius: 24px; margin-top: 12px; }
 html[data-theme] .recibo-card > .card-head, html[data-theme] .budget-form-card > .card-head { padding: 0; margin: 0; align-items: center; gap: 12px; }
 html[data-theme] .recibo-card > .card-head h2, html[data-theme] .budget-form-card > .card-head h2 { font-size: 16.5px; font-weight: 750; letter-spacing: -.02em; }
@@ -7944,10 +7944,10 @@ html[data-theme] .page-glow { pointer-events: none; }
 
 
 /* ============================================================
-   v49: recibo (normas dos campos) + IA na conta de água
+   v49: recibo (normas dos campos) + IA na conta de Ã¡gua
    ============================================================ */
 
-/* ---------- Leitura por IA (diálogo da conta) ---------- */
+/* ---------- Leitura por IA (diÃ¡logo da conta) ---------- */
 html[data-theme] .bill-ai-box {
   width: 100%;
   padding: 10px 11px;
@@ -7980,7 +7980,7 @@ html[data-theme] .bill-ai-config .field-hint { margin: 0; font-size: 10.5px; lin
 html[data-theme] .bill-ai-config .field-hint a { color: var(--accent); font-weight: 650; text-decoration: none; }
 html[data-theme] .bill-ai-config .btn { align-self: flex-start; }
 
-/* ---------- Formulário: serviços do recibo ---------- */
+/* ---------- FormulÃ¡rio: serviÃ§os do recibo ---------- */
 html[data-theme] .receipt-items-labels,
 html[data-theme] .receipt-item {
   display: grid;
@@ -8346,7 +8346,7 @@ html[data-theme] .bank-empty {
 }
 
 /* ============================================================
-   v49: página de login (Aurora) + correções do gate
+   v49: pÃ¡gina de login (Aurora) + correÃ§Ãµes do gate
    ============================================================ */
 
 html[data-theme] body.auth-locked { overflow: hidden; }
@@ -8538,7 +8538,7 @@ html[data-theme] .auth-foot {
 }
 
 /* ============================================================
-   v50: agenda da home — data antes da hora + rota Waze/Maps
+   v50: agenda da home â€” data antes da hora + rota Waze/Maps
    ============================================================ */
 
 html[data-theme] a.d2-slide-card {
@@ -8560,7 +8560,7 @@ html[data-theme] .d2-slide-date {
 html[data-theme] .d2-slide-card.is-nav .d2-slide-address .ic { color: var(--accent); }
 
 /* ============================================================
-   v51: ações de editar/excluir nos cards (sem sobreposição)
+   v51: aÃ§Ãµes de editar/excluir nos cards (sem sobreposiÃ§Ã£o)
    ============================================================ */
 
 html[data-theme] .record-main {
@@ -8615,7 +8615,7 @@ html[data-theme] .client-action .icon { width: 14px; height: 14px; }
 }
 
 /* ============================================================
-   v52: agenda da home — data abaixo da hora + escolha Waze/Maps
+   v52: agenda da home â€” data abaixo da hora + escolha Waze/Maps
    ============================================================ */
 
 html[data-theme] .d2-slide-when {
@@ -8681,7 +8681,7 @@ html[data-theme] .route-option strong { font-size: 13px; font-weight: 750; lette
 html[data-theme] .route-option small { font-size: 10px; font-weight: 550; color: var(--muted); }
 
 /* ============================================================
-   v53: div da foto da conta de água -> opções câmera/galeria
+   v53: div da foto da conta de Ã¡gua -> opÃ§Ãµes cÃ¢mera/galeria
    ============================================================ */
 
 html[data-theme] .bill-preview-wrap {
@@ -8698,7 +8698,7 @@ html[data-theme] .bill-preview-wrap:focus-visible { outline: 2px solid var(--acc
 html[data-theme] .bill-preview-empty strong { color: var(--ink); }
 html[data-theme] .bill-preview-empty span { color: var(--muted); }
 
-/* v54: foto da conta — só a div abre as opções */
+/* v54: foto da conta â€” sÃ³ a div abre as opÃ§Ãµes */
 html[data-theme] .bill-preview-wrap[aria-disabled="true"] { pointer-events: none; opacity: .65; }
 
 /* ============================================================
@@ -8891,7 +8891,7 @@ html[data-theme] .agenda-card-actions .agenda-action.whats:hover { background: c
 }
 
 /* ============================================================
-   v60: home — hero Exemplo C (Aurora azul→violeta + chips vidro)
+   v60: home â€” hero Exemplo C (Aurora azulâ†’violeta + chips vidro)
    ============================================================ */
 
 html[data-theme] .d2-home { padding-top: 12px; }
@@ -9111,7 +9111,7 @@ html[data-theme] .d2-voice-row .d2-voice-btn:hover { background: var(--surface);
 }
 
 /* ============================================================
-   v61: home — cartão "Visão geral / Acesso rápido" (Exemplo C)
+   v61: home â€” cartÃ£o "VisÃ£o geral / Acesso rÃ¡pido" (Exemplo C)
    ============================================================ */
 
 html[data-theme] .d2-quick-card {
@@ -9201,7 +9201,7 @@ html[data-theme] .d2-quick-label {
 }
 
 /* ============================================================
-   v62: home — cartão "Visão geral" sobreposto ao hero azul
+   v62: home â€” cartÃ£o "VisÃ£o geral" sobreposto ao hero azul
    ============================================================ */
 
 html[data-theme] .d2-hero.d2-hero-v2 { padding-bottom: 40px; }
@@ -9223,7 +9223,7 @@ html[data-theme] .d2-voice-row { margin-top: 12px; }
 }
 
 /* ============================================================
-   v64: home — mais respiro entre os elementos do hero
+   v64: home â€” mais respiro entre os elementos do hero
    ============================================================ */
 
 html[data-theme] .d2-hero.d2-hero-v2 {
@@ -9235,7 +9235,7 @@ html[data-theme] .d2-hero-v2 .d2-hero-amount { margin-top: 13px; }
 html[data-theme] .d2-hero-v2 .d2-hero-sub { margin-top: 9px; }
 html[data-theme] .d2-hero-v2 .d2-hero-chips { margin-top: 24px; }
 
-/* v65: mais margem no topo do cartão Visão geral (sobreposição mais suave) */
+/* v65: mais margem no topo do cartÃ£o VisÃ£o geral (sobreposiÃ§Ã£o mais suave) */
 html[data-theme] .d2-quick-card {
   margin-top: -14px;
 }
@@ -9243,13 +9243,13 @@ html[data-theme] .d2-quick-card {
   html[data-theme] .d2-quick-card { margin-top: -12px; }
 }
 
-/* v65: hero sem marca central (só engrenagem à esquerda e ações à direita) */
+/* v65: hero sem marca central (sÃ³ engrenagem Ã  esquerda e aÃ§Ãµes Ã  direita) */
 html[data-theme] .d2-hero-top {
   grid-template-columns: auto 1fr;
 }
 
 /* ============================================================
-   v69: home — busca global no topo do hero
+   v69: home â€” busca global no topo do hero
    ============================================================ */
 
 html[data-theme] .d2-hero-v2 .d2-search {
@@ -9429,7 +9429,7 @@ html[data-theme] .d2-hero-v2 .d2-search input::-ms-reveal {
   html[data-theme] .d2-hero-v2 .d2-search input[type="text"] { font-size: 11.5px; }
 }
 
-/* v73: botão + do dock maior */
+/* v73: botÃ£o + do dock maior */
 html[data-theme] .bottom-nav .bottom-new {
   width: 66px;
   height: 66px;
@@ -9443,7 +9443,7 @@ html[data-theme] .bottom-nav .bottom-new .bottom-new-inner .ic {
 }
 
 /* ============================================================
-   v76: financeiro — escolher dia/mes/ano (ate hoje)
+   v76: financeiro â€” escolher dia/mes/ano (ate hoje)
    ============================================================ */
 
 html[data-theme] .finance-filter-group.finance-period-group {
@@ -9536,7 +9536,7 @@ html[data-theme] .d2-hero-v2 .d2-search .d2-search-input:focus {
 }
 
 /* ============================================================
-   v81: home — elementos da tela inicial subindo e aparecendo
+   v81: home â€” elementos da tela inicial subindo e aparecendo
    ============================================================ */
 
 html[data-theme] body.home-entering #view-home .d2-hero.d2-hero-v2 {
@@ -9593,7 +9593,7 @@ html[data-theme] body.home-entering #view-home .team-home-card:not([hidden]) {
 }
 
 /* ============================================================
-   v82: perfil do cliente — excluir itens com confirmação
+   v82: perfil do cliente â€” excluir itens com confirmaÃ§Ã£o
    ============================================================ */
 
 html[data-theme] .bank-row {
@@ -9627,14 +9627,14 @@ html[data-theme] .bank-del:hover { color: var(--danger); background: var(--dange
 html[data-theme] .bank-del:active { transform: scale(.92); }
 html[data-theme] .bank-del:focus-visible { outline: 2px solid var(--danger); outline-offset: -3px; border-radius: 0 14px 14px 0; }
 
-/* v83: lembretes da agenda — texto alinhado a esquerda no mobile */
+/* v83: lembretes da agenda â€” texto alinhado a esquerda no mobile */
 @media (max-width: 720px) {
   html[data-theme] .agenda-tools { align-items: stretch; }
   html[data-theme] .agenda-tools-text { flex: 0 0 auto; width: 100%; min-width: 0; text-align: left; }
   html[data-theme] .agenda-tools .btn { align-self: flex-start; }
 }
 
-/* v85: perfil do cliente — rodape do modal bem formado no mobile */
+/* v85: perfil do cliente â€” rodape do modal bem formado no mobile */
 @media (max-width: 620px) {
   html[data-theme] .client-bank-modal .modal-actions-split {
     display: grid;
@@ -9878,7 +9878,7 @@ html[data-theme] .doc-color-custom.is-active {
 }
 html[data-theme] .doc-color-field .field-hint { margin: 0; }
 
-/* Cabeçalho comum dos 3 documentos */
+/* CabeÃ§alho comum dos 3 documentos */
 html body.doc-custom-color #view-novo #paper .doc-company-name,
 html body.doc-custom-color #view-novo #paper .doc-tagline,
 html body.doc-custom-color .receipt-paper .doc-company-name,
@@ -9903,7 +9903,7 @@ html body.doc-custom-color .receipt-paper .doc-date-badge .doc-icon,
 html body.doc-custom-color .budget-paper .doc-date-badge .doc-icon,
 html body.doc-custom-color .paper.export-mode .doc-date-badge .doc-icon { stroke: var(--doc-accent); }
 
-/* Laudo: o papel .laudo-paper usa as variáveis --doc-* com fallback original no bloco v93. */
+/* Laudo: o papel .laudo-paper usa as variÃ¡veis --doc-* com fallback original no bloco v93. */
 
 /* Recibo */
 html body.doc-custom-color .receipt-paper .doc-company-name,
@@ -9927,7 +9927,7 @@ html body.doc-custom-color .receipt-paper .receipt-item-row:nth-child(even) { ba
 html body.doc-custom-color .receipt-paper .receipt-warranty { background: var(--doc-note); border-color: var(--doc-note-border); }
 html body.doc-custom-color .receipt-paper .receipt-warranty strong { color: var(--doc-deep); }
 
-/* Orçamento */
+/* OrÃ§amento */
 html body.doc-custom-color .budget-paper .doc-company-name,
 html body.doc-custom-color .budget-paper .doc-tagline,
 html body.doc-custom-color .budget-paper .client-name,
@@ -9943,7 +9943,7 @@ html body.doc-custom-color .budget-paper .receipt-band { background: var(--doc-b
 html body.doc-custom-color .budget-paper .budget-total-band { background: var(--doc-band); color: var(--doc-on-accent); }
 
 /* ============================================================
-   v88: PC — mesma ideia do celular (shell centrado + dock)
+   v88: PC â€” mesma ideia do celular (shell centrado + dock)
    ============================================================ */
 
 html[data-theme] .app-header { display: none !important; }
@@ -9978,7 +9978,7 @@ html[data-theme] body.view-orcamento .bottom-nav { display: none !important; }
 }
 
 /* ============================================================
-   v89: PC — home em largura total (hero + cartões) e ajustes
+   v89: PC â€” home em largura total (hero + cartÃµes) e ajustes
    ============================================================ */
 
 html[data-theme] .d2-desktop-cta { display: none; }
@@ -10478,8 +10478,8 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 }
 
 /* ============================================================
-   v97: Laudo técnico — visual editorial e sobrio (sem cartões
-   arredondados), sem forma de pagamento, com quebra no relatório
+   v97: Laudo tÃ©cnico â€” visual editorial e sobrio (sem cartÃµes
+   arredondados), sem forma de pagamento, com quebra no relatÃ³rio
    ============================================================ */
 .paper.laudo-paper {
   --l-accent: var(--doc-accent, #0B5FAE);
@@ -10503,7 +10503,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 }
 .paper.laudo-paper .doc-date-badge .doc-icon { stroke: var(--l-accent); }
 
-/* Masthead / título */
+/* Masthead / tÃ­tulo */
 .paper.laudo-paper .doc-title.laudo-band {
   height: auto;
   margin-top: 6pt;
@@ -10618,7 +10618,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 .paper.laudo-paper .client-contact span { overflow: hidden; text-overflow: ellipsis; }
 .paper.laudo-paper .client-contact .doc-icon { width: 8.6pt; height: 8.6pt; margin-top: .9pt; }
 
-/* Seções com fio e marcador */
+/* SeÃ§Ãµes com fio e marcador */
 .paper.laudo-paper .doc-section {
   margin-top: 9.5pt;
   border: 0;
@@ -10715,7 +10715,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
   letter-spacing: .005em;
 }
 
-/* Assinatura sóbria, ao final do documento */
+/* Assinatura sÃ³bria, ao final do documento */
 .paper.laudo-paper .doc-signature.laudo-signature {
   margin-top: 14pt;
   display: flex; align-items: flex-end; justify-content: space-between; gap: 16pt;
@@ -10738,7 +10738,7 @@ html[data-theme] .client-picker-empty span { font-size: 11.5px; line-height: 1.4
 .paper.laudo-paper .laudo-signature .sign-cnpj { margin-top: .6pt; font-size: 7.4pt; line-height: 9pt; color: #677B8D; }
 .paper.laudo-paper .doc-footer { color: #677B8D; font-size: 8pt; font-weight: 600; letter-spacing: .02em; }
 
-/* Compactação para caber em uma página */
+/* CompactaÃ§Ã£o para caber em uma pÃ¡gina */
 .paper.laudo-paper.tight .doc-title.laudo-band { margin-top: 4pt; padding: 6pt 0 5.5pt; }
 .paper.laudo-paper.tight .laudo-band-title { font-size: 15pt; line-height: 15.6pt; }
 .paper.laudo-paper.tight .laudo-band-left { gap: 1pt; }
@@ -11068,3 +11068,662 @@ body.auth-locked .mobile-bar { visibility: hidden !important; pointer-events: no
   html[data-theme] #view-novo .wizard-actions .btn { padding: 0 8px; font-size: 11.5px; gap: 5px; }
   html[data-theme] #view-novo .wizard-actions #wizardBack { width: 38px; }
 }
+
+/* ============================================================
+      v101: Orcamento no modelo compacto A4 (contas existentes)
+   ============================================================ */
+html[data-theme] #orcamentoPaymentField[hidden] { display: none !important; }
+html[data-theme] .budget-payment-field .payment-grid { margin-top: 7px; }
+html[data-theme] .budget-payment-field .pay-chip { min-height: 38px; padding: 7px 10px; font-size: 12px; }
+html[data-theme] .budget-payment-field .field-hint { margin: 6px 0 0; }
+html[data-theme] .budget-payment-field .custom-payment { margin-top: 9px; }
+
+.paper.budget-paper.budget-model {
+  padding: 28pt 36pt 0;
+  font-size: 8pt;
+  line-height: 1.25;
+  color: #000;
+  background: #fff;
+}
+.budget-paper.budget-model .budget-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9pt;
+  padding-bottom: 7pt;
+  border-bottom: 1pt solid #2E75B6;
+}
+.budget-paper.budget-model .budget-logo-wrap {
+  width: 94pt;
+  flex: none;
+  min-height: 42pt;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.budget-paper.budget-model .budget-head .doc-logo {
+  position: static;
+  left: auto;
+  top: auto;
+  width: auto !important;
+  height: auto !important;
+  max-width: 94pt;
+  max-height: 42pt;
+  object-fit: contain;
+  object-position: left top;
+  display: block;
+}
+.budget-paper.budget-model .budget-company { flex: 1; min-width: 0; }
+.budget-paper.budget-model .budget-company-name {
+  font-size: 17pt;
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -.01em;
+  color: #2E75B6;
+  text-transform: uppercase;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.budget-paper.budget-model .budget-company-line {
+  margin-top: 1.4pt;
+  font-size: 7.1pt;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #1F3864;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.budget-paper.budget-model .budget-tagline {
+  margin-top: 3.5pt;
+  font-size: 7pt;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.3;
+  color: #333;
+}
+.budget-paper.budget-model .budget-head-right {
+  flex: none;
+  width: 132pt;
+  text-align: right;
+  font-size: 7pt;
+  line-height: 1.5;
+  color: #000;
+}
+.budget-paper.budget-model .budget-head-date { font-size: 7.5pt; font-weight: 700; margin-bottom: 1pt; }
+.budget-paper.budget-model [hidden] { display: none !important; }
+
+.budget-paper.budget-model .budget-title-band {
+  margin-top: 9pt;
+  min-height: 20.5pt;
+  padding: 4.5pt 7pt;
+  background: #1F3864;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12pt;
+}
+.budget-paper.budget-model .budget-title {
+  font-size: 10pt;
+  font-weight: 800;
+  line-height: 12pt;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.budget-paper.budget-model .budget-title-validity {
+  flex: none;
+  font-size: 8pt;
+  font-weight: 600;
+  line-height: 10pt;
+  white-space: nowrap;
+}
+
+.budget-paper.budget-model .budget-sec { margin-top: 8pt; }
+.budget-paper.budget-model .budget-sec-head {
+  min-height: 15.5pt;
+  padding: 3.5pt 7pt;
+  background: #44546A;
+  color: #fff;
+  font-size: 8pt;
+  font-weight: 800;
+  line-height: 9pt;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+  display: flex;
+  align-items: center;
+  gap: 4pt;
+}
+
+/* 1. Cliente e local */
+.budget-paper.budget-model .budget-info-table { border: .5pt solid #BFBFBF; border-top: 0; }
+.budget-paper.budget-model .budget-info-row { display: grid; border-top: .5pt solid #BFBFBF; min-height: 16.5pt; }
+.budget-paper.budget-model .budget-info-row:first-child { border-top: 0; }
+.budget-paper.budget-model .budget-info-row.client-row { grid-template-columns: 58pt minmax(0, 1.65fr) 48pt minmax(0, 1fr); }
+.budget-paper.budget-model .budget-info-row.address-row { grid-template-columns: 58pt minmax(0, 1fr); }
+.budget-paper.budget-model .budget-info-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 16.5pt;
+  padding: 3pt 5pt;
+  border-left: .5pt solid #BFBFBF;
+  font-size: 8pt;
+  line-height: 10pt;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.budget-paper.budget-model .budget-info-cell:first-child { border-left: 0; }
+.budget-paper.budget-model .budget-info-cell.label { font-weight: 700; white-space: nowrap; }
+.budget-paper.budget-model .budget-info-cell.tabular { font-variant-numeric: tabular-nums; }
+
+/* 2. Escopo */
+.budget-paper.budget-model .budget-scope { padding-top: 4pt; font-size: 8pt; line-height: 11pt; color: #000; }
+.budget-paper.budget-model .budget-scope p { margin: 0; }
+.budget-paper.budget-model .budget-scope p strong { font-weight: 700; }
+.budget-paper.budget-model .budget-scope ul { margin: 3pt 0 0; padding: 0; list-style: none; }
+.budget-paper.budget-model .budget-scope li { position: relative; padding-left: 9pt; line-height: 10.5pt; }
+.budget-paper.budget-model .budget-scope li::before { content: "\2022"; position: absolute; left: 0; top: 0; font-weight: 700; }
+
+/* 3. Investimento */
+.budget-paper.budget-model .budget-invest-table { border: .5pt solid #BFBFBF; border-top: 0; }
+.budget-paper.budget-model .budget-invest-head,
+.budget-paper.budget-model .budget-inv-row,
+.budget-paper.budget-model .budget-invest-total-row,
+.budget-paper.budget-model .budget-invest-grand-total { display: grid; grid-template-columns: 36pt minmax(0, 1fr) 100pt; align-items: stretch; }
+.budget-paper.budget-model .budget-invest-head {
+  background: #44546A;
+  color: #fff;
+  font-size: 8pt;
+  font-weight: 700;
+  line-height: 9.5pt;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.budget-paper.budget-model .budget-invest-head span {
+  display: flex;
+  align-items: center;
+  padding: 4.5pt 5pt;
+  border-left: .5pt solid rgba(191,191,191,.65);
+}
+.budget-paper.budget-model .budget-invest-head span:first-child { border-left: 0; }
+.budget-paper.budget-model .budget-invest-head span:last-child { justify-content: flex-end; padding-right: 7pt; }
+.budget-paper.budget-model .budget-inv-row { border-top: .5pt solid #BFBFBF; font-size: 8pt; line-height: 10.5pt; }
+.budget-paper.budget-model .budget-inv-row > span { min-width: 0; padding: 4.5pt 5pt; border-left: .5pt solid #BFBFBF; }
+.budget-paper.budget-model .budget-inv-row > span:first-child { border-left: 0; }
+.budget-paper.budget-model .budget-inv-item { font-variant-numeric: tabular-nums; }
+.budget-paper.budget-model .budget-inv-desc { font-weight: 600; overflow-wrap: anywhere; }
+.budget-paper.budget-model .budget-inv-desc strong { font-weight: 700; }
+.budget-paper.budget-model .budget-inv-detail { font-weight: 400; color: #333; }
+.budget-paper.budget-model .budget-inv-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-right: 7pt !important; }
+.budget-paper.budget-model .budget-inv-empty { color: #666; font-weight: 400; }
+.budget-paper.budget-model .budget-invest-total-row { border-top: .5pt solid #BFBFBF; font-size: 8pt; line-height: 11pt; }
+.budget-paper.budget-model .budget-invest-total-row .budget-invest-total-label { grid-column: 1 / 3; text-align: right; padding: 3.5pt 10pt 3.5pt 5pt; color: #333; }
+.budget-paper.budget-model .budget-invest-total-row strong { grid-column: 3; text-align: right; padding: 3.5pt 7pt 3.5pt 5pt; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.budget-paper.budget-model .budget-invest-grand-total {
+  border-top: .5pt solid #BFBFBF;
+  background: #D9E2F3;
+  font-weight: 700;
+}
+.budget-paper.budget-model .budget-invest-grand-total span {
+  grid-column: 1 / 3;
+  display: flex;
+  align-items: center;
+  padding: 4pt 7pt 4pt 5pt;
+  font-size: 8pt;
+  letter-spacing: .01em;
+  text-transform: uppercase;
+}
+.budget-paper.budget-model .budget-invest-grand-total strong {
+  grid-column: 3;
+  padding: 4pt 7pt 4pt 5pt;
+  text-align: right;
+  font-size: 9pt;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. Condicoes */
+.budget-paper.budget-model .budget-conditions {
+  margin: 4pt 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4pt;
+  font-size: 8pt;
+  line-height: 10.6pt;
+  color: #000;
+}
+.budget-paper.budget-model .budget-conditions li { position: relative; padding-left: 9pt; }
+.budget-paper.budget-model .budget-conditions li::before { content: "\2022"; position: absolute; left: 0; top: 0; font-weight: 700; }
+.budget-paper.budget-model .budget-conditions strong { font-weight: 700; }
+
+/* 5. Forma de pagamento */
+.budget-paper.budget-model .budget-payment-boxes { display: flex; flex-wrap: wrap; margin-top: 4pt; }
+.budget-paper.budget-model .budget-pay-box {
+  flex: 1 1 0;
+  min-width: 86pt;
+  min-height: 17.5pt;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4pt 5pt;
+  margin-left: -.5pt;
+  background: #F2F2F2;
+  border: .5pt solid #BFBFBF;
+  font-size: 7.5pt;
+  font-weight: 700;
+  line-height: 9.4pt;
+  text-align: center;
+  color: #000;
+  overflow-wrap: anywhere;
+}
+.budget-paper.budget-model .budget-pay-box:first-child { margin-left: 0; }
+.budget-paper.budget-model .budget-payment-note { margin: 4pt 0 0; font-size: 7pt; line-height: 9pt; color: #595959; }
+
+/* 6. Informacoes adicionais */
+.budget-paper.budget-model .budget-notes-body { padding-top: 4pt; font-size: 8pt; line-height: 11pt; color: #000; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* Assinatura e rodape */
+.budget-paper.budget-model .budget-signature {
+  margin-top: 16pt;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0;
+}
+.budget-paper.budget-model .budget-signature .sign-date { font-size: 7.5pt; font-weight: 400; line-height: 10pt; color: #000; }
+.budget-paper.budget-model .budget-signature .sign-image-wrap { height: 26pt; margin: 2pt 0 0; justify-content: center; }
+.budget-paper.budget-model .budget-signature .sign-image-wrap img { max-height: 25pt; max-width: 200pt; }
+.budget-paper.budget-model .budget-signature .sign-line { width: 245pt; margin: 4pt auto 0; border-top: .8pt solid #000; }
+.budget-paper.budget-model .budget-signature:not(.has-signature) .sign-line { margin-top: 24pt; }
+.budget-paper.budget-model .budget-signature .budget-sign-id { margin-top: 4pt; font-size: 7.5pt; line-height: 10pt; color: #000; }
+.budget-paper.budget-model .budget-signature .budget-sign-id strong { font-weight: 700; }
+.budget-paper.budget-model .doc-footer.budget-footer {
+  position: absolute;
+  left: 36pt;
+  right: 36pt;
+  bottom: 20pt;
+  padding-top: 8pt;
+  border-top: .5pt solid #BFBFBF;
+  text-align: center;
+  font-size: 7.5pt;
+  font-weight: 400;
+  line-height: 9.5pt;
+  color: #000;
+}
+
+/* Compactacao do modelo para caber em uma pagina */
+.budget-paper.budget-model.tight { padding-top: 22pt; }
+.budget-paper.budget-model.tight .budget-sec { margin-top: 5.5pt; }
+.budget-paper.budget-model.tight .budget-title-band { margin-top: 6pt; min-height: 18pt; padding: 3.5pt 6pt; }
+.budget-paper.budget-model.tight .budget-scope,
+.budget-paper.budget-model.tight .budget-conditions,
+.budget-paper.budget-model.tight .budget-notes-body { font-size: 7.6pt; line-height: 9.8pt; }
+.budget-paper.budget-model.tight .budget-scope li { line-height: 9.6pt; }
+.budget-paper.budget-model.tight .budget-inv-row { font-size: 7.6pt; line-height: 9.6pt; }
+.budget-paper.budget-model.tight .budget-inv-row > span,
+.budget-paper.budget-model.tight .budget-invest-head span,
+.budget-paper.budget-model.tight .budget-info-cell { padding-top: 3pt; padding-bottom: 3pt; }
+.budget-paper.budget-model.tight .budget-signature { margin-top: 12pt; }
+.budget-paper.budget-model.tight .budget-signature:not(.has-signature) .sign-line { margin-top: 18pt; }
+.budget-paper.budget-model.tighter { padding-top: 18pt; }
+.budget-paper.budget-model.tighter .budget-sec { margin-top: 4pt; }
+.budget-paper.budget-model.tighter .budget-title-band { margin-top: 4pt; min-height: 16pt; padding: 2.5pt 6pt; }
+.budget-paper.budget-model.tighter .budget-title { font-size: 9pt; line-height: 10pt; }
+.budget-paper.budget-model.tighter .budget-company-name { font-size: 14.5pt; }
+.budget-paper.budget-model.tighter .budget-scope,
+.budget-paper.budget-model.tighter .budget-conditions,
+.budget-paper.budget-model.tighter .budget-notes-body { font-size: 7.3pt; line-height: 9.2pt; }
+.budget-paper.budget-model.tighter .budget-scope li { line-height: 9pt; }
+.budget-paper.budget-model.tighter .budget-inv-row { font-size: 7.3pt; line-height: 9pt; }
+.budget-paper.budget-model.tighter .budget-inv-row > span,
+.budget-paper.budget-model.tighter .budget-invest-head span,
+.budget-paper.budget-model.tighter .budget-info-cell { padding-top: 2.2pt; padding-bottom: 2.2pt; }
+.budget-paper.budget-model.tighter .budget-signature { margin-top: 8pt; }
+.budget-paper.budget-model.tighter .budget-signature:not(.has-signature) .sign-line { margin-top: 13pt; }
+
+/* ============================================================
+   v101: Dia da semana em destaque no bloco de data da agenda
+   ============================================================ */
+html[data-theme] .agenda-time-block .agenda-weekday {
+  order: 1;
+  margin-top: 0;
+  max-width: 100%;
+  font-size: 9.2px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 1.06;
+  color: var(--accent);
+  text-transform: lowercase;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[data-theme] .agenda-time-block > span:not(.agenda-weekday) {
+  order: 2;
+  font-size: 8.4px;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  line-height: 1.15;
+  color: var(--ink-2);
+}
+html[data-theme] .agenda-time-block > strong {
+  order: 3;
+  margin-top: 1px;
+  font-size: 8.8px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  line-height: 1.05;
+  color: var(--muted);
+}
+@media (max-width: 400px) {
+  html[data-theme] .agenda-time-block .agenda-weekday { font-size: 8.8px; line-height: 1.04; }
+  html[data-theme] .agenda-time-block > span:not(.agenda-weekday) { font-size: 7.8px; }
+  html[data-theme] .agenda-time-block > strong { font-size: 8.2px; }
+}
+
+/* ============================================================
+   v101: Termo de ciencia e responsabilidade
+   ============================================================ */
+html[data-theme] .d2-quick-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html[data-theme] .d2-quick.t-termos { --tint: var(--ok); }
+html[data-theme] body.home-entering #view-home .d2-quick-card .d2-quick:nth-child(5) { animation-delay: .37s; }
+@media (max-width: 480px) {
+  html[data-theme] .d2-quick-grid { gap: 6px; }
+  html[data-theme] .d2-quick { padding: 9px 1px 8px; }
+  html[data-theme] .d2-quick-ico { width: 29px; height: 29px; border-radius: 10px; }
+  html[data-theme] .d2-quick-ico .ic { width: 15px; height: 15px; }
+  html[data-theme] .d2-quick strong { font-size: 18px; }
+  html[data-theme] .d2-quick-label { font-size: 7px; letter-spacing: .015em; }
+}
+@media (max-width: 380px) {
+  html[data-theme] .d2-quick-grid { gap: 5px; }
+  html[data-theme] .d2-quick { padding: 8px 1px 7px; }
+  html[data-theme] .d2-quick-ico { width: 27px; height: 27px; border-radius: 9px; }
+  html[data-theme] .d2-quick-ico .ic { width: 14px; height: 14px; }
+  html[data-theme] .d2-quick strong { font-size: 17px; }
+  html[data-theme] .d2-quick-label { font-size: 6.7px; letter-spacing: .015em; }
+}
+
+html[data-theme] #docChoiceDialog .doc-choice:last-child:nth-child(odd) { grid-column: 1 / -1; }
+html[data-theme] .record-thumb.termo-thumb {
+  background: color-mix(in srgb, var(--ok) 14%, var(--surface-2));
+  color: var(--ok);
+}
+html[data-theme] .pill-soft.pill-termo {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+html[data-theme] .d2-search-item-ico.is-termo {
+  background: color-mix(in srgb, var(--ok) 14%, transparent);
+  color: var(--ok);
+}
+html[data-theme] .termo-form-card { margin-top: 2px; }
+html[data-theme] .termo-actions #termoDownload { margin-left: auto; }
+html[data-theme] .termo-text-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+html[data-theme] .termo-text-head label { margin: 0; }
+html[data-theme] .termo-text-head .link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+html[data-theme] #termoClosePreviewBtn { display: none; }
+html[data-theme] body.view-termo .bottom-nav { display: none !important; }
+@media (max-width: 1099px) {
+  html[data-theme] #termoClosePreviewBtn { display: grid; }
+}
+@media (max-width: 900px) {
+  html[data-theme] body.view-termo .wizard-actions { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  html[data-theme] body.view-termo .app-main { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 901px) {
+  html[data-theme] body.view-termo .app-main {
+    width: min(1320px, 100%);
+    padding: 20px 28px 32px;
+  }
+}
+@media (max-width: 700px) {
+  html[data-theme] .termo-actions .btn { flex: 1; }
+  html[data-theme] .termo-actions [data-nav="termos"] {
+    flex: 0 0 auto;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  html[data-theme] .termo-actions [data-nav="termos"] span { display: none; }
+  html[data-theme] .termo-actions #termoDownload { margin-left: 0; }
+}
+
+/* Papel A4 do termo */
+.paper.termo-paper {
+  padding: 30pt 48pt 0;
+  color: #17222D;
+  background: #fff;
+  font-size: 8.8pt;
+  line-height: 1.35;
+  --t-accent: var(--doc-accent, #0B5FAE);
+  --t-soft: var(--doc-soft, #EAF3FD);
+  --t-tint: var(--doc-tint, #F7FAFD);
+  --t-border: var(--doc-border, #D5E2EC);
+  --t-line: var(--doc-line, #DCE5EE);
+  --t-deep: var(--doc-deep, #0B3F78);
+}
+.termo-paper .doc-head { height: 106pt; }
+.termo-paper .doc-company-name { color: var(--t-accent); }
+.termo-paper .doc-tagline { color: var(--t-accent); font-weight: 600; letter-spacing: .005em; }
+.termo-paper .doc-icon { stroke: var(--t-accent); }
+.termo-paper .doc-date-badge {
+  background: var(--t-tint);
+  border: .6pt solid var(--t-border);
+  border-radius: 2pt;
+  color: var(--t-accent);
+  font-weight: 700;
+}
+.termo-paper .doc-date-badge .doc-icon { stroke: var(--t-accent); }
+
+.termo-paper .termo-band {
+  margin-top: 2pt;
+  padding: 8pt 11pt;
+  border-radius: 3pt;
+  background: var(--doc-band, linear-gradient(118deg, #0B5FAE 0%, #1E7FE0 100%));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12pt;
+}
+.termo-paper .termo-band-title {
+  min-width: 0;
+  font-size: 11pt;
+  font-weight: 800;
+  letter-spacing: .055em;
+  line-height: 13pt;
+  text-transform: uppercase;
+}
+.termo-paper .termo-band-number {
+  flex: none;
+  padding: 3.5pt 8pt;
+  border-radius: 999pt;
+  background: rgba(255, 255, 255, .16);
+  border: .6pt solid rgba(255, 255, 255, .32);
+  font-size: 8.5pt;
+  font-weight: 750;
+  line-height: 11pt;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.termo-paper .termo-id {
+  margin-top: 10pt;
+  border: .7pt solid var(--t-border);
+  border-radius: 4pt;
+  overflow: hidden;
+  background: #fff;
+}
+.termo-paper .termo-id-row { padding: 6pt 9pt; border-top: .6pt solid var(--t-line); }
+.termo-paper .termo-id-row:first-child { border-top: 0; background: var(--t-tint); }
+.termo-paper .termo-id-row.three {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, .92fr);
+  gap: 0;
+  padding: 0;
+}
+.termo-paper .termo-id-row.three > div {
+  min-width: 0;
+  padding: 6pt 9pt;
+  border-left: .6pt solid var(--t-line);
+}
+.termo-paper .termo-id-row.three > div:first-child { border-left: 0; }
+.termo-paper .termo-label {
+  display: block;
+  font-size: 6.4pt;
+  font-weight: 800;
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  line-height: 8.2pt;
+  color: var(--t-accent);
+}
+.termo-paper .termo-id-row strong,
+.termo-paper .termo-id-row.single > span:not(.termo-label),
+.termo-paper .termo-id-row.three > div > span:not(.termo-label),
+.termo-paper .termo-id-row .termo-id-date > span:not(.termo-label) {
+  display: block;
+  margin-top: 1.8pt;
+  font-size: 8.7pt;
+  line-height: 11.2pt;
+  color: #15222E;
+  overflow-wrap: anywhere;
+}
+.termo-paper .termo-id-row strong { font-weight: 750; }
+.termo-paper .termo-id-row .termo-id-date > span:not(.termo-label) { font-weight: 650; font-variant-numeric: tabular-nums; }
+.termo-paper .termo-id-row.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86pt;
+  gap: 10pt;
+  align-items: start;
+}
+
+.termo-paper .termo-body-section { margin-top: 11pt; }
+.termo-paper .termo-body-head {
+  display: flex;
+  align-items: center;
+  gap: 5pt;
+  padding-bottom: 3.5pt;
+  border-bottom: .8pt solid var(--t-line);
+  font-size: 7.6pt;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  line-height: 9.5pt;
+  color: var(--t-accent);
+}
+.termo-paper .termo-body-head::before {
+  content: "";
+  width: 4pt;
+  height: 4pt;
+  flex: none;
+  background: var(--t-accent);
+}
+.termo-paper .termo-body {
+  padding-top: 6pt;
+  font-size: 8.9pt;
+  line-height: 12.8pt;
+  color: #172430;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.termo-paper .termo-body p { margin: 0; white-space: normal; }
+.termo-paper .termo-body p + p { margin-top: 5pt; }
+.termo-paper .termo-body .termo-empty { color: #8A96A3; }
+
+.termo-paper .termo-signature { margin-top: 16pt; text-align: left; }
+.termo-paper .termo-sign-date {
+  margin-bottom: 10pt;
+  font-size: 8.6pt;
+  font-weight: 600;
+  line-height: 11pt;
+  color: #25364A;
+}
+.termo-paper .termo-sign-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 26pt;
+  align-items: end;
+}
+.termo-paper .termo-sign-col { min-width: 0; text-align: center; }
+.termo-paper .termo-sign-space {
+  height: 32pt;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.termo-paper .termo-sign-space .sign-image-wrap { width: 100%; height: 30pt; margin: 0; }
+.termo-paper .termo-sign-space .sign-image-wrap img { max-width: 175pt; max-height: 28pt; }
+.termo-paper .termo-sign-col .sign-line { width: 100%; margin: 0; border-top: .8pt solid #22303C; }
+.termo-paper .termo-sign-col strong {
+  display: block;
+  margin-top: 3pt;
+  font-size: 8.6pt;
+  font-weight: 800;
+  line-height: 10.4pt;
+  color: #162636;
+  overflow-wrap: anywhere;
+}
+.termo-paper .termo-sign-col > span:not(.termo-label) {
+  display: block;
+  margin-top: .8pt;
+  font-size: 7.8pt;
+  line-height: 9.6pt;
+  color: #526476;
+  overflow-wrap: anywhere;
+}
+.termo-paper .doc-footer {
+  position: absolute;
+  left: 48pt;
+  right: 48pt;
+  bottom: 20pt;
+  padding-top: 7pt;
+  border-top: .6pt solid #D8E1E8;
+  text-align: center;
+  font-size: 7.3pt;
+  font-weight: 400;
+  line-height: 9pt;
+  color: #5D6C79;
+}
+
+.termo-paper.tight { padding-top: 22pt; }
+.termo-paper.tight .termo-band { padding: 6pt 10pt; }
+.termo-paper.tight .termo-id { margin-top: 7pt; }
+.termo-paper.tight .termo-id-row { padding-top: 4.5pt; padding-bottom: 4.5pt; }
+.termo-paper.tight .termo-id-row.three { padding: 0; }
+.termo-paper.tight .termo-id-row.three > div { padding-top: 4.5pt; padding-bottom: 4.5pt; }
+.termo-paper.tight .termo-body-section { margin-top: 8pt; }
+.termo-paper.tight .termo-body { padding-top: 4.5pt; font-size: 8.4pt; line-height: 11.6pt; }
+.termo-paper.tight .termo-body p + p { margin-top: 3.5pt; }
+.termo-paper.tight .termo-signature { margin-top: 11pt; }
+.termo-paper.tight .termo-sign-date { margin-bottom: 6pt; }
+.termo-paper.tight .termo-sign-space { height: 26pt; }
+.termo-paper.tight .termo-sign-space .sign-image-wrap { height: 24pt; }
+.termo-paper.tight .termo-sign-space .sign-image-wrap img { max-height: 23pt; }
+
+.termo-paper.tighter { padding-top: 18pt; }
+.termo-paper.tighter .termo-body-head { font-size: 7.2pt; padding-bottom: 2.5pt; }
+.termo-paper.tighter .termo-body { font-size: 7.9pt; line-height: 10.8pt; }
+.termo-paper.tighter .termo-body p + p { margin-top: 2.6pt; }
+.termo-paper.tighter .termo-signature { margin-top: 8pt; }
+.termo-paper.tighter .termo-sign-date { margin-bottom: 4pt; }
+.termo-paper.tighter .termo-sign-space { height: 22pt; }
+.termo-paper.tighter .termo-sign-space .sign-image-wrap { height: 20pt; }
+.termo-paper.tighter .termo-sign-space .sign-image-wrap img { max-height: 19pt; }

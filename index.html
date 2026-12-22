@@ -220,6 +220,11 @@
               <strong id="homeClientesCount">0</strong>
               <span class="d2-quick-label">Clientes</span>
             </button>
+            <button type="button" class="d2-quick t-termos" data-quick-create="termo" aria-label="Abrir termos">
+              <span class="d2-quick-ico"><svg class="ic"><use href="#i-shield"/></svg></span>
+              <strong id="homeTermosCount">0</strong>
+              <span class="d2-quick-label">Termos</span>
+            </button>
           </div>
         </section>
 
@@ -869,6 +874,25 @@
                 </div>
               </div>
 
+              <div class="field budget-payment-field" id="orcamentoPaymentField" hidden>
+                <label>Formas de pagamento</label>
+                <div class="payment-grid" id="budgetPaymentGrid">
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Pix" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Pix</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Dinheiro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Dinheiro</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Transferência bancária" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Transferência bancária</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Cartão de crédito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de crédito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Cartão de débito" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão de débito</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Cartão parcelado" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Cartão parcelado</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Boleto" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Boleto</span></label>
+                  <label class="pay-chip pay-chip-multi"><input type="checkbox" name="budgetPaymentModes" value="Outro" /><span class="pay-check"><svg class="icon"><use href="#i-check"/></svg></span><span>Outro</span></label>
+                </div>
+                <div class="field custom-payment" id="budgetPaymentCustomWrap" hidden>
+                  <label for="orcamentoPaymentCustom">Descreva a forma de pagamento</label>
+                  <input id="orcamentoPaymentCustom" type="text" maxlength="60" placeholder="Ex.: 2x no cartão + Pix" autocomplete="off" />
+                </div>
+                <p class="field-hint">Escolha uma ou mais formas de pagamento que aparecerão no orçamento.</p>
+              </div>
+
               <div class="grid-2">
                 <div class="field">
                   <label for="orcamentoCity">Cidade (assinatura)</label>
@@ -876,8 +900,8 @@
                   <p class="cep-status geo-city-status" id="orcamentoCityGeoStatus" hidden></p>
                 </div>
                 <div class="field span-2">
-                  <label for="orcamentoNotes">Relatório / observações</label>
-                  <textarea id="orcamentoNotes" rows="4" maxlength="900" placeholder="Ex.: orçamento para o serviço de caça vazamentos, orçamento para conserto do vazamento será passado após encontrar o vazamento..."></textarea>
+                  <label for="orcamentoNotes">Informações adicionais</label>
+                  <textarea id="orcamentoNotes" rows="4" maxlength="900" placeholder="Ex.: condições especiais, recomendações, observações sobre o orçamento..."></textarea>
                 </div>
               </div>
 
@@ -990,7 +1014,7 @@
                 </div>
 
                 <section class="doc-section budget-notes" id="budgetNotesSection">
-                  <div class="section-head">Relatório</div>
+                  <div class="section-head">Informações adicionais</div>
                   <div class="section-body">
                     <div class="additional-value" id="budgetNotes"></div>
                   </div>
@@ -1012,6 +1036,227 @@
             </div>
           </div>
           <p class="preview-foot" id="budgetPreviewFoot">O PDF será gerado exatamente como exibido acima.</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ================= TERMOS ================= -->
+    <section class="view" id="view-termos" data-view="termos" hidden>
+      <div class="page-head">
+        <div>
+          <span class="page-eyebrow">Documentos</span>
+          <h1>Termos</h1>
+          <p>Termos de ciência e responsabilidade salvos neste aparelho.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="termosNewBtn">
+          <svg class="icon"><use href="#i-plus"/></svg>
+          <span>Novo termo</span>
+        </button>
+      </div>
+      <div class="toolbar">
+        <label class="search-box">
+          <svg class="icon"><use href="#i-search"/></svg>
+          <input type="search" id="termosSearch" placeholder="Buscar por cliente, número ou serviço" autocomplete="off" />
+        </label>
+        <span class="toolbar-count" id="termosCount"></span>
+      </div>
+      <div class="record-grid" id="termosList"></div>
+    </section>
+
+    <!-- ================= NOVO TERMO ================= -->
+    <section class="view" id="view-termo" data-view="termo" hidden>
+      <div class="wizard-shell">
+        <div class="wizard-main">
+          <div class="wizard-top">
+            <button type="button" class="link-btn" data-nav="termos"><svg class="icon"><use href="#i-arrow-left"/></svg> Termos</button>
+            <span class="wizard-status" id="termoStatus">Novo termo</span>
+            <button type="button" class="btn btn-ghost btn-sm wizard-preview-btn" id="termoPreviewBtn"><svg class="icon"><use href="#i-eye"/></svg><span>Prévia</span></button>
+          </div>
+
+          <form id="termoForm" class="card termo-form-card" novalidate autocomplete="on">
+            <div class="card-head">
+              <span class="card-icon"><svg class="icon"><use href="#i-shield"/></svg></span>
+              <div>
+                <h2>Dados do termo</h2>
+                <p>Cliente, serviço e texto enviados após o atendimento</p>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="field saved-client-field">
+                <label for="termoClientPickerBtn">Cliente já salvo</label>
+                <select id="termoClientSelect" hidden>
+                  <option value="">Novo cliente</option>
+                </select>
+                <button type="button" class="client-picker-trigger" id="termoClientPickerBtn" data-client-picker="termoClientSelect" aria-haspopup="dialog">
+                  <span class="client-picker-value">Novo cliente</span>
+                  <span class="client-picker-go"><svg class="icon"><use href="#i-search"/></svg><span>Pesquisar</span></span>
+                </button>
+              </div>
+
+              <div class="grid-2">
+                <div class="field span-2">
+                  <label for="termoClientName">Cliente <span class="req">*</span></label>
+                  <input id="termoClientName" type="text" maxlength="80" placeholder="Ex.: José Rocha de Aguiar" autocomplete="name" />
+                </div>
+                <div class="field">
+                  <label for="termoClientDoc">CPF ou CNPJ</label>
+                  <input id="termoClientDoc" type="text" inputmode="numeric" maxlength="22" placeholder="000.000.000-00 ou 00.000.000/0000-00" />
+                </div>
+                <div class="field">
+                  <label for="termoClientPhone">WhatsApp / telefone</label>
+                  <input id="termoClientPhone" type="tel" maxlength="30" placeholder="(16) 99999-9999" autocomplete="tel" />
+                </div>
+                <div class="field span-2">
+                  <label for="termoClientAddress">Endereço do serviço</label>
+                  <input id="termoClientAddress" type="text" maxlength="160" placeholder="Rua, número, bairro e cidade" autocomplete="street-address" />
+                </div>
+                <div class="field span-2">
+                  <label for="termoService">Serviço executado <span class="req">*</span></label>
+                  <input id="termoService" type="text" maxlength="160" placeholder="Ex.: Caça vazamento e reparo hidráulico" />
+                </div>
+                <div class="field">
+                  <label for="termoDate">Data <span class="req">*</span></label>
+                  <input id="termoDate" type="date" />
+                </div>
+                <div class="field">
+                  <label for="termoCity">Cidade (assinatura)</label>
+                  <input id="termoCity" type="text" maxlength="50" placeholder="Araraquara" autocomplete="address-level2" />
+                </div>
+                <div class="field span-2">
+                  <div class="termo-text-head">
+                    <label for="termoText">Texto do termo <span class="req">*</span></label>
+                    <button type="button" class="link-btn" id="termoRestoreText">Restaurar texto padrão</button>
+                  </div>
+                  <textarea id="termoText" rows="10" maxlength="2600" placeholder="Digite o texto do termo..."></textarea>
+                  <p class="field-hint">Separe os parágrafos com uma linha em branco. O texto já vem pronto e pode ser ajustado.</p>
+                </div>
+              </div>
+
+              <p class="field-hint recibo-hint"><svg class="icon"><use href="#i-pen"/></svg> A assinatura salva em “Minha assinatura” entra automaticamente no termo.</p>
+            </div>
+          </form>
+
+          <div class="wizard-actions termo-actions">
+            <button type="button" class="btn btn-ghost" data-nav="termos"><svg class="icon"><use href="#i-arrow-left"/></svg><span>Voltar</span></button>
+            <button type="button" class="btn btn-ghost" id="termoSave"><svg class="icon"><use href="#i-check"/></svg><span>Salvar</span></button>
+            <button type="button" class="btn btn-primary" id="termoDownload"><svg class="icon"><use href="#i-share"/></svg><span>Compartilhar</span></button>
+          </div>
+        </div>
+
+        <aside class="preview-panel" id="termoPreviewPanel" aria-label="Pré-visualização do termo">
+          <div class="preview-toolbar">
+            <div class="preview-label"><span class="live-dot"></span> Pré-visualização <span class="size-chip">A4</span></div>
+            <div class="preview-actions">
+              <button type="button" class="btn-icon" id="termoClosePreviewBtn" aria-label="Fechar pré-visualização"><svg class="icon"><use href="#i-x"/></svg></button>
+              <button type="button" class="btn btn-primary btn-sm" id="termoPreviewDownloadBtn">
+                <svg class="icon"><use href="#i-share"/></svg>
+                <span>Compartilhar</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="paper-stage" id="termoStage">
+            <div class="paper-scaler" id="termoScaler">
+              <div class="paper termo-paper" id="termoPaper" aria-label="Termo de ciência e responsabilidade">
+                <header class="doc-head">
+                  <img class="doc-logo" src="assets/logo.jpg" alt="" />
+                  <div class="doc-company">
+                    <div class="doc-company-name">GOTA CAÇA VAZAMENTOS</div>
+                    <div class="doc-company-cols">
+                      <div class="doc-company-left">
+                        <div class="company-org">G SERVICOS E CACA VAZAMENTOS LTDA</div>
+                        <div class="company-line with-gap company-cnpj">CNPJ: 29.911.934/0001-67</div>
+                        <div class="company-line company-address-1">Avenida Joaquim Alves, 47</div>
+                        <div class="company-line company-address-2">Jardim Primavera, Araraquara-SP</div>
+                        <div class="company-line company-address-3">CEP 14802-424</div>
+                      </div>
+                      <div class="doc-company-right">
+                        <div class="doc-contact-row">
+                          <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1.4"/><path d="m3.5 6 8.5 6 8.5-6"/></svg>
+                          <span class="company-email">cacavazamentoararaquara@gmail.com</span>
+                        </div>
+                        <div class="doc-contact-row">
+                          <svg class="doc-icon" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.3 4-2 1.3a12 12 0 0 0 4.7 4.7l1.3-2 4 1.3v2.6a2 2 0 0 1-2.2 2A16.8 16.8 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></svg>
+                          <span class="company-phone">+55 (16) 99220-2303</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="doc-date-badge">
+                    <svg class="doc-icon" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="1.6"/><path d="M8 2.5v4M16 2.5v4M3 9.5h18"/></svg>
+                    <span id="termoDateTop">—</span>
+                  </div>
+                  <p class="doc-tagline">Economize água, preserve seu patrimônio!</p>
+                </header>
+
+                <div class="termo-band">
+                  <div class="termo-band-title">Termo de ciência e responsabilidade</div>
+                  <div class="termo-band-number" id="termoNumberPaper">Nº —</div>
+                </div>
+
+                <div class="termo-id">
+                  <div class="termo-id-row three">
+                    <div class="termo-id-cell">
+                      <span class="termo-label">Cliente</span>
+                      <strong id="termoClientNamePaper">—</strong>
+                    </div>
+                    <div class="termo-id-cell">
+                      <span class="termo-label" id="termoClientDocLabel">CPF/CNPJ</span>
+                      <span id="termoClientDocPaper">—</span>
+                    </div>
+                    <div class="termo-id-cell">
+                      <span class="termo-label">WhatsApp</span>
+                      <span id="termoClientPhonePaper">—</span>
+                    </div>
+                  </div>
+                  <div class="termo-id-row single">
+                    <span class="termo-label">Endereço do serviço</span>
+                    <span id="termoClientAddressPaper">—</span>
+                  </div>
+                  <div class="termo-id-row split">
+                    <div>
+                      <span class="termo-label">Serviço executado</span>
+                      <strong id="termoServicePaper">—</strong>
+                    </div>
+                    <div class="termo-id-date">
+                      <span class="termo-label">Data do serviço</span>
+                      <span id="termoServiceDate">—</span>
+                    </div>
+                  </div>
+                </div>
+
+                <section class="termo-body-section">
+                  <div class="termo-body-head">Declaração e condições</div>
+                  <div class="termo-body" id="termoTextPaper"></div>
+                </section>
+
+                <div class="doc-signature termo-signature">
+                  <div class="termo-sign-date" id="termoSignDate"></div>
+                  <div class="termo-sign-grid">
+                    <div class="termo-sign-col">
+                      <div class="termo-sign-space">
+                        <div class="sign-image-wrap" id="termoSignImageWrap" hidden>
+                          <img id="termoSignature" alt="Assinatura do responsável" />
+                        </div>
+                      </div>
+                      <div class="sign-line"></div>
+                      <strong id="termoSignCompany"></strong>
+                      <span id="termoSignRole"></span>
+                    </div>
+                    <div class="termo-sign-col">
+                      <div class="termo-sign-space" aria-hidden="true"></div>
+                      <div class="sign-line"></div>
+                      <strong id="termoSignClientName">Cliente</strong>
+                      <span id="termoSignClientDoc"></span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="doc-footer" id="termoFooter">Página 1/1</div>
+              </div>
+            </div>
+          </div>
+          <p class="preview-foot" id="termoPreviewFoot">O PDF será gerado exatamente como exibido acima.</p>
         </aside>
       </div>
     </section>
@@ -1683,6 +1928,11 @@
           <span class="doc-choice-icon tone-amber"><svg class="icon"><use href="#i-calendar"/></svg></span>
           <strong>Compromisso na agenda</strong>
           <span>Cliente, horário, status e lembrete</span>
+        </button>
+        <button type="button" class="doc-choice" id="chooseTermo">
+          <span class="doc-choice-icon tone-teal"><svg class="icon"><use href="#i-shield"/></svg></span>
+          <strong>Termo de responsabilidade</strong>
+          <span>Ciência e isenção para enviar após o serviço</span>
         </button>
       </div>
     </div>

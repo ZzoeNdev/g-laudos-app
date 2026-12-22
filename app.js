@@ -12,6 +12,9 @@
   const RECIBOS_KEY = "glaudos.recibos.v1";
   const ORCAMENTOS_KEY = "glaudos.orcamentos.v1";
   const BUDGET_COUNTER_KEY = "glaudos.orcamentos.counter.v1";
+  const TERMOS_KEY = "glaudos.termos.v1";
+  const TERMO_COUNTER_KEY = "glaudos.termos.counter.v1";
+  const ACCOUNT_CREATED_KEY = "glaudos.account.createdAt.v1";
   const CLIENTES_KEY = "glaudos.clientes.v1";
   const COUNTER_KEY = "glaudos.counter.v1";
   const CEP_CACHE_KEY = "glaudos.cep.cache.v1";
@@ -108,6 +111,32 @@
     "Boleto",
     "Outro"
   ];
+  const BUDGET_PAYMENT_OPTIONS = [
+    "Pix",
+    "Dinheiro",
+    "Transferência bancária",
+    "Cartão de crédito",
+    "Cartão de débito",
+    "Cartão parcelado",
+    "Boleto",
+    "Outro"
+  ];
+  const DEFAULT_BUDGET_PAYMENT_MODES = [
+    "Pix",
+    "Dinheiro",
+    "Transferência bancária",
+    "Cartão de crédito",
+    "Cartão de débito"
+  ];
+  // Contas criadas até este momento usam o modelo compacto de orçamento.
+  const BUDGET_MODEL_CUTOFF = "2026-12-22T13:50:00Z";
+  const TERMO_DEFAULT_TEXT = [
+    "O serviço descrito neste termo foi executado e entregue pela empresa contratada, com as orientações técnicas necessárias para uso e conservação do local.",
+    "A responsabilidade da empresa limita-se exclusivamente ao serviço descrito e ao escopo contratado. Após a entrega, o cliente assume integral responsabilidade por danos decorrentes de uso inadequado, falta de manutenção, modificações ou intervenções realizadas por terceiros, bem como por novos vazamentos, infiltrações, quebras ou problemas surgidos em outros pontos ou decorrentes de causas preexistentes.",
+    "A empresa não se responsabiliza por danos a móveis, utensílios, acabamentos, pisos, revestimentos, estruturas ou instalações elétricas e de gás, salvo quando comprovadamente causados por dolo ou imperícia na execução do serviço contratado.",
+    "A garantia, quando aplicável, abrange exclusivamente o serviço executado e as peças fornecidas pela empresa, nos prazos e condições indicados no laudo ou recibo correspondente, não cobrindo mau uso, alterações por terceiros ou novos problemas.",
+    "O cliente declara ter recebido as orientações técnicas e estar de acordo com os termos acima, firmando o presente em duas vias de igual teor."
+  ].join("\n\n");
 
   const PAPER_W = 794;   // 595.5pt @ 96dpi
   const PAPER_H = 1123;  // 842.25pt @ 96dpi
@@ -116,7 +145,7 @@
 
   const STEP_LABELS = ["Cliente", "Serviço", "Relatório", "Pagamento", "Fotos", "Revisar"];
   const LAST_STEP = STEP_LABELS.length - 1;
-  const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento"];
+  const VIEWS = ["home", "laudos", "recibos", "orcamentos", "agenda", "clientes", "financeiro", "novo", "recibo", "orcamento", "termos", "termo"];
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -126,9 +155,11 @@
     form: $("#laudoForm"),
     reciboForm: $("#reciboForm"),
     budgetForm: $("#orcamentoForm"),
+    termoForm: $("#termoForm"),
     paper: $("#paper"),
     receiptPaper: $("#receiptPaper"),
     budgetPaper: $("#budgetPaper"),
+    termoPaper: $("#termoPaper"),
     paperStage: $("#paperStage"),
     paperScaler: $("#paperScaler"),
     previewPanel: $("#previewPanel"),
@@ -291,6 +322,8 @@
     items: [emptyReceiptItem()],
     serviceTitle: "",
     serviceDescription: "",
+    sourceLaudoId: "",
+    financeOffered: false,
     fromClient: false
   });
 
@@ -310,9 +343,26 @@
     clientPhone: "",
     items: [emptyBudgetItem()],
     discount: "",
+    paymentModes: DEFAULT_BUDGET_PAYMENT_MODES.slice(),
+    paymentCustom: "",
     city: defaultCity(),
     notes: ""
   });
+
+  function emptyTermo() {
+    return {
+      number: "",
+      date: todayISO(),
+      clientId: "",
+      clientName: "",
+      clientDoc: "",
+      clientAddress: "",
+      clientPhone: "",
+      service: "",
+      text: TERMO_DEFAULT_TEXT,
+      city: defaultCity()
+    };
+  }
 
   const BUDGET_BIND = {
     orcamentoNumber: "number",
@@ -328,6 +378,17 @@
     orcamentoDiscount: "discount",
     orcamentoCity: "city",
     orcamentoNotes: "notes"
+  };
+
+  const TERMO_BIND = {
+    termoDate: "date",
+    termoClientName: "clientName",
+    termoClientDoc: "clientDoc",
+    termoClientAddress: "clientAddress",
+    termoClientPhone: "clientPhone",
+    termoService: "service",
+    termoText: "text",
+    termoCity: "city"
   };
 
   const RECEIPT_BIND = {
@@ -391,6 +452,7 @@
   let pendingPhotoIndex = -1;
   let pendingDocShare = null;
   let financeSource = "manual";
+  let financeSourceId = "";
   let financeRecognition = null;
   let financeVoiceActive = false;
   let currentLaudoId = null;
@@ -399,6 +461,12 @@
   let orcamentos = [];
   let currentBudgetId = null;
   let budget = emptyBudget();
+  let budgetPaperMode = "";
+  let budgetClassicHTML = "";
+  let accountCreatedAt = "";
+  let termos = [];
+  let currentTermoId = null;
+  let termo = emptyTermo();
   let currentStep = 0;
   let draftStep = 0;
   let draftDirty = false;
@@ -1017,6 +1085,9 @@
     safeStorageSet(FINANCE_KEY, JSON.stringify(finances));
     cloudQueue("financeiro", () => finances);
   }
+  function persistTermos() {
+    safeStorageSet(TERMOS_KEY, JSON.stringify(termos));
+  }
 
   /* ---------------- CEP ---------------- */
 
@@ -1142,6 +1213,38 @@
     const custom = String((c && c.logo) || "").trim();
     if (custom) return custom;
     return looksLikeLegacyGotaCompany(c) ? DEFAULT_LOGO_SRC : "";
+  }
+
+  function usesBudgetStandardModel() {
+    if (looksLikeLegacyGotaCompany(company)) return true;
+    if (accountCreatedAt) {
+      const created = Date.parse(accountCreatedAt);
+      const cutoff = Date.parse(BUDGET_MODEL_CUTOFF);
+      if (Number.isFinite(created) && Number.isFinite(cutoff)) return created <= cutoff;
+    }
+    return false;
+  }
+
+  function formatLongDateBR(iso) {
+    const match = String(iso || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return "";
+    const months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const month = months[Number(match[2]) - 1];
+    if (!month) return "";
+    return `${Number(match[3])} de ${month} de ${match[1]}`;
+  }
+
+  function budgetNumberDisplay() {
+    const raw = String(budget.number || "").trim();
+    if (!raw) return "—";
+    return raw.replace(/^(\d+)-(\d{4})$/, "$1/$2");
+  }
+
+  function normalizeBudgetPaymentModes(value) {
+    if (!Array.isArray(value)) return DEFAULT_BUDGET_PAYMENT_MODES.slice();
+    const selected = new Set(value.map((mode) => String(mode || "").trim()).filter(Boolean));
+    return BUDGET_PAYMENT_OPTIONS.filter((mode) => selected.has(mode))
+      .concat([...selected].filter((mode) => !BUDGET_PAYMENT_OPTIONS.includes(mode)));
   }
 
   // A logo do cabeçalho dos documentos é ajustada em pt respeitando sempre a
@@ -1468,6 +1571,7 @@
     renderPaper();
     renderReceipt();
     renderBudgetPreview();
+    renderTermoPreview();
     showToast("Dados da empresa atualizados.");
   }
 
@@ -2050,6 +2154,10 @@
     applySignatureTo("budgetSignImageWrap", "budgetSignature", ".budget-signature");
   }
 
+  function applySignatureToTermo() {
+    applySignatureTo("termoSignImageWrap", "termoSignature", ".termo-signature");
+  }
+
   function renderPaper() {
     syncLaudoDerivedState(state);
     const fdate = formatDateBR(state.laudoDate);
@@ -2561,6 +2669,34 @@
     return overflow;
   }
 
+  function isTermoOverflowing(el) {
+    if (!el.offsetHeight) return false;
+    const signature = $(".termo-signature", el);
+    const footer = $(".doc-footer", el);
+    if (!signature || !footer) return false;
+    return signature.offsetTop + signature.offsetHeight > footer.offsetTop - 10;
+  }
+
+  function applyTermoFit(el = els.termoPaper) {
+    if (!el) return false;
+    el.classList.remove("tight", "tighter");
+    if (isTermoOverflowing(el)) {
+      el.classList.add("tight");
+      if (isTermoOverflowing(el)) el.classList.add("tighter");
+    }
+    const overflow = isTermoOverflowing(el);
+    if (el === els.termoPaper) {
+      const foot = $("#termoPreviewFoot");
+      if (foot) {
+        foot.classList.toggle("warn", overflow);
+        foot.textContent = overflow
+          ? "Conteúdo muito longo: reduza o texto do termo para manter uma página."
+          : "O PDF será gerado exatamente como exibido acima.";
+      }
+    }
+    return overflow;
+  }
+
   /* ---------------- preview scaling ---------------- */
 
   function activePaperView() {
@@ -2580,6 +2716,15 @@
         paper: els.receiptPaper,
         closeBtn: $("#reciboClosePreviewBtn"),
         isReceipt: true
+      };
+    }
+    if (body.classList.contains("view-termo")) {
+      return {
+        stage: $("#termoStage"),
+        scaler: $("#termoScaler"),
+        paper: els.termoPaper,
+        closeBtn: $("#termoClosePreviewBtn"),
+        isReceipt: false
       };
     }
     return {
@@ -2625,7 +2770,9 @@
     body.classList.add("preview-open");
     const { closeBtn, isReceipt } = activePaperView();
     requestAnimationFrame(() => {
-      if (isReceipt) applyReceiptFit();
+      if (body.classList.contains("view-termo")) applyTermoFit();
+      else if (body.classList.contains("view-orcamento")) applyBudgetFit();
+      else if (isReceipt) applyReceiptFit();
       else applyFit();
       fitPreview();
       if (closeBtn) closeBtn.focus({ preventScroll: true });
@@ -3412,18 +3559,21 @@
     laudos = readJSON(LAUDOS_KEY, []);
     recibos = readJSON(RECIBOS_KEY, []);
     orcamentos = readJSON(ORCAMENTOS_KEY, []);
+    termos = readJSON(TERMOS_KEY, []);
     clientes = readJSON(CLIENTES_KEY, []);
     agenda = readJSON(AGENDA_KEY, []);
     finances = readJSON(FINANCE_KEY, []);
     if (!Array.isArray(laudos)) laudos = [];
     if (!Array.isArray(recibos)) recibos = [];
     if (!Array.isArray(orcamentos)) orcamentos = [];
+    if (!Array.isArray(termos)) termos = [];
     if (!Array.isArray(clientes)) clientes = [];
     if (!Array.isArray(agenda)) agenda = [];
     if (!Array.isArray(finances)) finances = [];
     laudos = laudos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     recibos = recibos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     orcamentos = orcamentos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    termos = termos.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     clientes = clientes.filter((item) => item && item.id).sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
     agenda = agenda.filter((item) => item && item.id && item.date && item.time);
     finances = finances.filter((item) => item && item.id && item.amount);
@@ -3841,6 +3991,7 @@
     setText("homeRecibosCount", String(recibos.length));
     setText("homeOrcamentosCount", String(orcamentos.length));
     setText("homeClientesCount", String(clientes.length));
+    setText("homeTermosCount", String(termos.length));
 
     if (homeCollectionKind && $("#homeCollectionDialog") && $("#homeCollectionDialog").open) {
       renderHomeCollectionDialog();
@@ -3964,6 +4115,30 @@
       });
     });
 
+    const termoItems = [];
+    termos.forEach((rec) => {
+      const st = rec.state || {};
+      const text = [
+        rec.number, rec.clientName, st.clientName, st.clientDoc, st.clientPhone,
+        st.clientAddress, rec.service, st.service, st.text, rec.date
+      ].join(" ");
+      if (!homeSearchItemMatches(text, tokens)) return;
+      const client = String(rec.clientName || st.clientName || "").trim();
+      const sub = [
+        formatDateBR(rec.date),
+        rec.service || st.service,
+        "Termo de responsabilidade"
+      ].filter(Boolean).join(" · ");
+      termoItems.push({
+        type: "termo",
+        id: rec.id,
+        icon: "i-shield",
+        tone: "is-termo",
+        title: `Termo${rec.number ? ` Nº ${String(rec.number).replace(/^(\d+)-(\d{4})$/, "$1/$2")}` : ""}${client ? ` · ${client}` : ""}`,
+        sub: sub || "Termo"
+      });
+    });
+
     const clientItems = [];
     clientes.forEach((client) => {
       const text = [
@@ -4030,6 +4205,7 @@
       { label: "Laudos", items: laudoItems.slice(0, limit) },
       { label: "Recibos", items: reciboItems.slice(0, limit) },
       { label: "Orçamentos", items: budgetItems.slice(0, limit) },
+      { label: "Termos", items: termoItems.slice(0, limit) },
       { label: "Clientes", items: clientItems.slice(0, limit) },
       { label: "Agenda", items: agendaItems.slice(0, limit) },
       { label: "Financeiro", items: financeItems.slice(0, limit) }
@@ -4111,6 +4287,7 @@
     if (type === "laudo") openLaudo(id);
     else if (type === "recibo") openRecibo(id);
     else if (type === "orcamento") openOrcamento(id);
+    else if (type === "termo") openTermo(id);
     else if (type === "cliente") openClientBank(id);
     else if (type === "agenda") openAgendaDetail(id);
     else if (type === "financeiro") openFinanceDialog({ id });
@@ -4462,9 +4639,241 @@
     setText("budgetTotalLive", formatBRL(Math.max(0, subtotal - discount)) || "R$ 0,00");
   }
 
-  function renderBudgetPreview() {
-    applyCompany();
-    const fdate = formatDateBR(budget.date);
+  function budgetModelPaperHTML() {
+    return `
+      <header class="budget-head">
+        <div class="budget-logo-wrap"><img class="doc-logo" src="assets/logo.jpg" alt="" /></div>
+        <div class="budget-company">
+          <div class="budget-company-name" id="budgetCompanyName"></div>
+          <div class="budget-company-line" id="budgetCompanyLine2"></div>
+          <div class="budget-company-line" id="budgetCompanyAddress"></div>
+          <div class="budget-tagline" id="budgetTagline"></div>
+        </div>
+        <div class="budget-head-right">
+          <div class="budget-head-date" id="budgetDateTop"></div>
+          <div id="budgetCompanyEmail"></div>
+          <div id="budgetCompanyPhone"></div>
+        </div>
+      </header>
+      <div class="budget-title-band">
+        <div class="budget-title" id="budgetNumberPaper"></div>
+        <div class="budget-title-validity" id="budgetValidityPreview"></div>
+      </div>
+      <section class="budget-sec">
+        <div class="budget-sec-head"><span class="budget-sec-n">1.</span> Cliente e local do serviço</div>
+        <div class="budget-info-table">
+          <div class="budget-info-row client-row">
+            <div class="budget-info-cell label">Cliente</div>
+            <div class="budget-info-cell value"><span id="budgetClientName">—</span><span class="budget-client-company" id="budgetClientCompany"></span></div>
+            <div class="budget-info-cell label" id="budgetClientDocLabel">CNPJ</div>
+            <div class="budget-info-cell value tabular" id="budgetClientDoc">—</div>
+          </div>
+          <div class="budget-info-row address-row">
+            <div class="budget-info-cell label">Endereço</div>
+            <div class="budget-info-cell value" id="budgetClientAddress">—</div>
+          </div>
+        </div>
+      </section>
+      <section class="budget-sec">
+        <div class="budget-sec-head"><span class="budget-sec-n">2.</span> Escopo do serviço</div>
+        <div class="budget-scope">
+          <p>Serviço especializado de <strong>detecção e localização de vazamento de água</strong> na rede hidráulica, para identificar o ponto exato da ocorrência, minimizando quebras desnecessárias.</p>
+          <ul>
+            <li>Inspeção técnica da rede hidráulica e dos pontos de consumo;</li>
+            <li>Testes de estanqueidade e verificação de pressão, quando aplicáveis;</li>
+            <li>Localização por equipamentos eletrônicos de detecção acústica e/ou correlação;</li>
+            <li>Marcação do ponto detectado e orientação técnica para o reparo.</li>
+          </ul>
+        </div>
+      </section>
+      <section class="budget-sec">
+        <div class="budget-sec-head"><span class="budget-sec-n">3.</span> Investimento</div>
+        <div class="budget-invest-table">
+          <div class="budget-invest-head"><span>Item</span><span>Descrição</span><span>Valor</span></div>
+          <div id="budgetItemsPreview" class="budget-invest-body"></div>
+          <div class="budget-invest-total-row" id="budgetSubtotalRow" hidden>
+            <span class="budget-invest-total-label">Subtotal</span>
+            <strong id="budgetSubtotal">R$ 0,00</strong>
+          </div>
+          <div class="budget-invest-total-row budget-discount-row" id="budgetDiscountRow" hidden>
+            <span class="budget-invest-total-label">Desconto</span>
+            <strong id="budgetDiscountPreview">- R$ 0,00</strong>
+          </div>
+          <div class="budget-invest-grand-total">
+            <span>VALOR TOTAL DA PROPOSTA</span>
+            <strong id="budgetTotal">R$ 0,00</strong>
+          </div>
+        </div>
+      </section>
+      <section class="budget-sec">
+        <div class="budget-sec-head"><span class="budget-sec-n">4.</span> Condições técnicas e comerciais</div>
+        <ul class="budget-conditions">
+          <li><strong>Ponto adicional:</strong> acima de 01 vazamento subterrâneo, adicional de <strong>30% por ponto extra</strong>, com aprovação prévia.</li>
+          <li><strong>Reparo:</strong> não incluído; será orçado à parte após a detecção e avaliação do local.</li>
+          <li><strong>Laudo técnico:</strong> fornecido após o reparo, para solicitação de abatimento junto à concessionária, quando aplicável.</li>
+          <li><strong>Exclusões:</strong> reparo em tubulação de ferro, alvenaria, pisos, revestimentos, pintura e acabamentos.</li>
+          <li><strong>Acesso:</strong> o cliente deve garantir acesso a registros, caixa d'água, hidrômetro e pontos de consumo.</li>
+        </ul>
+      </section>
+      <section class="budget-sec">
+        <div class="budget-sec-head"><span class="budget-sec-n">5.</span> Forma de pagamento</div>
+        <div class="budget-payment-boxes" id="budgetPaymentPreview"></div>
+        <p class="budget-payment-note">Condições de pagamento a confirmar no aceite da proposta.</p>
+      </section>
+      <section class="budget-sec budget-sec-notes" id="budgetNotesSection">
+        <div class="budget-sec-head"><span class="budget-sec-n">6.</span> Informações adicionais</div>
+        <div class="budget-notes-body" id="budgetNotes"></div>
+      </section>
+      <div class="doc-signature budget-signature">
+        <div class="sign-date" id="budgetSignDate"></div>
+        <div class="sign-image-wrap" id="budgetSignImageWrap" hidden>
+          <img id="budgetSignature" alt="Assinatura do responsável" />
+        </div>
+        <div class="sign-line"></div>
+        <div class="budget-sign-id" id="budgetSignIdentity"></div>
+      </div>
+      <div class="doc-footer budget-footer" id="budgetFooter"></div>`;
+  }
+
+  function ensureBudgetPaperMode() {
+    const paper = $("#budgetPaper");
+    if (!paper) return;
+    if (!budgetClassicHTML) budgetClassicHTML = paper.innerHTML;
+    const useModel = usesBudgetStandardModel();
+    const mode = useModel ? "model" : "classic";
+    if (budgetPaperMode !== mode) {
+      if (mode === "model") {
+        paper.classList.add("budget-model");
+        paper.innerHTML = budgetModelPaperHTML();
+      } else {
+        paper.classList.remove("budget-model");
+        paper.innerHTML = budgetClassicHTML;
+      }
+      budgetPaperMode = mode;
+    }
+    const field = $("#orcamentoPaymentField");
+    if (field) field.hidden = !useModel;
+  }
+
+  function renderBudgetPreviewModel(fdate) {
+    const companyName = companyDisplayName();
+    setText("budgetCompanyName", companyName);
+    const legal = String(company.legal || "").trim();
+    const cnpj = String(company.cnpj || "").trim();
+    const line2 = [legal, cnpj ? `CNPJ: ${cnpj}` : ""].filter(Boolean).join(" · ");
+    setText("budgetCompanyLine2", line2);
+    show($("#budgetCompanyLine2"), !!line2);
+
+    const addr = String(company.address || "").trim();
+    const neighborhood = String(company.neighborhood || "").trim();
+    const companyCity = String(company.city || "").trim();
+    const cep = String(company.cep || "").trim();
+    let addressLine = [addr, neighborhood].filter(Boolean).join(" - ");
+    if (companyCity) addressLine = addressLine ? `${addressLine}, ${companyCity}` : companyCity;
+    if (cep) addressLine = addressLine ? `${addressLine} - CEP ${cep}` : `CEP ${cep}`;
+    setText("budgetCompanyAddress", addressLine);
+    show($("#budgetCompanyAddress"), !!addressLine);
+
+    const tagline = String(company.tagline || "").trim();
+    setText("budgetTagline", tagline);
+    show($("#budgetTagline"), !!tagline);
+
+    setText("budgetDateTop", fdate || "");
+    const companyEmail = String(company.email || "").trim();
+    setText("budgetCompanyEmail", companyEmail);
+    show($("#budgetCompanyEmail"), !!companyEmail);
+    const companyPhone = String(company.phone || "").trim();
+    setText("budgetCompanyPhone", companyPhone);
+    show($("#budgetCompanyPhone"), !!companyPhone);
+
+    const numberDisplay = budgetNumberDisplay();
+    setText("budgetNumberPaper", `Orçamento técnico Nº ${numberDisplay}`);
+    const validity = String(budget.validity || "").trim();
+    setText("budgetValidityPreview", validity ? `Validade: ${validity}` : "");
+    show($("#budgetValidityPreview"), !!validity);
+
+    const clientName = String(budget.clientName || "").trim() || "—";
+    setText("budgetClientName", clientName);
+    const clientCompany = String(budget.clientCompany || "").trim();
+    setText("budgetClientCompany", clientCompany && norm(clientCompany) !== norm(clientName) ? ` — ${clientCompany}` : "");
+
+    const docDigits = String(budget.clientDoc || "").replace(/\D/g, "");
+    const docLabelText = docDigits.length > 11 ? "CNPJ" : docDigits.length === 11 ? "CPF" : "CPF/CNPJ";
+    setText("budgetClientDocLabel", docLabelText);
+    setText("budgetClientDoc", String(budget.clientDoc || "").trim() || "—");
+
+    const clientAddress = String(budget.clientAddress || "").trim();
+    const clientCity = String(budget.clientCity || "").trim();
+    let fullAddress = clientAddress;
+    if (clientCity && !norm(clientAddress).includes(norm(clientCity))) {
+      fullAddress = [clientAddress, clientCity].filter(Boolean).join(", ");
+    }
+    setText("budgetClientAddress", fullAddress || "—");
+
+    const items = (budget.items || []).filter((item) => String(item.description || "").trim());
+    const itemsBox = $("#budgetItemsPreview");
+    if (itemsBox) {
+      itemsBox.innerHTML = items.length
+        ? items.map((item, index) => {
+            const qty = budgetQty(item);
+            const unit = parseAmount(item.unit);
+            const detail = qty !== 1
+              ? ` <span class="budget-inv-detail">(${esc(String(qty).replace(".", ","))} × ${esc(formatBRL(unit) || "R$ 0,00")})</span>`
+              : "";
+            return `<div class="budget-inv-row">
+              <span class="budget-inv-item">${String(index + 1).padStart(2, "0")}</span>
+              <span class="budget-inv-desc"><strong>${esc(String(item.description || "").trim())}</strong>${detail}</span>
+              <span class="budget-inv-value">${esc(formatBRL(budgetLineTotal(item)) || "R$ 0,00")}</span>
+            </div>`;
+          }).join("")
+        : `<div class="budget-inv-row budget-inv-empty"><span class="budget-inv-item">—</span><span class="budget-inv-desc">—</span><span class="budget-inv-value">R$ 0,00</span></div>`;
+    }
+
+    const subtotal = budgetSubtotalValue();
+    const discount = Math.min(budgetDiscountValue(), subtotal);
+    const total = Math.max(0, subtotal - discount);
+    show($("#budgetSubtotalRow"), items.length > 1 || discount > 0);
+    setText("budgetSubtotal", formatBRL(subtotal) || "R$ 0,00");
+    show($("#budgetDiscountRow"), discount > 0);
+    setText("budgetDiscountPreview", `- ${formatBRL(discount) || "R$ 0,00"}`);
+    setText("budgetTotal", formatBRL(total) || "R$ 0,00");
+
+    const modes = normalizeBudgetPaymentModes(budget.paymentModes);
+    budget.paymentModes = modes;
+    const paymentBox = $("#budgetPaymentPreview");
+    if (paymentBox) {
+      const custom = String(budget.paymentCustom || "").trim();
+      const labels = modes.map((mode) => {
+        if (mode !== "Outro") return mode;
+        return custom ? `Outro: ${custom}` : "Outro";
+      });
+      paymentBox.innerHTML = (labels.length ? labels : ["A combinar"])
+        .map((label) => `<span class="budget-pay-box">${esc(label)}</span>`)
+        .join("");
+    }
+
+    const notes = String(budget.notes || "").trim();
+    setText("budgetNotes", notes);
+    show($("#budgetNotesSection"), !!notes);
+
+    const citySign = String(budget.city || "").trim();
+    const longDate = formatLongDateBR(budget.date);
+    let sign = "";
+    if (citySign && longDate) sign = `${citySign}, ${longDate}.`;
+    else if (citySign) sign = citySign;
+    else if (longDate) sign = `${longDate}.`;
+    setText("budgetSignDate", sign);
+    const identity = $("#budgetSignIdentity");
+    if (identity) {
+      const signer = [String(company.signerName || "").trim(), String(company.signerRole || "").trim()].filter(Boolean).join(", ");
+      identity.innerHTML = `<strong>${esc(companyName)}</strong>${signer ? ` - ${esc(signer)}` : ""}`;
+    }
+    applySignatureToBudget();
+
+    setText("budgetFooter", `Orçamento nº ${numberDisplay}${cnpj ? ` · CNPJ ${cnpj}` : ""} · Página 1/1 - A4`);
+  }
+
+  function renderBudgetPreviewClassic(fdate) {
     setText("budgetDateTop", fdate || "—");
     setText("budgetNumberPaper", String(budget.number || "").trim() || "—");
     setText("budgetClientName", String(budget.clientName || "").trim() || "—");
@@ -4536,6 +4945,17 @@
     else if (fdate) sign = fdate;
     setText("budgetSignDate", sign);
     applySignatureToBudget();
+  }
+
+  function renderBudgetPreview() {
+    ensureBudgetPaperMode();
+    applyCompany();
+    const fdate = formatDateBR(budget.date);
+    if (body.classList.contains("budget-model") || (els.budgetPaper && els.budgetPaper.classList.contains("budget-model"))) {
+      renderBudgetPreviewModel(fdate);
+    } else {
+      renderBudgetPreviewClassic(fdate);
+    }
 
     setText("orcamentoStatus", currentBudgetId
       ? `Editando orçamento ${String(budget.number || "").trim()}`.trim()
@@ -4551,6 +4971,33 @@
     });
   }
 
+  function normalizeBudgetPaymentState() {
+    budget.paymentModes = normalizeBudgetPaymentModes(budget.paymentModes);
+    budget.paymentCustom = String(budget.paymentCustom || "").trim();
+  }
+
+  function updateBudgetPaymentUI(focus = false) {
+    const isOther = (budget.paymentModes || []).includes("Outro");
+    const wrap = $("#budgetPaymentCustomWrap");
+    if (wrap) wrap.hidden = !isOther;
+    if (isOther && focus) {
+      requestAnimationFrame(() => {
+        const input = $("#orcamentoPaymentCustom");
+        if (input) input.focus();
+      });
+    }
+  }
+
+  function syncBudgetPaymentForm() {
+    normalizeBudgetPaymentState();
+    $$('#budgetPaymentGrid input[name="budgetPaymentModes"]').forEach((box) => {
+      box.checked = budget.paymentModes.includes(box.value);
+    });
+    const custom = $("#orcamentoPaymentCustom");
+    if (custom && custom.value !== (budget.paymentCustom || "")) custom.value = budget.paymentCustom || "";
+    updateBudgetPaymentUI(false);
+  }
+
   function bindBudgetForm() {
     Object.entries(BUDGET_BIND).forEach(([id, key]) => {
       const el = document.getElementById(id);
@@ -4564,6 +5011,7 @@
     fillBudgetClientSelect();
     const notes = $("#orcamentoNotes");
     if (notes) growTextarea(notes);
+    syncBudgetPaymentForm();
     renderBudgetPreview();
   }
 
@@ -4716,7 +5164,8 @@
     renderTeamEditBars();
     budget = { ...emptyBudget(), ...(rec.state || {}) };
     delete budget.paymentMode;
-    delete budget.paymentCustom;
+    if (!Array.isArray(budget.paymentModes)) budget.paymentModes = DEFAULT_BUDGET_PAYMENT_MODES.slice();
+    normalizeBudgetPaymentState();
     if (!String(budget.number || "").trim()) budget.number = rec.number || "";
     if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
     budget.items = budget.items.map((item) => ({ ...emptyBudgetItem(), ...item }));
@@ -4752,6 +5201,401 @@
       refreshClientBankIfOpen();
       showToast("Orçamento excluído.");
     });
+  }
+
+  /* ---------------- termos ---------------- */
+
+  function termoYear() {
+    return new Date().getFullYear();
+  }
+
+  function nextTermoNumber() {
+    let seq = parseInt(safeStorageGet(TERMO_COUNTER_KEY) || "", 10);
+    if (!Number.isFinite(seq) || seq < 1) {
+      seq = 1;
+      termos.forEach((rec) => {
+        const match = String(rec.number || "").match(/^(\d+)/);
+        if (match) seq = Math.max(seq, parseInt(match[1], 10) + 1);
+      });
+    }
+    return `${String(seq).padStart(3, "0")}-${termoYear()}`;
+  }
+
+  function bumpTermoCounterFrom(number) {
+    const match = String(number || "").match(/^(\d+)/);
+    if (!match) return;
+    const seq = parseInt(match[1], 10);
+    const current = parseInt(safeStorageGet(TERMO_COUNTER_KEY) || "0", 10) || 0;
+    if (!Number.isFinite(current) || seq >= current) {
+      safeStorageSet(TERMO_COUNTER_KEY, String(seq + 1));
+    }
+  }
+
+  function termoNumberDisplay() {
+    const raw = String(termo.number || "").trim();
+    if (!raw) return "—";
+    return raw.replace(/^(\d+)-(\d{4})$/, "$1/$2");
+  }
+
+  function termoDocLabel() {
+    const digits = String(termo.clientDoc || "").replace(/\D/g, "");
+    if (digits.length > 11) return "CNPJ";
+    if (digits.length === 11) return "CPF";
+    return "CPF/CNPJ";
+  }
+
+  function termoCardHTML(rec) {
+    const number = rec.number ? `Nº ${String(rec.number).replace(/^(\d+)-(\d{4})$/, "$1/$2")}` : "Termo";
+    const date = formatDateBR(rec.date) || formatDateBR((rec.updatedAt || "").slice(0, 10));
+    return `
+      <article class="record-card termo-card">
+        <button type="button" class="record-main" data-open-termo="${esc(rec.id)}">
+          <span class="record-thumb termo-thumb"><svg class="icon"><use href="#i-shield"/></svg></span>
+          <span class="record-body">
+            <span class="record-top"><span class="record-number">${esc(number)}</span><span class="record-date">${esc(date)}</span></span>
+            <strong class="record-title">${esc(rec.clientName || "Cliente não informado")}</strong>
+            <span class="record-sub">${esc(rec.service || "Termo de ciência e responsabilidade")}</span>
+            <span class="record-foot"><span class="pill-soft pill-termo">Termo de responsabilidade</span><span class="record-link">Abrir <svg class="icon"><use href="#i-arrow-right"/></svg></span></span>
+          </span>
+        </button>
+        <button type="button" class="record-del" data-del-termo="${esc(rec.id)}" aria-label="Excluir termo"><svg class="icon"><use href="#i-trash"/></svg></button>
+      </article>`;
+  }
+
+  function renderTermos() {
+    const list = $("#termosList");
+    if (!list) return;
+    const query = norm($("#termosSearch") ? $("#termosSearch").value : "");
+    const filtered = termos.filter((rec) => {
+      if (!query) return true;
+      const st = rec.state || {};
+      return norm(`${rec.number} ${rec.clientName} ${rec.service} ${st.text || ""}`).includes(query);
+    });
+    setText("termosCount", `${filtered.length} termo${filtered.length === 1 ? "" : "s"}`);
+    list.innerHTML = filtered.length
+      ? filtered.map(termoCardHTML).join("")
+      : emptyStateHTML({
+          icon: "i-shield",
+          title: query ? "Nada encontrado" : "Nenhum termo ainda",
+          text: query ? "Tente outro cliente, número ou serviço." : "Toque em Novo termo para preparar a ciência de responsabilidade.",
+          action: !query,
+          actionLabel: "Novo termo",
+          actionAttr: "data-new-termo"
+        });
+  }
+
+  function fillTermoClientSelect() {
+    const sel = $("#termoClientSelect");
+    if (!sel) return;
+    sel.innerHTML = `<option value="">Novo cliente</option>` + clientes
+      .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`)
+      .join("");
+    const match = clientes.find((c) => c.id === termo.clientId)
+      || clientes.find((c) => norm(c.name) === norm(termo.clientName));
+    sel.value = match ? match.id : "";
+    syncClientPickerLabel("termoClientSelect");
+  }
+
+  function applyClientToTermo(client) {
+    if (!client) return;
+    termo.clientId = client.id || "";
+    termo.clientName = client.name || "";
+    termo.clientDoc = client.cnpj || "";
+    termo.clientAddress = normalizeCityText([client.address, client.number, client.complement, client.neighborhood, client.city]
+      .filter(Boolean)
+      .join(", "));
+    termo.clientPhone = client.phone || "";
+  }
+
+  function bindTermoForm() {
+    Object.entries(TERMO_BIND).forEach(([id, key]) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = termo[key] ?? "";
+      el.classList.remove("invalid");
+    });
+    const text = $("#termoText");
+    if (text) growTextarea(text);
+    fillTermoClientSelect();
+    renderTermoPreview();
+  }
+
+  function focusTermoField(id) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.classList.add("invalid");
+    setTimeout(() => {
+      input.scrollIntoView({ behavior: "smooth", block: "center" });
+      input.focus({ preventScroll: true });
+    }, 220);
+  }
+
+  function validateTermo() {
+    $$(".invalid", els.termoForm || $("#termoForm") || document).forEach((el) => el.classList.remove("invalid"));
+    if (body.classList.contains("preview-open")) closePreview();
+    if (!String(termo.clientName || "").trim()) {
+      focusTermoField("termoClientName");
+      showToast("Informe o cliente do termo.", "error");
+      return false;
+    }
+    if (!String(termo.service || "").trim()) {
+      focusTermoField("termoService");
+      showToast("Informe o serviço executado.", "error");
+      return false;
+    }
+    if (!String(termo.date || "").trim()) {
+      focusTermoField("termoDate");
+      showToast("Defina a data do termo.", "error");
+      return false;
+    }
+    if (!String(termo.text || "").trim()) {
+      focusTermoField("termoText");
+      showToast("Informe o texto do termo.", "error");
+      return false;
+    }
+    return true;
+  }
+
+  function upsertClienteFromTermo() {
+    const name = String(termo.clientName || "").trim();
+    if (!name) return;
+    const existing = clientes.find((c) => norm(c.name) === norm(name));
+    const rec = {
+      id: existing ? existing.id : `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      company: existing ? existing.company : "",
+      cnpj: String(termo.clientDoc || "").trim() || (existing ? existing.cnpj : ""),
+      cep: existing ? existing.cep : "",
+      address: normalizeCityText(termo.clientAddress || "").trim() || (existing ? existing.address : ""),
+      number: existing ? existing.number : "",
+      complement: existing ? existing.complement || "" : "",
+      neighborhood: existing ? existing.neighborhood : "",
+      city: existing ? existing.city : "",
+      email: existing ? existing.email : "",
+      phone: String(termo.clientPhone || "").trim() || (existing ? existing.phone : ""),
+      updatedAt: new Date().toISOString()
+    };
+    if (existing) clientes = clientes.map((c) => (c.id === existing.id ? rec : c));
+    else clientes.unshift(rec);
+    clientes.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    persistClientes();
+    fillSavedClientSelect();
+    fillReceiptClientSelect();
+    fillBudgetClientSelect();
+    fillTermoClientSelect();
+  }
+
+  function renderTermoPreview() {
+    applyCompany();
+    const fdate = formatDateBR(termo.date);
+    const numberDisplay = termoNumberDisplay();
+    setText("termoDateTop", fdate || "—");
+    setText("termoNumberPaper", `Nº ${numberDisplay}`);
+
+    const clientName = String(termo.clientName || "").trim() || "—";
+    setText("termoClientNamePaper", clientName);
+    setText("termoClientDocLabel", termoDocLabel());
+    setText("termoClientDocPaper", String(termo.clientDoc || "").trim() || "—");
+    setText("termoClientPhonePaper", String(termo.clientPhone || "").trim() || "—");
+    setText("termoClientAddressPaper", normalizeCityText(termo.clientAddress || "").trim() || "—");
+    setText("termoServicePaper", String(termo.service || "").trim() || "—");
+    setText("termoServiceDate", fdate || "—");
+
+    const bodyText = String(termo.text || "").trim();
+    const bodyEl = $("#termoTextPaper");
+    if (bodyEl) {
+      bodyEl.innerHTML = bodyText
+        ? bodyText.split(/\n\s*\n/).map((paragraph) => {
+            const clean = paragraph.trim();
+            return clean ? `<p>${esc(clean).replace(/\n/g, "<br>")}</p>` : "";
+          }).join("")
+        : `<p class="termo-empty">—</p>`;
+    }
+
+    const citySign = String(termo.city || "").trim();
+    const longDate = formatLongDateBR(termo.date);
+    let sign = "";
+    if (citySign && longDate) sign = `${citySign}, ${longDate}.`;
+    else if (citySign) sign = citySign;
+    else if (longDate) sign = `${longDate}.`;
+    setText("termoSignDate", sign);
+
+    setText("termoSignCompany", companyDisplayName());
+    const signer = [String(company.signerName || "").trim(), String(company.signerRole || "").trim()].filter(Boolean).join(" · ");
+    setText("termoSignRole", signer);
+    setText("termoSignClientName", String(termo.clientName || "").trim() || "Cliente");
+    const doc = String(termo.clientDoc || "").trim();
+    setText("termoSignClientDoc", doc ? `${termoDocLabel()}: ${doc}` : "");
+    applySignatureToTermo();
+
+    const cnpj = String(company.cnpj || "").trim();
+    setText("termoFooter", `Termo${numberDisplay !== "—" ? ` nº ${numberDisplay}` : ""}${cnpj ? ` · CNPJ ${cnpj}` : ""} · Página 1/1 - A4`);
+    setText("termoStatus", currentTermoId
+      ? `Editando termo ${String(termo.number || "").trim()}`.trim()
+      : "Novo termo");
+
+    requestAnimationFrame(() => {
+      if (body.classList.contains("view-termo")) {
+        applyTermoFit();
+        fitPreview();
+      }
+    });
+  }
+
+  function useTermoClient(id) {
+    const client = clientes.find((c) => c.id === id);
+    if (!client) return;
+    applyClientToTermo(client);
+    bindTermoForm();
+    showToast(`Dados de ${client.name} preenchidos.`);
+  }
+
+  async function saveTermo({ silent = false } = {}) {
+    if (!validateTermo()) return false;
+    const existing = termos.find((rec) => rec.id === currentTermoId);
+    const now = new Date().toISOString();
+    const id = currentTermoId || `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+    if (!String(termo.number || "").trim()) termo.number = nextTermoNumber();
+    termo.clientName = String(termo.clientName || "").trim();
+    termo.clientDoc = String(termo.clientDoc || "").trim();
+    termo.clientAddress = normalizeCityText(termo.clientAddress || "").trim();
+    termo.clientPhone = String(termo.clientPhone || "").trim();
+    termo.service = String(termo.service || "").trim();
+    termo.text = String(termo.text || "").trim();
+    const rec = {
+      id,
+      number: String(termo.number || "").trim(),
+      date: termo.date,
+      clientName: termo.clientName,
+      service: termo.service,
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+      state: JSON.parse(JSON.stringify(termo))
+    };
+    if (existing) termos = termos.map((item) => (item.id === id ? rec : item));
+    else termos.unshift(rec);
+    termos.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+    bumpTermoCounterFrom(rec.number);
+    persistTermos();
+    currentTermoId = id;
+    upsertClienteFromTermo();
+    renderHome();
+    renderTermos();
+    renderClientes();
+    renderTermoPreview();
+    if (!silent) showToast("Termo salvo.");
+    return true;
+  }
+
+  function startNewTermo(client = null) {
+    teamEditing = null;
+    renderTeamEditBars();
+    termo = emptyTermo();
+    termo.number = nextTermoNumber();
+    termo.date = todayISO();
+    termo.city = defaultCity();
+    if (client) applyClientToTermo(client);
+    currentTermoId = null;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindTermoForm();
+    renderTermoPreview();
+    navigate("termo");
+    requestAnimationFrame(() => {
+      const input = $(client ? "#termoService" : "#termoClientName");
+      if (input) setTimeout(() => input.focus({ preventScroll: true }), 420);
+    });
+  }
+
+  function openTermo(id) {
+    const rec = termos.find((item) => item.id === id);
+    if (!rec) return;
+    if (id === currentTermoId && body.classList.contains("view-termo")) {
+      navigate("termo");
+      return;
+    }
+    teamEditing = null;
+    renderTeamEditBars();
+    termo = { ...emptyTermo(), ...(rec.state || {}) };
+    if (!String(termo.number || "").trim()) termo.number = rec.number || "";
+    if (!String(termo.date || "").trim()) termo.date = rec.date || todayISO();
+    if (!String(termo.clientName || "").trim()) termo.clientName = rec.clientName || "";
+    if (!String(termo.service || "").trim()) termo.service = rec.service || "";
+    if (!String(termo.text || "").trim()) termo.text = TERMO_DEFAULT_TEXT;
+    currentTermoId = id;
+    if (body.classList.contains("preview-open")) closePreview();
+    bindTermoForm();
+    renderTermoPreview();
+    navigate("termo");
+    showToast("Termo aberto.");
+  }
+
+  function requestDeleteTermo(id) {
+    const rec = termos.find((item) => item.id === id);
+    if (!rec) return;
+    askConfirm({
+      title: "Excluir este termo?",
+      text: `O termo ${rec.number ? `Nº ${String(rec.number).replace(/^(\d+)-(\d{4})$/, "$1/$2")} ` : ""}de ${rec.clientName || "cliente"} será removido deste aparelho.`,
+      okLabel: "Excluir",
+      danger: true
+    }, () => {
+      termos = termos.filter((item) => item.id !== id);
+      persistTermos();
+      if (currentTermoId === id) {
+        currentTermoId = null;
+        termo = emptyTermo();
+      }
+      renderHome();
+      renderTermos();
+      if (body.classList.contains("view-termo")) startNewTermo();
+      showToast("Termo excluído.");
+    });
+  }
+
+  function termoPdfFilename() {
+    const number = slugify(termo.number) || "termo";
+    const client = slugify(termo.clientName) || "cliente";
+    const date = termo.date || todayISO();
+    return `Termo-${number}-${client}-${date}.pdf`;
+  }
+
+  async function downloadTermoPdf() {
+    if (!validateTermo()) return;
+    if (!(await requirePdfLibraries())) return;
+
+    const buttons = [$("#termoDownload"), $("#termoPreviewDownloadBtn")];
+    buttons.forEach((b) => { if (b) b.disabled = true; });
+    setBusy(true);
+    await nextFrame();
+
+    try {
+      const saved = await saveTermo({ silent: true });
+      if (!saved) return;
+
+      const { overflowing, pdf, filename } = await exportPaper(els.termoPaper, {
+        filename: termoPdfFilename(),
+        title: termo.number ? `Termo ${termo.number}` : "Termo de responsabilidade",
+        subject: "Termo de ciência e responsabilidade",
+        keywords: "termo, ciência, responsabilidade, serviço hidráulico",
+        fit: applyTermoFit
+      });
+
+      const message = `Termo${termo.number ? ` ${termo.number}` : ""} de ${termo.clientName || "cliente"} — ${companyDisplayName()}`;
+      openDocShareDialog({
+        kind: "termo",
+        pdf,
+        filename,
+        overflowing,
+        contactName: termo.clientName || "cliente",
+        phone: sharePhoneFor(termo.clientName, termo.clientPhone),
+        message
+      });
+    } catch (err) {
+      console.error(err);
+      showToast("Não foi possível gerar o PDF. Tente novamente.", "error");
+    } finally {
+      setBusy(false);
+      buttons.forEach((b) => { if (b) b.disabled = false; });
+    }
   }
 
   function renderClientes() {
@@ -4851,7 +5695,7 @@
       if (location.hash !== hash) history.replaceState(null, "", hash);
     }
 
-    if (view !== "novo" && view !== "recibo" && view !== "orcamento") closePreview();
+    if (view !== "novo" && view !== "recibo" && view !== "orcamento" && view !== "termo") closePreview();
     window.scrollTo(0, 0);
 
     if (view === "home") {
@@ -4861,6 +5705,7 @@
     if (view === "laudos") renderLaudos();
     if (view === "recibos") renderRecibos();
     if (view === "orcamentos") renderOrcamentos();
+    if (view === "termos") renderTermos();
     if (view === "agenda") {
       renderAgenda();
       fillAgendaClientSelect();
@@ -4896,6 +5741,18 @@
         renderBudgetPreview();
         fitPreview();
         applyBudgetFit();
+      });
+    }
+    if (view === "termo") {
+      if (!currentTermoId && !String(termo.number || "").trim()) {
+        termo.number = nextTermoNumber();
+        termo.date = termo.date || todayISO();
+        bindTermoForm();
+      }
+      requestAnimationFrame(() => {
+        renderTermoPreview();
+        fitPreview();
+        applyTermoFit();
       });
     }
     if (view === "novo" && !currentLaudoId && !cityManual.laudo) {
@@ -5167,6 +6024,8 @@
     receipt.payerCep = state.clientCep || (client && client.cep) || "";
     receipt.payerPhone = state.clientPhone || (client && client.phone) || "";
     receipt.payerNumber = String(state.clientNumber || (client && client.number) || "").trim();
+    receipt.sourceLaudoId = currentLaudoId || "";
+    receipt.financeOffered = false;
     syncLaudoDerivedState(state);
     receipt.payerAddress = normalizeCityText([paperAddress(), state.clientNeighborhood, state.clientCity]
       .filter(Boolean)
@@ -5552,7 +6411,7 @@
         body.classList.toggle("modal-open", !!document.querySelector("dialog[open]"));
       });
     }
-    ["savedClientSelect", "reciboClientSelect", "budgetClientSelect", "agendaClientSelect"].forEach(syncClientPickerLabel);
+    ["savedClientSelect", "reciboClientSelect", "budgetClientSelect", "agendaClientSelect", "termoClientSelect"].forEach(syncClientPickerLabel);
   }
 
   function clientHasName(client, value) {
@@ -7263,6 +8122,7 @@
     const entry = options.id ? finances.find((item) => item.id === options.id) : null;
     const data = entry ? { ...entry } : { ...options };
     financeSource = entry ? entry.source || "manual" : (options.source || "manual");
+    financeSourceId = entry ? String(entry.sourceId || "") : String(options.sourceId || "");
     resetFinanceForm({ ...data, id: entry ? entry.id : null });
     openDialog(els.financeDialog);
     requestAnimationFrame(() => {
@@ -7277,6 +8137,7 @@
     renderTeamEditBars();
     const data = { ...item };
     financeSource = item.source || "manual";
+    financeSourceId = String(item.sourceId || "");
     resetFinanceForm({ ...data, id: item.id });
     openDialog(els.financeDialog);
     requestAnimationFrame(() => {
@@ -7411,6 +8272,7 @@
       clientId: refundClientId,
       clientName: refundClientName,
       source: existing ? existing.source || "manual" : financeSource,
+      sourceId: existing ? String(existing.sourceId || "") : financeSourceId,
       createdAt: existing ? existing.createdAt : now,
       updatedAt: now
     };
@@ -7826,9 +8688,34 @@
     startFinanceVoice();
   }
 
+  function financeEntryForSource(source, sourceId) {
+    const id = String(sourceId || "").trim();
+    if (!source || !id) return null;
+    return finances.find((item) => item && item.source === source && String(item.sourceId || "") === id) || null;
+  }
+
+  function markReceiptFinanceOffered() {
+    receipt.financeOffered = true;
+    if (!currentReciboId) return;
+    const id = currentReciboId;
+    recibos = recibos.map((item) => (item.id === id
+      ? { ...item, state: { ...(item.state || {}), financeOffered: true } }
+      : item));
+    persistRecibos();
+  }
+
   function offerFinanceAfterRecibo(rec) {
     const amount = parseAmount(rec && rec.amount) || 0;
     if (amount <= 0) return;
+    const reciboId = currentReciboId || (rec && rec.id) || "";
+    if (reciboId && financeEntryForSource("recibo", reciboId)) return;
+    const sourceLaudoId = String((rec && rec.sourceLaudoId) || receipt.sourceLaudoId || "").trim();
+    if (sourceLaudoId && financeEntryForSource("laudo", sourceLaudoId)) {
+      if (!receipt.financeOffered) markReceiptFinanceOffered();
+      return;
+    }
+    if ((rec && rec.financeOffered) || receipt.financeOffered) return;
+    markReceiptFinanceOffered();
     askConfirm({
       title: "Registrar no financeiro?",
       text: `Quer lançar o recebimento de ${formatBRL(amount)} de ${rec.payerName || "cliente"} como entrada deste mês?`,
@@ -7839,12 +8726,14 @@
       amount,
       description: [rec.payerName, rec.serviceTitle].filter(Boolean).join(" · ") || "Recebimento de serviço",
       date: rec.date || todayISO(),
-      source: "recibo"
+      source: "recibo",
+      sourceId: reciboId
     }));
   }
 
   function offerFinanceAfterLaudo() {
     syncLaudoDerivedState(state);
+    if (currentLaudoId && financeEntryForSource("laudo", currentLaudoId)) return;
     const total = serviceAmountTotal(state.services);
     askConfirm({
       title: "Registrar o serviço no financeiro?",
@@ -7858,7 +8747,8 @@
       ...(total > 0 ? { amount: total } : {}),
       description: [state.clientName, state.serviceTitle].filter(Boolean).join(" · ") || "Serviço executado",
       date: state.laudoDate || todayISO(),
-      source: "laudo"
+      source: "laudo",
+      sourceId: currentLaudoId || ""
     }));
   }
 
@@ -9144,7 +10034,10 @@
   }
 
   function docShareLabel(kind) {
-    return kind === "recibo" ? "Recibo" : kind === "orcamento" ? "Orçamento" : "Laudo";
+    return kind === "recibo" ? "Recibo"
+      : kind === "orcamento" ? "Orçamento"
+        : kind === "termo" ? "Termo"
+          : "Laudo";
   }
 
   function closeDocShareDialog() {
@@ -9958,6 +10851,15 @@
         startNewOrcamento(client || null);
       });
     }
+    const chooseTermo = $("#chooseTermo");
+    if (chooseTermo) {
+      chooseTermo.addEventListener("click", () => {
+        const id = pendingClientId;
+        closeDocChoice();
+        const client = clientes.find((c) => c.id === id);
+        startNewTermo(client || null);
+      });
+    }
     const chooseAgenda = $("#chooseAgenda");
     if (chooseAgenda) {
       chooseAgenda.addEventListener("click", () => {
@@ -10187,6 +11089,10 @@
     $("#laudosSearch").addEventListener("input", renderLaudos);
     $("#clientesSearch").addEventListener("input", renderClientes);
     $("#recibosSearch").addEventListener("input", renderRecibos);
+    const termosSearch = $("#termosSearch");
+    if (termosSearch) termosSearch.addEventListener("input", renderTermos);
+    const termosNewBtn = $("#termosNewBtn");
+    if (termosNewBtn) termosNewBtn.addEventListener("click", () => startNewTermo());
 
     // Receipt form
     Object.entries(RECEIPT_BIND).forEach(([id, key]) => {
@@ -10353,6 +11259,27 @@
       });
     }
 
+    const budgetPaymentGrid = $("#budgetPaymentGrid");
+    if (budgetPaymentGrid) {
+      budgetPaymentGrid.addEventListener("change", (e) => {
+        const box = e.target.closest('input[name="budgetPaymentModes"]');
+        if (!box) return;
+        const selected = new Set(Array.isArray(budget.paymentModes) ? budget.paymentModes : []);
+        if (box.checked) selected.add(box.value);
+        else selected.delete(box.value);
+        budget.paymentModes = BUDGET_PAYMENT_OPTIONS.filter((mode) => selected.has(mode));
+        updateBudgetPaymentUI(box.checked && box.value === "Outro");
+        renderBudgetPreview();
+      });
+    }
+    const budgetPaymentCustom = $("#orcamentoPaymentCustom");
+    if (budgetPaymentCustom) {
+      budgetPaymentCustom.addEventListener("input", () => {
+        budget.paymentCustom = budgetPaymentCustom.value;
+        renderBudgetPreview();
+      });
+    }
+
     const budgetClientSelect = $("#budgetClientSelect");
     if (budgetClientSelect) {
       budgetClientSelect.addEventListener("change", () => {
@@ -10448,6 +11375,71 @@
       });
     }
 
+    // Termo
+    if (els.termoForm) {
+      els.termoForm.addEventListener("submit", (e) => e.preventDefault());
+      Object.entries(TERMO_BIND).forEach(([id, key]) => {
+        const input = document.getElementById(id);
+        if (!input) return;
+        input.addEventListener("input", () => {
+          input.classList.remove("invalid");
+          if (key === "clientDoc") {
+            const formatted = formatCpfCnpj(input.value);
+            if (input.value !== formatted) input.value = formatted;
+            termo.clientDoc = formatted;
+          } else {
+            termo[key] = input.value;
+          }
+          if (key === "text") growTextarea(input);
+          renderTermoPreview();
+        });
+        input.addEventListener("change", () => {
+          termo[key] = input.value;
+          if (key === "clientDoc") {
+            const formatted = formatCpfCnpj(input.value);
+            input.value = formatted;
+            termo.clientDoc = formatted;
+          }
+          renderTermoPreview();
+        });
+      });
+    }
+    const termoClientSelect = $("#termoClientSelect");
+    if (termoClientSelect) {
+      termoClientSelect.addEventListener("change", (e) => {
+        if (e.target.value) useTermoClient(e.target.value);
+      });
+    }
+    const termoRestoreText = $("#termoRestoreText");
+    if (termoRestoreText) {
+      termoRestoreText.addEventListener("click", () => {
+        termo.text = TERMO_DEFAULT_TEXT;
+        const input = $("#termoText");
+        if (input) {
+          input.value = termo.text;
+          growTextarea(input);
+        }
+        renderTermoPreview();
+        showToast("Texto padrão restaurado.");
+      });
+    }
+    const termoPreviewBtn = $("#termoPreviewBtn");
+    if (termoPreviewBtn) termoPreviewBtn.addEventListener("click", openPreview);
+    const termoClosePreviewBtn = $("#termoClosePreviewBtn");
+    if (termoClosePreviewBtn) termoClosePreviewBtn.addEventListener("click", closePreview);
+    const termoDownload = $("#termoDownload");
+    if (termoDownload) termoDownload.addEventListener("click", downloadTermoPdf);
+    const termoPreviewDownloadBtn = $("#termoPreviewDownloadBtn");
+    if (termoPreviewDownloadBtn) termoPreviewDownloadBtn.addEventListener("click", downloadTermoPdf);
+    const termoSave = $("#termoSave");
+    if (termoSave) {
+      termoSave.addEventListener("click", async () => {
+        const saved = await saveTermo();
+        if (!saved) return;
+        navigate("termos");
+      });
+    }
+
     const openSignature = () => {
       renderSignatureUI();
       openDialog(els.signatureDialog);
@@ -10489,15 +11481,18 @@
       if (action) action();
     });
     els.confirmDialog.addEventListener("close", () => {
-      body.classList.remove("modal-open");
+      // close fires asynchronously; ignore it if the dialog was reopened
+      // right away (e.g. "Now now" chaining into a second confirmation).
+      if (els.confirmDialog.open) return;
       confirmAction = null;
       confirmCancelAction = null;
       els.confirmDialog.returnValue = "";
+      body.classList.toggle("modal-open", !!document.querySelector("dialog[open]"));
     });
     els.confirmDialog.addEventListener("cancel", () => {
-      body.classList.remove("modal-open");
       confirmAction = null;
       confirmCancelAction = null;
+      body.classList.toggle("modal-open", !!document.querySelector("dialog[open]"));
     });
 
     [els.clientDialog, els.financeDialog].forEach((dialog) => {
@@ -10599,6 +11594,7 @@
         if (kind === "laudo") newLaudo();
         else if (kind === "recibo") navigate("recibos");
         else if (kind === "orcamento") navigate("orcamentos");
+        else if (kind === "termo") navigate("termos");
         else if (kind === "cliente") navigate("clientes");
         return;
       }
@@ -10624,6 +11620,12 @@
       if (newBudget) {
         e.preventDefault();
         startNewOrcamento();
+        return;
+      }
+      const newTermo = e.target.closest("[data-new-termo]");
+      if (newTermo) {
+        e.preventDefault();
+        startNewTermo();
         return;
       }
       const scanBill = e.target.closest("[data-scan-bill]");
@@ -10719,12 +11721,27 @@
         openOrcamento(openBudget.dataset.openOrcamento);
         return;
       }
+      const openTermoBtn = e.target.closest("[data-open-termo]");
+      if (openTermoBtn) {
+        e.preventDefault();
+        closeHomeDialog();
+        openTermo(openTermoBtn.dataset.openTermo);
+        return;
+      }
       const delBudget = e.target.closest("[data-del-orcamento]");
       if (delBudget) {
         e.preventDefault();
         e.stopPropagation();
         closeHomeDialog();
         requestDeleteOrcamento(delBudget.dataset.delOrcamento);
+        return;
+      }
+      const delTermo = e.target.closest("[data-del-termo]");
+      if (delTermo) {
+        e.preventDefault();
+        e.stopPropagation();
+        closeHomeDialog();
+        requestDeleteTermo(delTermo.dataset.delTermo);
         return;
       }
       const del = e.target.closest("[data-del-laudo]");
@@ -10835,6 +11852,7 @@
         applyFit();
         applyReceiptFit();
         applyBudgetFit();
+        applyTermoFit();
       }, 120);
     });
 
@@ -10941,6 +11959,7 @@
     safeStorageSet(CLIENTES_KEY, JSON.stringify(clientes));
     safeStorageSet(AGENDA_KEY, JSON.stringify(agenda));
     safeStorageSet(FINANCE_KEY, JSON.stringify(finances));
+    safeStorageSet(TERMOS_KEY, JSON.stringify(termos));
   }
 
   function cloudLocalCount() {
@@ -10959,11 +11978,15 @@
       clientes = [];
       agenda = [];
       finances = [];
+      termos = [];
+      currentTermoId = null;
+      termo = emptyTermo();
+      accountCreatedAt = "";
       company = { ...DEFAULT_COMPANY };
       signatureData = "";
       cloudPersistAllLocal();
       safeStorageSet(COMPANY_KEY, JSON.stringify(company));
-      [DRAFT_KEY, DRAFT_PHOTOS_KEY, COUNTER_KEY, BUDGET_COUNTER_KEY, CEP_CACHE_KEY, CNPJ_CACHE_KEY, "glaudos.cloud.queue.v1", TEAM_CACHE_KEY].forEach((key) => {
+      [DRAFT_KEY, DRAFT_PHOTOS_KEY, COUNTER_KEY, BUDGET_COUNTER_KEY, TERMO_COUNTER_KEY, ACCOUNT_CREATED_KEY, CEP_CACHE_KEY, CNPJ_CACHE_KEY, "glaudos.cloud.queue.v1", TEAM_CACHE_KEY].forEach((key) => {
         try { localStorage.removeItem(key); } catch { /* ignore */ }
       });
       try { idb.del(DRAFT_PHOTOS_KEY); idb.del(SIGNATURE_KEY); } catch { /* ignore */ }
@@ -10971,6 +11994,7 @@
       teamData = emptyTeamData();
       teamLastFetch = 0;
       if (typeof applyCompany === "function") applyCompany();
+      if (typeof bindTermoForm === "function" && body.classList.contains("view-termo")) bindTermoForm();
     } finally {
       cloudApplying = false;
     }
@@ -11015,6 +12039,7 @@
       applySignatureToPaper();
       applySignatureToReceipt();
       applySignatureToBudget();
+      applySignatureToTermo();
     }
   }
 
@@ -11061,6 +12086,7 @@
     if (typeof renderLaudos === "function") renderLaudos();
     if (typeof renderRecibos === "function") renderRecibos();
     if (typeof renderOrcamentos === "function") renderOrcamentos();
+    if (typeof renderTermos === "function") renderTermos();
     if (typeof renderClientes === "function") renderClientes();
     if (typeof renderFinance === "function") renderFinance();
     if (typeof renderAgenda === "function") renderAgenda();
@@ -11071,6 +12097,7 @@
     if (typeof fillAgendaClientSelect === "function") fillAgendaClientSelect();
     if (typeof renderReceipt === "function") renderReceipt();
     if (typeof renderBudgetPreview === "function") renderBudgetPreview();
+    if (typeof renderTermoPreview === "function") renderTermoPreview();
     if (typeof renderPaper === "function") renderPaper();
   }
 
@@ -11404,7 +12431,8 @@
     const prev = teamSnapshotCurrent("orcamentos");
     budget = { ...emptyBudget(), ...JSON.parse(JSON.stringify(item.state || {})) };
     delete budget.paymentMode;
-    delete budget.paymentCustom;
+    if (!Array.isArray(budget.paymentModes)) budget.paymentModes = DEFAULT_BUDGET_PAYMENT_MODES.slice();
+    normalizeBudgetPaymentState();
     if (!String(budget.number || "").trim()) budget.number = item.number || "";
     if (!String(budget.date || "").trim()) budget.date = item.date || todayISO();
     if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
@@ -11515,7 +12543,8 @@
       } else {
         budget = { ...emptyBudget(), ...JSON.parse(JSON.stringify(item.state || {})) };
         delete budget.paymentMode;
-        delete budget.paymentCustom;
+        if (!Array.isArray(budget.paymentModes)) budget.paymentModes = DEFAULT_BUDGET_PAYMENT_MODES.slice();
+        normalizeBudgetPaymentState();
         if (!String(budget.number || "").trim()) budget.number = item.number || "";
         if (!Array.isArray(budget.items) || !budget.items.length) budget.items = [emptyBudgetItem()];
         budget.items = budget.items.map((entry) => ({ ...emptyBudgetItem(), ...entry }));
@@ -11700,6 +12729,7 @@
   async function cloudSignedIn(profile, options = {}) {
     const api = cloudApi();
     if (!api || !profile) return;
+    const createdFromProfile = profile && profile.created_at ? String(profile.created_at) : "";
     const isNewAccount = !!(options && options.newAccount);
     cloudApplying = true;
     let imported = false;
@@ -11709,6 +12739,8 @@
       const workspaceChanged = cloudResetForOwner(profile, options);
       cloudApplying = true;
       if (workspaceChanged) changed = true;
+      accountCreatedAt = createdFromProfile || (isNewAccount ? "" : (safeStorageGet(ACCOUNT_CREATED_KEY) || ""));
+      if (createdFromProfile) safeStorageSet(ACCOUNT_CREATED_KEY, createdFromProfile);
       if (isNewAccount) {
         company = companyFromCloud(options.company, profile);
         signatureData = "";
@@ -13273,6 +14305,7 @@
       return saved === "1" || saved === "true";
     })();
     applyAppearance();
+    accountCreatedAt = safeStorageGet(ACCOUNT_CREATED_KEY) || "";
     loadArchive();
     loadCompany();
     applyCompany();
