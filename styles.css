@@ -10239,7 +10239,7 @@ html[data-theme] .d2-slide-weekday {
 html[data-theme] .agenda-time-block .agenda-weekday {
   margin-top: 1px;
   font-size: 7.6px; font-weight: 650; letter-spacing: 0; line-height: 1.15;
-  color: var(--muted); text-transform: lowercase;
+  color: var(--muted); text-transform: none;
 }
 
 /* v90: numero do imovel no endereco do servico do recibo */
@@ -11458,8 +11458,12 @@ html[data-theme] .agenda-time-block .agenda-weekday {
   letter-spacing: -.03em;
   line-height: 1;
   color: var(--accent);
-  text-transform: lowercase;
+  text-transform: none;
   white-space: nowrap;
+}
+html[data-theme] .agenda-time-block .agenda-weekday.is-long {
+  font-size: 13px;
+  letter-spacing: -.04em;
 }
 html[data-theme] .agenda-time-block > span:not(.agenda-weekday) {
   order: 2;
@@ -11482,6 +11486,7 @@ html[data-theme] .agenda-time-block > strong {
 }
 @media (max-width: 400px) {
   html[data-theme] .agenda-time-block .agenda-weekday { font-size: 16px; line-height: 1; }
+  html[data-theme] .agenda-time-block .agenda-weekday.is-long { font-size: 12px; letter-spacing: -.04em; }
   html[data-theme] .agenda-time-block > span:not(.agenda-weekday),
   html[data-theme] .agenda-time-block > strong { font-size: 7.8px; }
 }

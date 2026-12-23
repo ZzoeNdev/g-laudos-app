@@ -545,9 +545,11 @@
     return WEEKDAYS_BR[date.getDay()] || "";
   }
 
-  function formatWeekdayShortBR(iso) {
+  function formatWeekdayLabelBR(iso) {
     const weekday = formatWeekdayBR(iso);
-    return weekday ? weekday.slice(0, 3) : "";
+    if (!weekday) return "";
+    const short = weekday.replace("-feira", "");
+    return short.charAt(0).toUpperCase() + short.slice(1);
   }
 
   function formatDateShort(iso) {
@@ -7011,7 +7013,7 @@
     const meta = [item.service, phone].filter(Boolean).join(" · ");
     const status = agendaStatusInfo(item);
     const weekday = formatWeekdayBR(item.date);
-    const weekdayShort = formatWeekdayShortBR(item.date);
+    const weekdayShort = formatWeekdayLabelBR(item.date);
     if (compact) {
       return `
         <article class="agenda-row${past ? " is-past" : ""}" data-agenda-open="${esc(item.id)}">
@@ -7029,7 +7031,7 @@
         <div class="agenda-time-block">
           <strong>${esc(item.time || "-")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
-          ${weekdayShort ? `<span class="agenda-weekday" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
+          ${weekdayShort ? `<span class="agenda-weekday${weekdayShort.length > 5 ? " is-long" : ""}" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
         </div>
         <button type="button" class="agenda-card-body" data-agenda-open="${esc(item.id)}" aria-label="Abrir compromisso de ${esc(item.name || "cliente")}">
           <span class="agenda-card-kicker">
@@ -7057,7 +7059,7 @@
     const service = String(item.service || "").trim();
     const address = String(item.address || "").trim();
     const dateText = formatDateBR(item.date || "");
-    const weekdayText = formatWeekdayBR(item.date || "");
+    const weekdayText = formatWeekdayLabelBR(item.date || "");
     const attrs = agendaWazeUrl(item)
       ? `role="button" tabindex="0" data-home-agenda-route="${esc(item.id)}" title="Abrir rota no Waze ou Google Maps"`
       : `data-agenda-open="${esc(item.id)}"`;
@@ -13130,13 +13132,13 @@
     const whats = agendaWhatsAppUrl(item);
     const meta = [item.service, item.phone].filter(Boolean).join(" · ");
     const weekday = formatWeekdayBR(item.date);
-    const weekdayShort = formatWeekdayShortBR(item.date);
+    const weekdayShort = formatWeekdayLabelBR(item.date);
     return `
       <article class="agenda-card is-team${past ? " is-past" : ""}">
         <div class="agenda-time-block">
           <strong>${esc(item.time || "-")}</strong>
           <span>${esc(formatDateBR(item.date) || "")}</span>
-          ${weekdayShort ? `<span class="agenda-weekday" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
+          ${weekdayShort ? `<span class="agenda-weekday${weekdayShort.length > 5 ? " is-long" : ""}" title="${esc(weekday)}">${esc(weekdayShort)}</span>` : ""}
         </div>
         <div class="agenda-card-body team-agenda-body">
           <span class="agenda-card-kicker">
