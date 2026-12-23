@@ -93,16 +93,27 @@
   </svg>
 
   <div class="app-loader" id="appLoader" role="status" aria-live="polite" aria-label="Carregando o G Laudos">
-    <div class="app-loader-inner">
-      <div class="app-loader-mark" aria-hidden="true">
-        <span class="app-loader-halo"></span>
-        <span class="app-loader-halo halo-2"></span>
-        <span class="app-loader-tile"><img src="assets/icons/icon-192.png" alt="" width="64" height="64" /></span>
+    <div class="app-loader-stage">
+      <div class="app-loader-center">
+        <span class="app-loader-ripple" aria-hidden="true"></span>
+        <span class="app-loader-ripple r2" aria-hidden="true"></span>
+        <span class="app-loader-ripple r3" aria-hidden="true"></span>
+        <div class="app-loader-lockup">
+          <img class="app-loader-icon" src="assets/icons/icon-192.png" alt="" width="48" height="48" />
+          <strong class="app-loader-name">G Laudos</strong>
+        </div>
       </div>
-      <strong class="app-loader-name">G Laudos</strong>
-      <span class="app-loader-tag">Gestão de laudos e vistorias</span>
-      <span class="app-loader-track" aria-hidden="true"><i></i></span>
-      <span class="app-loader-text">Carregando seu espaço…</span>
+    </div>
+    <div class="app-loader-waves" aria-hidden="true">
+      <svg viewBox="0 0 1440 132" preserveAspectRatio="none" focusable="false">
+        <path class="wave w1" d="M0,64 C250,108 450,26 720,62 C990,98 1210,30 1440,56 L1440,132 L0,132 Z"></path>
+        <path class="wave w2" d="M0,88 C280,46 500,118 760,82 C1020,46 1230,102 1440,76 L1440,132 L0,132 Z"></path>
+        <path class="wave w3" d="M0,106 C220,86 440,122 720,100 C1000,78 1220,112 1440,96 L1440,132 L0,132 Z"></path>
+      </svg>
+    </div>
+    <div class="app-loader-bottom">
+      <div class="app-loader-track" aria-hidden="true"><i></i></div>
+      <span class="app-loader-text"><span class="app-loader-dot" aria-hidden="true"></span>Carregando…</span>
     </div>
   </div>
 

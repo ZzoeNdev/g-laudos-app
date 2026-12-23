@@ -10899,129 +10899,188 @@ body.auth-locked .app-main,
 body.auth-locked .bottom-nav,
 body.auth-locked .mobile-bar { visibility: hidden !important; pointer-events: none !important; }
 
+/* ============================================================
+   v105: tela de carregamento — Onda suave (opcao 5B)
+   ============================================================ */
 .app-loader {
   position: fixed;
   inset: 0;
   z-index: 600;
-  display: grid;
-  place-items: center;
-  padding: 26px;
-  background:
-    radial-gradient(70% 55% at 85% 0%, rgba(120, 190, 255, .36), transparent 65%),
-    radial-gradient(60% 55% at 5% 100%, rgba(8, 30, 88, .46), transparent 62%),
-    linear-gradient(158deg, #082353 0%, #114BBE 48%, #2F86F2 100%);
-  color: #fff;
+  overflow: hidden;
+  background: linear-gradient(180deg, #f8fbff 0%, #f1f8ff 100%);
+  color: #0b2744;
   opacity: 1;
+  visibility: visible;
   transition: opacity .42s ease, visibility .42s ease;
 }
 .app-loader::before {
   content: "";
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(255,255,255,.18) 1px, transparent 1px);
-  background-size: 18px 18px;
-  opacity: .35;
+  background: radial-gradient(50% 45% at 50% 36%, rgba(47, 140, 240, .09), transparent 70%);
   pointer-events: none;
 }
 .app-loader.is-leaving { opacity: 0; visibility: hidden; pointer-events: none; }
-.app-loader-inner {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.app-loader-mark {
-  position: relative;
-  width: 104px;
-  height: 104px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 20px;
-}
-.app-loader-halo {
+.app-loader-stage {
   position: absolute;
   inset: 0;
-  border-radius: 50%;
-  border: 1px solid rgba(255,255,255,.28);
-  animation: loaderHalo 2.4s cubic-bezier(.2,.6,.3,1) infinite;
-}
-.app-loader-halo.halo-2 { animation-delay: 1.2s; }
-.app-loader-tile {
-  position: relative;
-  width: 86px;
-  height: 86px;
-  padding: 7px;
-  border-radius: 24px;
-  background: #fff;
-  box-shadow: 0 20px 40px -16px rgba(2, 15, 46, .65), inset 0 1px 0 #fff;
   display: grid;
   place-items: center;
-  animation: loaderFloat 3.2s ease-in-out infinite;
+  padding-bottom: 14vh;
 }
-.app-loader-tile img {
+.app-loader-center {
+  position: relative;
+  width: 320px;
+  height: 180px;
+  max-width: calc(100vw - 40px);
+  display: grid;
+  place-items: center;
+}
+.app-loader-ripple {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 112px;
+  height: 112px;
+  margin: -56px 0 0 -56px;
+  border-radius: 50%;
+  border: 1px solid rgba(23, 109, 206, .26);
+  pointer-events: none;
+  animation: loaderRipple 3.2s cubic-bezier(.2, .55, .35, 1) infinite;
+}
+.app-loader-ripple.r2 { animation-delay: 1.05s; }
+.app-loader-ripple.r3 { animation-delay: 2.1s; }
+.app-loader-lockup {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  animation: loaderFloat 4.4s ease-in-out infinite;
+}
+.app-loader-icon {
   display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 18px;
-  object-fit: contain;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  object-fit: cover;
+  box-shadow: 0 16px 32px -14px rgba(9, 54, 110, .45), 0 0 0 5px rgba(255, 255, 255, .76);
 }
 .app-loader-name {
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -.035em;
-  line-height: 1.1;
-  color: #fff;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -.03em;
+  line-height: 1;
+  color: #0a2946;
 }
-.app-loader-tag {
-  margin-top: 5px;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: rgba(255,255,255,.72);
+.app-loader-waves {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 132px;
+  pointer-events: none;
+  z-index: 1;
+}
+.app-loader-waves svg {
+  display: block;
+  width: 112%;
+  height: 100%;
+  margin-left: -6%;
+}
+.app-loader-waves .w1 {
+  fill: rgba(47, 140, 240, .11);
+  animation: loaderWave 9s ease-in-out infinite alternate;
+}
+.app-loader-waves .w2 {
+  fill: rgba(22, 163, 173, .11);
+  animation: loaderWave 11s ease-in-out -3s infinite alternate-reverse;
+}
+.app-loader-waves .w3 {
+  fill: rgba(47, 140, 240, .09);
+  animation: loaderWave 8s ease-in-out -5s infinite alternate;
+}
+.app-loader-bottom {
+  position: absolute;
+  left: 30px;
+  right: 30px;
+  bottom: 26px;
+  z-index: 5;
 }
 .app-loader-track {
   position: relative;
-  width: 148px;
-  height: 3px;
-  margin-top: 24px;
-  border-radius: 999px;
-  background: rgba(255,255,255,.18);
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(23, 109, 206, .15);
   overflow: hidden;
 }
 .app-loader-track i {
   position: absolute;
-  top: 0; left: 0;
-  width: 42%;
-  height: 100%;
-  border-radius: inherit;
-  background: #fff;
-  animation: loaderBar 1.35s cubic-bezier(.45,.05,.35,.95) infinite;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 24%;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #176dce 0%, #2aa6e8 58%, #38d2bd 100%);
+  box-shadow: 0 0 12px rgba(42, 166, 232, .4);
+  animation: loaderBar 1.7s cubic-bezier(.45, .05, .35, .95) infinite;
 }
 .app-loader-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   margin-top: 10px;
   font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: .04em;
-  color: rgba(255,255,255,.8);
+  font-weight: 500;
+  letter-spacing: .01em;
+  color: #5b7c99;
+}
+.app-loader-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #21b6a2;
+  box-shadow: 0 0 0 4px rgba(33, 182, 162, .12);
+  animation: loaderDot 1.35s ease-in-out infinite;
+}
+@keyframes loaderRipple {
+  0% { transform: scale(.62); opacity: .7; }
+  100% { transform: scale(2.5); opacity: 0; }
+}
+@keyframes loaderWave {
+  from { transform: translateX(-18px); }
+  to { transform: translateX(18px); }
 }
 @keyframes loaderFloat {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
 }
-@keyframes loaderHalo {
-  0% { transform: scale(.78); opacity: .8; }
-  100% { transform: scale(1.42); opacity: 0; }
-}
 @keyframes loaderBar {
   0% { transform: translateX(-115%); }
-  100% { transform: translateX(340%); }
+  100% { transform: translateX(380%); }
+}
+@keyframes loaderDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: .35; transform: scale(.72); }
+}
+@media (max-width: 720px) {
+  .app-loader-bottom { left: 22px; right: 22px; bottom: 22px; }
+  .app-loader-icon { width: 44px; height: 44px; border-radius: 13px; }
+  .app-loader-name { font-size: 22px; }
+  .app-loader-center { width: 280px; height: 170px; }
+  .app-loader-waves { height: 110px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app-loader-tile, .app-loader-halo, .app-loader-track i { animation: none; }
-  .app-loader-track i { left: 22%; width: 55%; }
-  .app-loader-halo { display: none; }
+  .app-loader-ripple,
+  .app-loader-lockup,
+  .app-loader-waves .w1,
+  .app-loader-waves .w2,
+  .app-loader-waves .w3,
+  .app-loader-track i,
+  .app-loader-dot { animation: none; }
+  .app-loader-ripple { display: none; }
+  .app-loader-track i { left: 30%; width: 40%; }
+  .app-loader-dot { opacity: .8; }
 }
 
 /* v98: barra de acoes do laudo em uma unica linha no celular (inclusive no passo Revisar) */
