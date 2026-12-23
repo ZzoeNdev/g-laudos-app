@@ -4185,7 +4185,7 @@
     finances.forEach((item) => {
       if (!item) return;
       const text = [
-        item.description, item.category, financeCategoryOf(item), item.clientName, item.date,
+        item.description, item.note, item.category, financeCategoryOf(item), item.clientName, item.date,
         formatDateBR(item.date), item.amount, formatBRL(item.amount), financeTypeLabel(item.type)
       ].join(" ");
       if (!homeSearchItemMatches(text, tokens)) return;
@@ -4194,7 +4194,8 @@
         financeCategoryOf(item),
         formatDateBR(item.date),
         formatBRL(item.amount),
-        item.clientName
+        item.clientName,
+        financeNoteOf(item)
       ].filter(Boolean).join(" · ");
       financeItems.push({
         type: "financeiro",
@@ -6511,7 +6512,8 @@
     const financeHtml = financeList.length
       ? financeList.map((f) => {
           const isIncome = f.type === "income";
-          const meta = [formatDateBR(f.date), f.clientName ? `Cliente: ${f.clientName}` : ""].filter(Boolean).join(" · ");
+          const note = financeNoteOf(f);
+          const meta = [formatDateBR(f.date), f.clientName ? `Cliente: ${f.clientName}` : "", note ? `Obs.: ${note}` : ""].filter(Boolean).join(" · ");
           const title = [financeCategoryOf(f), f.description || ""].filter(Boolean).join(" · ");
           return `
             <div class="bank-row">
@@ -8100,6 +8102,7 @@
     set("financeAmount", data.amount ? formatBRL(data.amount) : "");
     set("financeDate", data.date || todayISO());
     set("financeDesc", data.description || "");
+    set("financeNote", data.note || "");
     const sel = $("#financeCategory");
     if (sel) {
       const defaultCategory = financeCategoryName(data.category || (financeType === "income" ? "Serviços" : "Outros"));
@@ -8203,15 +8206,17 @@
   }
 
   function findFinanceDuplicate(entry) {
+    const description = norm(entry.description || "");
+    const client = norm(entry.clientName || "");
+    if (!description && !client) return null;
     return finances.find((item) => {
       if (!item || item.id === entry.id) return false;
       if (item.type !== entry.type) return false;
-      if (financeMonthKey(item.date) !== financeMonthKey(entry.date)) return false;
-      const sameDescription = norm(item.description) && norm(item.description) === norm(entry.description);
-      const sameCategoryAmount = item.category === entry.category
-        && Number(item.amount) === Number(entry.amount);
-      return sameDescription || sameCategoryAmount;
-    });
+      if (item.date !== entry.date) return false;
+      if (Number(item.amount) !== Number(entry.amount)) return false;
+      return norm(item.description || "") === description
+        && norm(item.clientName || "") === client;
+    }) || null;
   }
 
   async function saveFinanceEntry({ force = false } = {}) {
@@ -8230,6 +8235,7 @@
     const date = $("#financeDate") && $("#financeDate").value ? $("#financeDate").value : todayISO();
     const category = financeCategoryName(($("#financeCategory") && $("#financeCategory").value) || (financeType === "income" ? "Serviços" : "Outros"));
     const description = (($("#financeDesc") && $("#financeDesc").value) || "").trim();
+    const note = (($("#financeNote") && $("#financeNote").value) || "").trim();
     let refundClientId = "";
     let refundClientName = "";
     if (financeRefundActive()) {
@@ -8274,6 +8280,7 @@
       amount,
       category,
       description,
+      note,
       date,
       clientId: refundClientId,
       clientName: refundClientName,
@@ -8319,9 +8326,20 @@
     return true;
   }
 
+  function financeNoteOf(item) {
+    return String((item && item.note) || "").trim();
+  }
+
+  function financeNoteHTML(note) {
+    const text = String(note || "").trim();
+    if (!text) return "";
+    return `<span class="finance-note-line"><svg class="icon"><use href="#i-info"/></svg><span>${esc(text)}</span></span>`;
+  }
+
   function financeCardHTML(item) {
     const isIncome = item.type === "income";
     const amount = formatBRL(item.amount) || "R$ 0,00";
+    const note = financeNoteOf(item);
     return `
       <article class="finance-item ${isIncome ? "income" : "expense"}">
         <span class="finance-item-icon"><svg class="icon"><use href="#i-trend-${isIncome ? "up" : "down"}"/></svg></span>
@@ -8332,14 +8350,15 @@
           </span>
           <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
           ${item.clientName ? `<span class="finance-item-client">Cliente: ${esc(item.clientName)}</span>` : ""}
+          ${financeNoteHTML(note)}
         </button>
-        <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
+        <span class="finance-item-amount">${isIncome ? "+" : "-"} ${esc(amount)}</span>
         <button type="button" class="finance-item-del" data-finance-del="${esc(item.id)}" aria-label="Excluir lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
       </article>`;
   }
 
   function financeGroupKey(item) {
-    return [item.type, norm(financeCategoryOf(item)), norm(item.description || ""), norm(item.clientName || "")].join("|");
+    return [item.type, norm(financeCategoryOf(item)), norm(item.description || ""), norm(item.clientName || ""), norm(financeNoteOf(item))].join("|");
   }
 
   function financeCategoryOf(item) {
@@ -8368,6 +8387,7 @@
           type: item.type,
           category: financeCategoryOf(item),
           description: item.description || "",
+          note: financeNoteOf(item),
           items: [],
           total: 0
         };
@@ -8400,8 +8420,9 @@
             <span class="finance-item-date">${esc(dateText)}</span>
           </span>
           <strong class="finance-item-desc">${esc(description)}</strong>
+          ${financeNoteHTML(group.note)}
         </button>
-        <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
+        <span class="finance-item-amount">${isIncome ? "+" : "-"} ${esc(amount)}</span>
         <span class="finance-item-open"><svg class="icon"><use href="#i-arrow-right"/></svg></span>
       </article>`;
   }
@@ -8504,7 +8525,7 @@
       : typeEntries;
     const query = norm(financeSearchQuery);
     const filtered = query
-      ? categoryEntries.filter((item) => norm(`${item.description || ""} ${financeCategoryOf(item)} ${financeTypeLabel(item.type)} ${formatBRL(item.amount)}`).includes(query))
+      ? categoryEntries.filter((item) => norm(`${item.description || ""} ${financeNoteOf(item)} ${financeCategoryOf(item)} ${financeTypeLabel(item.type)} ${formatBRL(item.amount)}`).includes(query))
       : categoryEntries;
 
     setText("financeCount", `${filtered.length} lançamento${filtered.length === 1 ? "" : "s"}${query ? ` na busca “${financeSearchQuery.trim()}”` : ""}`);
@@ -8566,7 +8587,10 @@
           <strong>${esc(formatBRL(item.amount) || "R$ 0,00")}</strong>
           <span>${esc(formatDateBR(item.date))}</span>
         </div>
-        <span class="finance-extract-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</span>
+        <div class="finance-extract-text">
+          <span class="finance-extract-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</span>
+          ${financeNoteHTML(financeNoteOf(item))}
+        </div>
         <div class="finance-extract-actions">
           <button type="button" class="finance-extract-btn" data-finance-edit="${esc(item.id)}" aria-label="Editar este lançamento"><svg class="icon"><use href="#i-pen"/></svg></button>
           <button type="button" class="finance-extract-btn danger" data-finance-del="${esc(item.id)}" aria-label="Excluir este lançamento"><svg class="icon"><use href="#i-trash"/></svg></button>
@@ -13145,6 +13169,7 @@
             <span class="finance-item-date">${esc(formatDateShort(item.date))}</span>
           </span>
           <strong class="finance-item-desc">${esc(item.description || financeCategoryOf(item) || "Lançamento")}</strong>
+          ${financeNoteHTML(item.note)}
           <span class="team-finance-by">${teamAuthorPill(item)}</span>
         </button>
         <span class="finance-item-amount">${isIncome ? "+" : "−"} ${esc(amount)}</span>
@@ -13540,6 +13565,7 @@
         ${teamDetailRow("Valor", formatBRL(item.amount) || "R$ 0,00")}
         ${teamDetailRow("Categoria", financeCategoryOf(item))}
         ${teamDetailRow("Descrição", item.description)}
+        ${teamDetailRow("Observação", item.note)}
         ${teamDetailRow("Data", dateText)}
       </div>`;
     } else {

@@ -362,7 +362,7 @@
       <div class="finance-extract-tools" id="financeExtractTools" hidden>
         <label class="search-box finance-search-box">
           <svg class="icon"><use href="#i-search"/></svg>
-          <input type="search" id="financeSearch" placeholder="Buscar lançamento..." autocomplete="off" />
+          <input type="search" id="financeSearch" placeholder="Buscar lançamento ou observação..." autocomplete="off" />
         </label>
         <div class="finance-tabs" id="financeTabs" role="tablist" aria-label="Filtrar lançamentos por categoria" hidden></div>
       </div>
@@ -2359,6 +2359,11 @@
           <div class="field span-2">
             <label for="financeDesc">Descrição</label>
             <input id="financeDesc" type="text" maxlength="120" placeholder="Ex.: gasolina do carro" />
+          </div>
+          <div class="field span-2 finance-note-field">
+            <label for="financeNote">Observação</label>
+            <textarea id="financeNote" rows="2" maxlength="280" placeholder="Ex.: cliente vai pagar dia 30; lembrar de cobrar o recibo"></textarea>
+            <p class="field-hint">Fica salva no lançamento para você lembrar depois.</p>
           </div>
           <div class="field span-2" id="financeRefundClientWrap" hidden>
             <label for="financeClient">Reembolso para qual cliente?</label>
